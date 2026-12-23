@@ -12,6 +12,13 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - Partículas reaproveitadas nas ações principais (correr, pousar, quebrar blocos, derrotar inimigos e coletar itens) e modo de conforto visual alternável pelo botão no topo ou tecla `V`, salvo localmente no aparelho.
 - Barra superior atualizada com vidas, pontos, combo, indicadores de café, crachá e teclas restantes, além do controle de conforto visual.
 
+### Corrigido
+
+- Prolongada a camada da montanha no fundo da Fase 1 até a borda inferior da imagem para evitar corte durante a movimentação.
+- Posicionado o indicador do crachá no peito do professor com um pequeno coração acima da cabeça indicando proteção contra 1 golpe.
+- Ajustada a altura dos elementos de cenário apoiados no chão (árvores, arbustos, pedras, cogumelos, samambaias e placa) para não flutuarem sobre o terreno.
+- Otimizado o efeito paralaxe das 5 camadas de fundo com velocidades progressivas e deriva suave das nuvens.
+
 ## [0.2.0] - 2026-12-23
 
 ### Adicionado
