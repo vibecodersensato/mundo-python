@@ -3213,12 +3213,228 @@
               "value": "placa-seta"
             }
           ]
+        },
+        {
+          "id": 53,
+          "name": "bloco-entrada",
+          "type": "bloco-entrada",
+          "x": 144,
+          "y": 112,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            {
+              "name": "conteudo",
+              "type": "string",
+              "value": "cracha"
+            }
+          ]
+        },
+        {
+          "id": 54,
+          "name": "bloco-entrada",
+          "type": "bloco-entrada",
+          "x": 176,
+          "y": 112,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            {
+              "name": "conteudo",
+              "type": "string",
+              "value": "teclado"
+            }
+          ]
+        },
+        {
+          "id": 55,
+          "name": "bloco-entrada",
+          "type": "bloco-entrada",
+          "x": 1280,
+          "y": 112,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            {
+              "name": "conteudo",
+              "type": "string",
+              "value": "cracha"
+            }
+          ]
+        },
+        {
+          "id": 56,
+          "name": "inimigo-bug-1",
+          "type": "inimigo",
+          "x": 304,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "comum" },
+            { "name": "sprite", "type": "string", "value": "personagem-bug-software" },
+            { "name": "patrulha", "type": "int", "value": 16 }
+          ]
+        },
+        {
+          "id": 57,
+          "name": "inimigo-bug-2",
+          "type": "inimigo",
+          "x": 344,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "comum" },
+            { "name": "sprite", "type": "string", "value": "personagem-bug-software" },
+            { "name": "patrulha", "type": "int", "value": 16 }
+          ]
+        },
+        {
+          "id": 58,
+          "name": "inimigo-bug-3",
+          "type": "inimigo",
+          "x": 384,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "comum" },
+            { "name": "sprite", "type": "string", "value": "personagem-bug-software" },
+            { "name": "patrulha", "type": "int", "value": 16 }
+          ]
+        },
+        {
+          "id": 59,
+          "name": "inimigo-bug-4",
+          "type": "inimigo",
+          "x": 424,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "comum" },
+            { "name": "sprite", "type": "string", "value": "personagem-bug-software" },
+            { "name": "patrulha", "type": "int", "value": 16 }
+          ]
+        },
+        {
+          "id": 60,
+          "name": "inimigo-elefante",
+          "type": "inimigo",
+          "x": 1024,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "elefante" },
+            { "name": "sprite", "type": "string", "value": "personagem-elefante-php" },
+            { "name": "patrulha", "type": "int", "value": 40 }
+          ]
+        },
+        {
+          "id": 61,
+          "name": "inimigo-caranguejo",
+          "type": "inimigo",
+          "x": 1200,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "caranguejo" },
+            { "name": "sprite", "type": "string", "value": "personagem-carangueijo-rust" },
+            { "name": "patrulha", "type": "int", "value": 36 }
+          ]
+        },
+        {
+          "id": 62,
+          "name": "inimigo-bug-mae",
+          "type": "inimigo",
+          "x": 1440,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "bug-mae" },
+            { "name": "sprite", "type": "string", "value": "personagem-bug-software" },
+            { "name": "patrulha", "type": "int", "value": 32 }
+          ]
+        },
+        {
+          "id": 63,
+          "name": "inimigo-pato",
+          "type": "inimigo",
+          "x": 1760,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "comum" },
+            { "name": "sprite", "type": "string", "value": "personagem-pato-borracha" },
+            { "name": "patrulha", "type": "int", "value": 44 }
+          ]
+        },
+        {
+          "id": 64,
+          "name": "inimigo-cobra",
+          "type": "inimigo",
+          "x": 2320,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "comum" },
+            { "name": "sprite", "type": "string", "value": "personagem-cobra-amarela-python" },
+            { "name": "patrulha", "type": "int", "value": 40 }
+          ]
+        },
+        {
+          "id": 65,
+          "name": "inimigo-gopher",
+          "type": "inimigo",
+          "x": 2560,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "comum" },
+            { "name": "sprite", "type": "string", "value": "personagem-gopher-go" },
+            { "name": "patrulha", "type": "int", "value": 36 }
+          ]
+        },
+        {
+          "id": 66,
+          "name": "inimigo-chefe-teste",
+          "type": "inimigo",
+          "x": 2960,
+          "y": 160,
+          "width": 28,
+          "height": 28,
+          "visible": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "chefe-teste" },
+            { "name": "sprite", "type": "string", "value": "enemy-chefe-teste" },
+            { "name": "patrulha", "type": "int", "value": 24 }
+          ]
         }
       ]
     }
   ],
   "nextlayerid": 3,
-  "nextobjectid": 53,
+  "nextobjectid": 67,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.11.0",

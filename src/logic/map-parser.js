@@ -2,6 +2,21 @@ export const MIN_MAP_WIDTH_TILES = 180;
 export const MAX_MAP_WIDTH_TILES = 240;
 export const EXPECTED_TILE_SIZE = 16;
 
+export const ALLOWED_BLOCK_CONTENTS = Object.freeze([
+  'linha',
+  'cafe',
+  'cracha',
+  'teclado'
+]);
+
+export const ALLOWED_ENEMY_TYPES = Object.freeze([
+  'comum',
+  'elefante',
+  'caranguejo',
+  'bug-mae',
+  'chefe-teste'
+]);
+
 function readProperty(obj, name, fallback = null) {
   if (!obj || !Array.isArray(obj.properties)) {
     return fallback;
@@ -69,15 +84,19 @@ export function parseTestMap(rawMap) {
 
   const blocks = objects
     .filter((o) => o && (o.type === 'bloco-comum' || o.type === 'bloco-entrada'))
-    .map((o) => ({
-      id: o.id,
-      type: o.type === 'bloco-comum' ? 'common' : 'prompt',
-      x: o.x,
-      y: o.y,
-      width: o.width || EXPECTED_TILE_SIZE,
-      height: o.height || EXPECTED_TILE_SIZE,
-      content: readProperty(o, 'conteudo', 'linha')
-    }));
+    .map((o) => {
+      const rawContent = readProperty(o, 'conteudo', 'linha');
+      const content = ALLOWED_BLOCK_CONTENTS.includes(rawContent) ? rawContent : 'linha';
+      return {
+        id: o.id,
+        type: o.type === 'bloco-comum' ? 'common' : 'prompt',
+        x: o.x,
+        y: o.y,
+        width: o.width || EXPECTED_TILE_SIZE,
+        height: o.height || EXPECTED_TILE_SIZE,
+        content
+      };
+    });
 
   const platforms = objects
     .filter((o) => o && o.type === 'plataforma')
@@ -99,6 +118,22 @@ export function parseTestMap(rawMap) {
       sprite: readProperty(o, 'sprite', 'arbusto')
     }));
 
+  const enemies = objects
+    .filter((o) => o && o.type === 'inimigo')
+    .map((o) => {
+      const rawType = readProperty(o, 'tipo', 'comum');
+      const type = ALLOWED_ENEMY_TYPES.includes(rawType) ? rawType : 'comum';
+      const rawPatrol = Number(readProperty(o, 'patrulha', 48));
+      return {
+        id: o.id,
+        type,
+        x: o.x,
+        y: o.y,
+        patrolRange: Number.isFinite(rawPatrol) && rawPatrol >= 0 ? rawPatrol : 48,
+        sprite: readProperty(o, 'sprite', null)
+      };
+    });
+
   return {
     widthTiles: width,
     heightTiles: height,
@@ -110,6 +145,7 @@ export function parseTestMap(rawMap) {
     end: end ? { x: end.x, y: end.y } : null,
     blocks,
     platforms,
-    scenery
+    scenery,
+    enemies
   };
 }

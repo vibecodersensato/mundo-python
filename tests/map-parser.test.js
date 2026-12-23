@@ -24,6 +24,20 @@ describe('map-parser — validação e contrato do mapa da fase de teste', () =>
     expect(parsed.blocks.some((b) => b.type === 'common')).toBe(true);
     expect(parsed.blocks.some((b) => b.type === 'prompt')).toBe(true);
     expect(parsed.blocks.some((b) => b.type === 'prompt' && b.content === 'cafe')).toBe(true);
+    expect(parsed.blocks.some((b) => b.type === 'prompt' && b.content === 'cracha')).toBe(true);
+    expect(parsed.blocks.some((b) => b.type === 'prompt' && b.content === 'teclado')).toBe(true);
+    expect(parsed.enemies.filter((e) => e.type === 'comum').length).toBeGreaterThanOrEqual(4);
+    expect(parsed.enemies.some((e) => e.type === 'elefante')).toBe(true);
+    expect(parsed.enemies.some((e) => e.type === 'caranguejo')).toBe(true);
+    expect(parsed.enemies.some((e) => e.type === 'bug-mae')).toBe(true);
+    expect(parsed.enemies.some((e) => e.type === 'chefe-teste')).toBe(true);
+    // Personagens exclusivamente aquáticos não devem aparecer na fase terrestre
+    expect(
+      parsed.enemies.some(
+        (e) =>
+          e.sprite === 'personagem-baleia-docker' || e.sprite === 'personagem-golfinho-mysql'
+      )
+    ).toBe(false);
     expect(parsed.platforms.length).toBeGreaterThan(0);
     for (const plat of parsed.platforms) {
       expect(plat.width).toBeGreaterThanOrEqual(EXPECTED_TILE_SIZE);
