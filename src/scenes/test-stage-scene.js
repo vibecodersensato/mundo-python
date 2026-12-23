@@ -50,6 +50,18 @@ import {
   toggleManualPause
 } from '../logic/pause-state.js';
 import { FIXED_STEP_S } from '../logic/physics.js';
+import {
+  activateCheckpoint,
+  calculateStageScore,
+  collectCodeLines,
+  createStageFlowState,
+  getActiveRespawnPosition,
+  recordBlockBroken,
+  recordBossDefeated,
+  recordDefeatedEnemy,
+  respawnAtCheckpoint,
+  stepCountdown
+} from '../logic/stage-flow.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
@@ -58,6 +70,7 @@ import { showLoadError } from '../ui/error-overlay.js';
 import { NoticeBanner } from '../ui/notice-banner.js';
 import { OrientationWatcher } from '../ui/orientation-watcher.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
+import { StageSummaryOverlay } from '../ui/stage-summary-overlay.js';
 import { TestHud } from '../ui/test-hud.js';
 
 const ITEM_SPRITE_BY_CONTENT = Object.freeze({
@@ -107,6 +120,11 @@ export class TestStageScene extends Phaser.Scene {
     this.combatState = createCombatState();
     this.itemState = createItemState();
     this.pauseState = createPauseState();
+    this.stageFlow = createStageFlowState({
+      x: parsed.start.x + 8,
+      y: parsed.start.y + 16
+    });
+    this.stageCompleted = false;
     this.wasPhysicsPaused = false;
 
     this.physics.world.setBounds(0, 0, parsed.widthPx, parsed.heightPx + 64);
@@ -122,6 +140,7 @@ export class TestStageScene extends Phaser.Scene {
     this.projectilesGroup = this.physics.add.group({ allowGravity: false });
 
     this.createEnemies(parsed.enemies);
+    this.createStageMarkers(parsed);
     this.particles = new ParticleRenderer(this);
 
     this.player = new Player(this, parsed.start.x + 8, parsed.start.y + 16);
@@ -148,6 +167,9 @@ export class TestStageScene extends Phaser.Scene {
       onRestart: () => this.scene.restart(),
       onToggleComfort: () => this.toggleVisualComfort(),
       onChangeTouchLayout: (partial) => this.updateTouchLayout(partial)
+    });
+    this.summaryOverlay = new StageSummaryOverlay({
+      onPlayAgain: () => this.scene.restart()
     });
     this.orientationWatcher = new OrientationWatcher((isPortrait) => {
       if (isPortrait) {
@@ -227,6 +249,10 @@ export class TestStageScene extends Phaser.Scene {
 
     this.onWorldStep = (delta) => {
       const dt = typeof delta === 'number' && delta > 0 ? delta : FIXED_STEP_S;
+      if (this.stageCompleted) {
+        return;
+      }
+
       const input = this.inputManager.sample();
       if (input.pauseJustPressed) {
         this.handlePauseToggle();
@@ -286,6 +312,12 @@ export class TestStageScene extends Phaser.Scene {
       });
 
       this.pauseState = stepStageTimer(this.pauseState, dt);
+      const countdown = stepCountdown(this.stageFlow, dt);
+      this.stageFlow = countdown.state;
+      if (countdown.timeExpired) {
+        this.handleTimeExpired();
+        return;
+      }
       this.parallaxElapsedS += dt;
       this.stepEnemies(dt);
       this.stepProjectiles();
@@ -294,8 +326,9 @@ export class TestStageScene extends Phaser.Scene {
 
       this.hud.update({
         lives: this.combatState.lives,
+        codeLines: this.stageFlow.codeLines,
         points: this.points,
-        elapsedSeconds: this.pauseState.elapsedSeconds,
+        remainingSeconds: this.stageFlow.remainingSeconds,
         comboCount: this.combatState.comboCount,
         coffeeActive: this.player.coffeeActive,
         coffeeTimer: this.player.coffeeTimer,
@@ -707,7 +740,9 @@ export class TestStageScene extends Phaser.Scene {
     enemySprite.setData('enemyState', result.enemyState);
 
     if (result.defeated) {
-      this.points += result.points;
+      const tracked = recordDefeatedEnemy(this.stageFlow, enemyState.id, result.points);
+      this.stageFlow = tracked.state;
+      this.points += tracked.pointsAdded;
       this.onEnemyDefeated(enemySprite, result.spawnSmallBugs);
     } else {
       this.flashEnemyHit(enemySprite);
@@ -764,7 +799,9 @@ export class TestStageScene extends Phaser.Scene {
         }
 
         if (bossRes.outcome === 'defeated') {
-          this.points += bossRes.points;
+          const bossTracked = recordBossDefeated(this.stageFlow);
+          this.stageFlow = bossTracked.state;
+          this.points += bossTracked.pointsAdded;
           const bx = enemySprite.x;
           const by = enemySprite.y - 16;
           this.onEnemyDefeated(enemySprite, 0);
@@ -789,7 +826,9 @@ export class TestStageScene extends Phaser.Scene {
       this.player.applyBounce(result.bounceVelocity);
 
       if (result.outcome === 'defeated') {
-        this.points += result.points;
+        const tracked = recordDefeatedEnemy(this.stageFlow, enemyState.id, result.points);
+        this.stageFlow = tracked.state;
+        this.points += tracked.pointsAdded;
         this.onEnemyDefeated(enemySprite, result.spawnSmallBugs);
       } else {
         this.flashEnemyHit(enemySprite);
@@ -847,6 +886,7 @@ export class TestStageScene extends Phaser.Scene {
 
     this.combatState = result.combatState;
     this.itemState = result.itemState;
+    this.stageFlow = { ...this.stageFlow, lives: this.combatState.lives };
 
     if (result.stageReset) {
       this.scene.restart();
@@ -930,7 +970,9 @@ export class TestStageScene extends Phaser.Scene {
     chosenEntry.sprite.setData('blockState', result.block);
 
     if (result.action === 'break') {
-      this.points += result.points;
+      const broken = recordBlockBroken(this.stageFlow);
+      this.stageFlow = broken.state;
+      this.points += broken.pointsAdded;
       this.particles.emit(
         'block-break',
         { x: chosenEntry.sprite.x, y: chosenEntry.sprite.y },
@@ -984,7 +1026,7 @@ export class TestStageScene extends Phaser.Scene {
     }
 
     // Linha de código girando ao sair do bloco
-    this.points += 10;
+    this.addCollectedCodeLines(1);
     this.particles.emit(
       'item-collect',
       { x, y },
@@ -1064,8 +1106,206 @@ export class TestStageScene extends Phaser.Scene {
     });
   }
 
+  createStageMarkers(parsed) {
+    if (parsed.checkpoint) {
+      const cp = this.collectiblesGroup.create(
+        parsed.checkpoint.x + 8,
+        parsed.checkpoint.y + 4,
+        'item-pendrive',
+        0
+      );
+      cp.setData('kind', 'ponto-retorno');
+      cp.setDepth(14);
+      cp.body.setSize(18, 22);
+      cp.body.setOffset(3, 1);
+      if (this.anims.exists('item-pendrive-spin')) {
+        cp.play('item-pendrive-spin');
+      }
+      this.tweens.add({
+        targets: cp,
+        y: cp.y - 4,
+        duration: 500,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+    }
+
+    if (Array.isArray(parsed.codeLines)) {
+      for (const lineObj of parsed.codeLines) {
+        const line = this.collectiblesGroup.create(
+          lineObj.x + 8,
+          lineObj.y,
+          'item-codigo',
+          0
+        );
+        line.setData('kind', 'linha-codigo');
+        line.setDepth(14);
+        line.body.setSize(16, 16);
+        line.body.setOffset(4, 4);
+        if (this.anims.exists('item-codigo-spin')) {
+          line.play('item-codigo-spin');
+        }
+      }
+    }
+
+    if (parsed.end) {
+      const star = this.collectiblesGroup.create(
+        parsed.end.x + 8,
+        parsed.end.y + 2,
+        'item-estrela',
+        0
+      );
+      star.setData('kind', 'fim-fase');
+      star.setDepth(18);
+      star.body.setSize(20, 20);
+      star.body.setOffset(2, 2);
+      if (this.anims.exists('item-estrela-spin')) {
+        star.play('item-estrela-spin');
+      }
+      this.tweens.add({
+        targets: star,
+        y: star.y - 5,
+        duration: 500,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+    }
+  }
+
+  addCollectedCodeLines(count = 1) {
+    const synced = { ...this.stageFlow, lives: this.combatState.lives };
+    const res = collectCodeLines(synced, count);
+    this.stageFlow = res.state;
+    this.combatState = { ...this.combatState, lives: res.state.lives };
+    this.points += res.pointsAdded;
+    if (res.gainedLives > 0) {
+      this.showFloatingBanner('+1 VIDA!');
+    }
+  }
+
+  showFloatingBanner(text) {
+    const banner = this.add
+      .text(160, 44, text, {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: '9px',
+        color: '#21c45d',
+        stroke: '#181b27',
+        strokeThickness: 4,
+        align: 'center'
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(50);
+
+    this.tweens.add({
+      targets: banner,
+      y: 34,
+      alpha: 0,
+      duration: 1400,
+      ease: 'Quad.easeOut',
+      onComplete: () => banner.destroy()
+    });
+  }
+
+  respawnMissingEnemies() {
+    const aliveIds = new Set(
+      this.enemiesGroup
+        .getChildren()
+        .filter((sprite) => sprite.active)
+        .map((sprite) => sprite.getData('enemyState')?.id)
+    );
+    for (const enemy of this.parsedMap.enemies) {
+      if (!aliveIds.has(enemy.id)) {
+        this.spawnEnemy(enemy);
+      }
+    }
+  }
+
+  handleTimeExpired() {
+    const pitResult = resolvePitFall(this.combatState, this.itemState);
+    this.combatState = pitResult.combatState;
+    this.itemState = pitResult.itemState;
+    this.stageFlow = { ...this.stageFlow, lives: this.combatState.lives };
+
+    if (pitResult.stageReset) {
+      this.scene.restart();
+      return;
+    }
+
+    this.stageFlow = respawnAtCheckpoint(this.stageFlow);
+    this.respawnMissingEnemies();
+    const pos = getActiveRespawnPosition(this.stageFlow);
+    this.player.respawn(pos.x, pos.y);
+    this.showFloatingBanner('TEMPO ESGOTADO!');
+  }
+
+  completeStage() {
+    if (this.stageCompleted) {
+      return;
+    }
+    this.stageCompleted = true;
+    this.player.triggerCelebrate();
+    this.physics.world.pause();
+    const score = calculateStageScore(this.stageFlow.stats);
+    this.points = score.total;
+    if (this.hud) {
+      this.hud.update({
+        lives: this.combatState.lives,
+        codeLines: this.stageFlow.codeLines,
+        points: this.points,
+        remainingSeconds: this.stageFlow.remainingSeconds,
+        comboCount: this.combatState.comboCount,
+        coffeeActive: this.player.coffeeActive,
+        coffeeTimer: this.player.coffeeTimer,
+        hasBadge: this.itemState.hasBadge,
+        keyboardAmmo: this.itemState.keyboardAmmo,
+        visualComfort: this.prefs.confortoVisual
+      });
+    }
+    if (this.summaryOverlay) {
+      this.summaryOverlay.show(score);
+    }
+  }
+
   handleCollectible(_playerSprite, itemSprite) {
     const kind = itemSprite.getData('kind');
+    if (kind === 'ponto-retorno') {
+      const cp = activateCheckpoint(this.stageFlow, {
+        x: itemSprite.x,
+        y: itemSprite.y + 12
+      });
+      this.stageFlow = cp.state;
+      if (cp.activated) {
+        this.particles.emit(
+          'item-collect',
+          { x: itemSprite.x, y: itemSprite.y },
+          { visualComfort: this.prefs.confortoVisual }
+        );
+        this.showFloatingBanner('PONTO DE RETORNO!');
+        itemSprite.destroy();
+      }
+      return;
+    }
+
+    if (kind === 'linha-codigo') {
+      this.addCollectedCodeLines(1);
+      this.particles.emit(
+        'item-collect',
+        { x: itemSprite.x, y: itemSprite.y },
+        { visualComfort: this.prefs.confortoVisual }
+      );
+      itemSprite.destroy();
+      return;
+    }
+
+    if (kind === 'fim-fase') {
+      itemSprite.destroy();
+      this.completeStage();
+      return;
+    }
+
     if (kind === 'estrela') {
       const sx = itemSprite.x;
       const sy = itemSprite.y;
@@ -1101,26 +1341,24 @@ export class TestStageScene extends Phaser.Scene {
       const pitResult = resolvePitFall(this.combatState, this.itemState);
       this.combatState = pitResult.combatState;
       this.itemState = pitResult.itemState;
+      this.stageFlow = { ...this.stageFlow, lives: this.combatState.lives };
 
       if (pitResult.stageReset) {
         this.scene.restart();
         return;
       }
 
-      this.player.respawn(
-        this.parsedMap.start.x + 8,
-        this.parsedMap.start.y + 16
-      );
+      this.stageFlow = respawnAtCheckpoint(this.stageFlow);
+      this.respawnMissingEnemies();
+      const pos = getActiveRespawnPosition(this.stageFlow);
+      this.player.respawn(pos.x, pos.y);
       return;
     }
 
     const reachedEnd =
       this.parsedMap.end && this.player.sprite.x >= this.parsedMap.end.x;
     if (reachedEnd) {
-      this.player.respawn(
-        this.parsedMap.start.x + 8,
-        this.parsedMap.start.y + 16
-      );
+      this.completeStage();
     }
   }
 
@@ -1163,6 +1401,9 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.pauseOverlay) {
       this.pauseOverlay.destroy();
+    }
+    if (this.summaryOverlay) {
+      this.summaryOverlay.destroy();
     }
     if (this.noticeBanner) {
       this.noticeBanner.destroy();
