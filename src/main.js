@@ -1,6 +1,31 @@
+import Phaser from 'phaser';
 import './ui/tokens.css';
+import { FIXED_STEP_HZ, GRAVITY } from './logic/physics.js';
+import { BootScene } from './scenes/boot-scene.js';
+import { PreloadScene } from './scenes/preload-scene.js';
+import { TestStageScene } from './scenes/test-stage-scene.js';
 
-const container = document.getElementById('game-container');
-if (container) {
-  container.dataset.ready = 'true';
-}
+const config = {
+  type: Phaser.AUTO,
+  parent: 'game-container',
+  width: 320,
+  height: 180,
+  backgroundColor: '#181b27',
+  pixelArt: true,
+  roundPixels: true,
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH
+  },
+  physics: {
+    default: 'arcade',
+    arcade: {
+      gravity: { y: GRAVITY },
+      fps: FIXED_STEP_HZ,
+      fixedStep: true
+    }
+  },
+  scene: [BootScene, PreloadScene, TestStageScene]
+};
+
+export const game = new Phaser.Game(config);
