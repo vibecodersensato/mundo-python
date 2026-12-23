@@ -81,6 +81,16 @@ export function parseTestMap(rawMap) {
   }
 
   const end = objects.find((o) => o && o.type === 'fim') || null;
+  const checkpointObj =
+    objects.find((o) => o && o.type === 'ponto-retorno') || null;
+
+  const codeLines = objects
+    .filter((o) => o && o.type === 'linha-codigo')
+    .map((o) => ({
+      id: o.id,
+      x: o.x,
+      y: o.y
+    }));
 
   const blocks = objects
     .filter((o) => o && (o.type === 'bloco-comum' || o.type === 'bloco-entrada'))
@@ -142,7 +152,11 @@ export function parseTestMap(rawMap) {
     heightPx: height * EXPECTED_TILE_SIZE,
     terrainData: terrainLayer.data,
     start: { x: start.x, y: start.y },
+    checkpoint: checkpointObj
+      ? { x: checkpointObj.x, y: checkpointObj.y }
+      : null,
     end: end ? { x: end.x, y: end.y } : null,
+    codeLines,
     blocks,
     platforms,
     scenery,
