@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createInputState,
+  EMPTY_INPUT_SAMPLE,
+  handleGamepadConnection,
+  isStandardGamepad,
+  mergeInputSamples,
+  NON_STANDARD_GAMEPAD_WARNING
+} from '../src/logic/input-state.js';
+
+describe('unified input state logic', () => {
+  it('alterna automaticamente entre teclado, toque e controle padrão sem configuração', () => {
+    let state = createInputState();
+    expect(state.activeSource).toBe('keyboard');
+
+    const fromTouch = mergeInputSamples(state, {
+      keyboard: EMPTY_INPUT_SAMPLE,
+      touch: { ...EMPTY_INPUT_SAMPLE, right: true, jumpJustPressed: true },
+      gamepad: EMPTY_INPUT_SAMPLE
+    });
+    expect(fromTouch.activeSource).toBe('touch');
+    expect(fromTouch.switched).toBe(true);
+    expect(fromTouch.sample.right).toBe(true);
+    expect(fromTouch.sample.jumpJustPressed).toBe(true);
+
+    state = fromTouch.state;
+
+    const fromGamepad = mergeInputSamples(state, {
+      keyboard: EMPTY_INPUT_SAMPLE,
+      touch: EMPTY_INPUT_SAMPLE,
+      gamepad: { ...EMPTY_INPUT_SAMPLE, run: true, fireJustPressed: true }
+    });
+    expect(fromGamepad.activeSource).toBe('gamepad');
+    expect(fromGamepad.switched).toBe(true);
+    expect(fromGamepad.sample.run).toBe(true);
+    expect(fromGamepad.sample.fireJustPressed).toBe(true);
+
+    state = fromGamepad.state;
+
+    const backToKeyboard = mergeInputSamples(state, {
+      keyboard: { ...EMPTY_INPUT_SAMPLE, left: true },
+      touch: EMPTY_INPUT_SAMPLE,
+      gamepad: EMPTY_INPUT_SAMPLE
+    });
+    expect(backToKeyboard.activeSource).toBe('keyboard');
+    expect(backToKeyboard.switched).toBe(true);
+    expect(backToKeyboard.sample.left).toBe(true);
+  });
+
+  it('pausa quando o controle desconecta durante a fase', () => {
+    let state = createInputState();
+    state = { ...state, activeSource: 'gamepad' };
+
+    const disconnectedInStage = handleGamepadConnection(state, {
+      type: 'disconnected',
+      inStage: true
+    });
+    expect(disconnectedInStage.shouldPause).toBe(true);
+    expect(disconnectedInStage.state.activeSource).toBe('keyboard');
+
+    const disconnectedOutside = handleGamepadConnection(state, {
+      type: 'disconnected',
+      inStage: false
+    });
+    expect(disconnectedOutside.shouldPause).toBe(false);
+  });
+
+  it('exibe aviso para controle fora do padrão e limpa ao conectar um padrão', () => {
+    const state = createInputState();
+
+    expect(isStandardGamepad({ mapping: 'standard' })).toBe(true);
+    expect(isStandardGamepad({ mapping: '' })).toBe(false);
+
+    const nonStandard = handleGamepadConnection(state, {
+      type: 'connected',
+      gamepad: { mapping: '' }
+    });
+    expect(nonStandard.warning).toBe(NON_STANDARD_GAMEPAD_WARNING);
+    expect(nonStandard.state.nonStandardWarning).toBe(NON_STANDARD_GAMEPAD_WARNING);
+    expect(nonStandard.shouldPause).toBe(false);
+
+    const standard = handleGamepadConnection(nonStandard.state, {
+      type: 'connected',
+      gamepad: { mapping: 'standard' }
+    });
+    expect(standard.warning).toBeNull();
+    expect(standard.state.nonStandardWarning).toBeNull();
+  });
+});
