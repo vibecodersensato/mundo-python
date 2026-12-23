@@ -6,8 +6,29 @@ import {
   resolveBlockHit,
   selectHitBlock
 } from '../logic/blocks.js';
+import {
+  createCombatState,
+  isStompCollision,
+  resetCombo,
+  resolvePitFall,
+  resolvePlayerHit,
+  resolveStompOnEnemy,
+  stepInvincibility
+} from '../logic/combat.js';
+import {
+  collectItem,
+  createEnemyState,
+  createItemState,
+  KEY_PROJECTILE_SPEED,
+  resolveKeyProjectileHit,
+  stepItemTimers,
+  tryFireKey
+} from '../logic/items.js';
 import { parseTestMap } from '../logic/map-parser.js';
 import { FIXED_STEP_S } from '../logic/physics.js';
+import { loadPrefs, savePrefs } from '../logic/prefs.js';
+import { ParticleRenderer } from '../objects/particle-renderer.js';
+import { ensureAuxTextures } from '../objects/placeholder-textures.js';
 import { Player } from '../objects/player.js';
 import { showLoadError } from '../ui/error-overlay.js';
 import { TestHud } from '../ui/test-hud.js';
@@ -19,6 +40,21 @@ const PARALLAX_LAYERS = [
   { key: 'bg-floresta', factor: 0.45, depth: -20 },
   { key: 'bg-arvores', factor: 0.65, depth: -10 }
 ];
+
+const ITEM_SPRITE_BY_CONTENT = Object.freeze({
+  cafe: 'item-caneca',
+  cracha: 'item-cracha',
+  teclado: 'item-teclado',
+  linha: 'item-codigo'
+});
+
+const ENEMY_SPEED_BY_TYPE = Object.freeze({
+  comum: 36,
+  elefante: 28,
+  caranguejo: 32,
+  'bug-mae': 26,
+  'chefe-teste': 22
+});
 
 export class TestStageScene extends Phaser.Scene {
   constructor() {
@@ -38,25 +74,40 @@ export class TestStageScene extends Phaser.Scene {
       return;
     }
 
+    ensureAuxTextures(this);
+
     this.parsedMap = parsed;
     this.points = 0;
     this.pendingHeadHits = new Set();
+    this.nextDynamicEnemyId = 1000;
+    this.runParticleCooldown = 0;
+
+    this.prefs = loadPrefs(typeof window !== 'undefined' ? window.localStorage : null);
+    this.combatState = createCombatState();
+    this.itemState = createItemState();
 
     this.physics.world.setBounds(0, 0, parsed.widthPx, parsed.heightPx + 64);
     this.cameras.main.setBounds(0, 0, parsed.widthPx, parsed.heightPx);
 
     this.createParallax();
-    const terrainLayer = this.createTerrain();
+    this.terrainLayer = this.createTerrain();
     this.createScenery(parsed.scenery);
     this.platformsGroup = this.createPlatforms(parsed.platforms);
     this.blocksGroup = this.createBlocks(parsed.blocks);
     this.collectiblesGroup = this.physics.add.group({ allowGravity: false });
+    this.enemiesGroup = this.physics.add.group();
+    this.projectilesGroup = this.physics.add.group({ allowGravity: false });
+
+    this.createEnemies(parsed.enemies);
+    this.particles = new ParticleRenderer(this);
 
     this.player = new Player(this, parsed.start.x + 8, parsed.start.y + 16);
     this.keyboardInput = new KeyboardInput(this);
-    this.hud = new TestHud();
+    this.hud = new TestHud({
+      onToggleComfort: () => this.toggleVisualComfort()
+    });
 
-    this.physics.add.collider(this.player.sprite, terrainLayer);
+    this.physics.add.collider(this.player.sprite, this.terrainLayer);
     this.physics.add.collider(this.player.sprite, this.platformsGroup);
     this.physics.add.collider(
       this.player.sprite,
@@ -65,10 +116,43 @@ export class TestStageScene extends Phaser.Scene {
       null,
       this
     );
+    this.physics.add.collider(this.enemiesGroup, this.terrainLayer);
+    this.physics.add.collider(this.enemiesGroup, this.platformsGroup);
+    this.physics.add.collider(this.enemiesGroup, this.blocksGroup);
+
+    this.physics.add.collider(
+      this.projectilesGroup,
+      this.terrainLayer,
+      this.handleProjectileWallHit,
+      null,
+      this
+    );
+    this.physics.add.collider(
+      this.projectilesGroup,
+      this.blocksGroup,
+      this.handleProjectileWallHit,
+      null,
+      this
+    );
+
     this.physics.add.overlap(
       this.player.sprite,
       this.collectiblesGroup,
       this.handleCollectible,
+      null,
+      this
+    );
+    this.physics.add.overlap(
+      this.player.sprite,
+      this.enemiesGroup,
+      this.handleEnemyOverlap,
+      null,
+      this
+    );
+    this.physics.add.overlap(
+      this.projectilesGroup,
+      this.enemiesGroup,
+      this.handleProjectileEnemyHit,
       null,
       this
     );
@@ -79,13 +163,57 @@ export class TestStageScene extends Phaser.Scene {
     this.onWorldStep = (delta) => {
       const dt = typeof delta === 'number' && delta > 0 ? delta : FIXED_STEP_S;
       this.resolvePendingHeadHits();
+
       const input = this.keyboardInput.sample();
-      this.player.step(input, dt);
+      if (input.toggleComfortJustPressed) {
+        this.toggleVisualComfort();
+      }
+
+      const stepInfo = this.player.step(input, dt);
+
+      if (stepInfo.landedThisStep) {
+        this.combatState = resetCombo(this.combatState);
+        this.particles.emit(
+          'land',
+          { x: this.player.sprite.x, y: this.player.sprite.y - 1 },
+          { visualComfort: this.prefs.confortoVisual }
+        );
+      }
+
+      this.runParticleCooldown = Math.max(0, this.runParticleCooldown - dt);
+      if (stepInfo.isRunningOnGround && this.runParticleCooldown <= 0) {
+        this.runParticleCooldown = 0.12;
+        this.particles.emit(
+          'run',
+          { x: this.player.sprite.x, y: this.player.sprite.y - 2 },
+          { visualComfort: this.prefs.confortoVisual }
+        );
+      }
+
+      this.itemState = stepItemTimers(this.itemState, dt);
+      if (input.fireJustPressed) {
+        this.tryShootKey();
+      }
+
+      const invStep = stepInvincibility(this.combatState, dt);
+      this.combatState = invStep.combatState;
+      this.player.setInvincibilityVisual(invStep);
+      this.player.setBadgeVisual(this.itemState.hasBadge);
+
+      this.stepEnemies(dt);
+      this.stepProjectiles();
+      this.particles.step(dt);
       this.checkBoundsAndEnd();
+
       this.hud.update({
+        lives: this.combatState.lives,
         points: this.points,
+        comboCount: this.combatState.comboCount,
         coffeeActive: this.player.coffeeActive,
-        coffeeTimer: this.player.coffeeTimer
+        coffeeTimer: this.player.coffeeTimer,
+        hasBadge: this.itemState.hasBadge,
+        keyboardAmmo: this.itemState.keyboardAmmo,
+        visualComfort: this.prefs.confortoVisual
       });
     };
 
@@ -98,6 +226,18 @@ export class TestStageScene extends Phaser.Scene {
     const scrollX = this.cameras.main.scrollX;
     for (const item of this.parallaxSprites) {
       item.sprite.tilePositionX = scrollX * item.factor;
+    }
+  }
+
+  toggleVisualComfort() {
+    const nextValue = !this.prefs.confortoVisual;
+    const result = savePrefs(
+      typeof window !== 'undefined' ? window.localStorage : null,
+      { confortoVisual: nextValue }
+    );
+    this.prefs = result.prefs;
+    if (this.prefs.confortoVisual && this.particles) {
+      this.particles.clearAll();
     }
   }
 
@@ -171,6 +311,296 @@ export class TestStageScene extends Phaser.Scene {
     return group;
   }
 
+  createEnemies(enemyList) {
+    for (const enemy of enemyList) {
+      this.spawnEnemy(enemy);
+    }
+  }
+
+  spawnEnemy({ id, type = 'comum', x, y, patrolRange = 48, sprite = null, scale = 1 }) {
+    const textureKey =
+      sprite && this.textures.exists(sprite)
+        ? sprite
+        : type === 'chefe-teste'
+          ? 'enemy-chefe-teste'
+          : 'personagem-bug-software';
+
+    const entity = this.enemiesGroup.create(x + 8, y, textureKey);
+    entity.setOrigin(0.5, 1);
+    entity.setDepth(16);
+
+    const finalScale = type === 'bug-mae' ? 1.2 : scale;
+    if (finalScale !== 1) {
+      entity.setScale(finalScale);
+    }
+    if (type === 'bug-mae') {
+      entity.setTint(0xffb3c6);
+    }
+
+    if (textureKey === 'enemy-chefe-teste') {
+      entity.body.setSize(24, 24);
+      entity.body.setOffset(2, 4);
+    } else {
+      entity.body.setSize(18, 18);
+      entity.body.setOffset(7, 14);
+    }
+
+    const enemyState = createEnemyState({
+      id,
+      type,
+      clawsRaised: false,
+      vulnerable: true
+    });
+
+    entity.setData('enemyState', enemyState);
+    entity.setData('textureKey', textureKey);
+    entity.setData('originX', x + 8);
+    entity.setData('patrolRange', patrolRange);
+    entity.setData('dir', -1);
+    entity.setData('speed', ENEMY_SPEED_BY_TYPE[type] || 34);
+    entity.setData('guardTimer', 0);
+
+    const walkAnim = `${textureKey}-walk`;
+    if (this.anims.exists(walkAnim)) {
+      entity.play(walkAnim);
+    }
+
+    return entity;
+  }
+
+  stepEnemies(dt) {
+    const children = this.enemiesGroup.getChildren();
+    for (const entity of children) {
+      if (!entity.active) {
+        continue;
+      }
+      const enemyState = entity.getData('enemyState');
+      if (!enemyState || enemyState.defeated) {
+        continue;
+      }
+
+      const textureKey = entity.getData('textureKey');
+      let dir = entity.getData('dir');
+      const originX = entity.getData('originX');
+      const patrolRange = entity.getData('patrolRange');
+      const speed = entity.getData('speed');
+
+      if (enemyState.type === 'caranguejo') {
+        const nextGuardTimer = entity.getData('guardTimer') + dt;
+        if (nextGuardTimer >= 2.2) {
+          const nextRaised = !enemyState.clawsRaised;
+          entity.setData('enemyState', { ...enemyState, clawsRaised: nextRaised });
+          entity.setData('guardTimer', 0);
+          const animKey = nextRaised
+            ? 'personagem-carangueijo-rust-guard'
+            : 'personagem-carangueijo-rust-walk';
+          if (this.anims.exists(animKey)) {
+            entity.play(animKey, true);
+          }
+        } else {
+          entity.setData('guardTimer', nextGuardTimer);
+        }
+
+        if (entity.getData('enemyState').clawsRaised) {
+          entity.body.setVelocityX(0);
+          continue;
+        }
+      }
+
+      if (entity.body.blocked.left) {
+        dir = 1;
+      } else if (entity.body.blocked.right) {
+        dir = -1;
+      } else if (entity.x <= originX - patrolRange) {
+        dir = 1;
+      } else if (entity.x >= originX + patrolRange) {
+        dir = -1;
+      }
+
+      entity.setData('dir', dir);
+      entity.body.setVelocityX(dir * speed);
+      if (textureKey !== 'enemy-chefe-teste') {
+        entity.setFlipX(dir < 0);
+      }
+    }
+  }
+
+  tryShootKey() {
+    const activeCount = this.projectilesGroup.countActive(true);
+    const result = tryFireKey(this.itemState, activeCount);
+    this.itemState = result.itemState;
+
+    if (!result.fired) {
+      return;
+    }
+
+    const dir = this.player.facingRight ? 1 : -1;
+    const startX = this.player.sprite.x + dir * 10;
+    const startY = this.player.sprite.y - 10;
+
+    const proj = this.projectilesGroup.create(startX, startY, 'item-tecla-teclado', 0);
+    proj.setDepth(22);
+    proj.body.setSize(10, 10);
+    proj.body.setOffset(3, 3);
+    proj.body.setVelocityX(dir * KEY_PROJECTILE_SPEED);
+    proj.setData('startX', startX);
+    proj.setData('ricocheted', false);
+
+    if (this.anims.exists('item-tecla-teclado-spin')) {
+      proj.play('item-tecla-teclado-spin');
+    }
+  }
+
+  stepProjectiles() {
+    const children = this.projectilesGroup.getChildren();
+    for (const proj of children) {
+      if (!proj.active) {
+        continue;
+      }
+      const startX = proj.getData('startX');
+      if (Math.abs(proj.x - startX) > 260) {
+        proj.destroy();
+      }
+    }
+  }
+
+  handleProjectileWallHit(proj) {
+    if (proj && proj.active) {
+      proj.destroy();
+    }
+  }
+
+  handleProjectileEnemyHit(proj, enemySprite) {
+    if (!proj.active || !enemySprite.active || proj.getData('ricocheted')) {
+      return;
+    }
+
+    const enemyState = enemySprite.getData('enemyState');
+    const result = resolveKeyProjectileHit(enemyState);
+
+    if (result.ricochet) {
+      proj.setData('ricocheted', true);
+      proj.body.setAllowGravity(true);
+      proj.body.setVelocity(proj.body.velocity.x > 0 ? -90 : 90, -140);
+      this.tweens.add({
+        targets: proj,
+        alpha: 0,
+        duration: 280,
+        onComplete: () => proj.destroy()
+      });
+      return;
+    }
+
+    proj.destroy();
+    if (!result.hit) {
+      return;
+    }
+
+    enemySprite.setData('enemyState', result.enemyState);
+
+    if (result.defeated) {
+      this.points += result.points;
+      this.onEnemyDefeated(enemySprite, result.spawnSmallBugs);
+    } else {
+      this.flashEnemyHit(enemySprite);
+    }
+  }
+
+  handleEnemyOverlap(_playerSprite, enemySprite) {
+    if (!enemySprite.active) {
+      return;
+    }
+    const enemyState = enemySprite.getData('enemyState');
+    if (!enemyState || enemyState.defeated) {
+      return;
+    }
+
+    const stomp = isStompCollision({
+      playerBottom: this.player.body.bottom,
+      playerVelocityY: this.player.body.velocity.y,
+      enemyTop: enemySprite.body.top,
+      enemyHeight: enemySprite.body.height
+    });
+
+    if (stomp) {
+      const result = resolveStompOnEnemy(this.combatState, enemyState);
+      if (result.outcome === 'damage-player') {
+        this.applyPlayerDamage();
+        return;
+      }
+      if (result.outcome === 'none') {
+        return;
+      }
+
+      this.combatState = result.combatState;
+      enemySprite.setData('enemyState', result.enemyState);
+      this.player.applyBounce(result.bounceVelocity);
+
+      if (result.outcome === 'defeated') {
+        this.points += result.points;
+        this.onEnemyDefeated(enemySprite, result.spawnSmallBugs);
+      } else {
+        this.flashEnemyHit(enemySprite);
+      }
+      return;
+    }
+
+    this.applyPlayerDamage();
+  }
+
+  flashEnemyHit(enemySprite) {
+    enemySprite.setTint(0xffffff);
+    this.time.delayedCall(110, () => {
+      if (enemySprite.active) {
+        enemySprite.clearTint();
+      }
+    });
+  }
+
+  onEnemyDefeated(enemySprite, spawnSmallBugs) {
+    const x = enemySprite.x;
+    const y = enemySprite.y - 8;
+
+    this.particles.emit(
+      'enemy-defeat',
+      { x, y },
+      { visualComfort: this.prefs.confortoVisual }
+    );
+
+    enemySprite.destroy();
+
+    if (spawnSmallBugs > 0) {
+      for (let i = 0; i < spawnSmallBugs; i += 1) {
+        const offset = i === 0 ? -14 : 14;
+        const smallBug = this.spawnEnemy({
+          id: this.nextDynamicEnemyId,
+          type: 'comum',
+          x: x + offset,
+          y: y + 8,
+          patrolRange: 36,
+          sprite: 'personagem-bug-software',
+          scale: 0.85
+        });
+        smallBug.setData('dir', i === 0 ? -1 : 1);
+        this.nextDynamicEnemyId += 1;
+      }
+    }
+  }
+
+  applyPlayerDamage() {
+    const result = resolvePlayerHit(this.combatState, this.itemState);
+    if (result.ignored) {
+      return;
+    }
+
+    this.combatState = result.combatState;
+    this.itemState = result.itemState;
+
+    if (result.stageReset) {
+      this.scene.restart();
+    }
+  }
+
   handleBlockCollision(playerSprite, blockSprite) {
     const playerBody = playerSprite.body;
     const blockBody = blockSprite.body;
@@ -218,6 +648,11 @@ export class TestStageScene extends Phaser.Scene {
 
     if (result.action === 'break') {
       this.points += result.points;
+      this.particles.emit(
+        'block-break',
+        { x: chosenEntry.sprite.x, y: chosenEntry.sprite.y },
+        { visualComfort: this.prefs.confortoVisual }
+      );
       chosenEntry.sprite.destroy();
     } else if (result.action === 'spawn') {
       chosenEntry.sprite.setTexture('bloco-fixo');
@@ -239,14 +674,23 @@ export class TestStageScene extends Phaser.Scene {
 
   spawnBlockContent(blockSprite, content) {
     const x = blockSprite.x;
-    const y = blockSprite.y - 16;
+    const y = blockSprite.y - 18;
+    const spriteKey = ITEM_SPRITE_BY_CONTENT[content] || 'item-codigo';
+    const spinAnim = `${spriteKey}-spin`;
 
-    if (content === 'cafe') {
-      const coffee = this.collectiblesGroup.create(x, y, 'item-cafe');
-      coffee.setData('kind', 'cafe');
-      coffee.setDepth(15);
+    if (content === 'cafe' || content === 'cracha' || content === 'teclado') {
+      const item = this.collectiblesGroup.create(x, y, spriteKey, 0);
+      item.setData('kind', content);
+      item.setDepth(15);
+      item.body.setSize(16, 16);
+      item.body.setOffset(4, 4);
+
+      if (this.anims.exists(spinAnim)) {
+        item.play(spinAnim);
+      }
+
       this.tweens.add({
-        targets: coffee,
+        targets: item,
         y: y - 3,
         duration: 450,
         yoyo: true,
@@ -256,32 +700,72 @@ export class TestStageScene extends Phaser.Scene {
       return;
     }
 
-    // Conteúdo linha de código: sobe e desaparece como feedback visual imediato
-    const coin = this.add.image(x, y, 'item-linha').setDepth(15);
+    // Linha de código girando ao sair do bloco
+    this.points += 10;
+    this.particles.emit(
+      'item-collect',
+      { x, y },
+      { visualComfort: this.prefs.confortoVisual }
+    );
+    const codeItem = this.add.sprite(x, y, spriteKey, 0).setDepth(15);
+    if (this.anims.exists(spinAnim)) {
+      codeItem.play(spinAnim);
+    }
     this.tweens.add({
-      targets: coin,
+      targets: codeItem,
       y: y - 16,
       alpha: 0,
-      duration: 380,
+      duration: 420,
       ease: 'Quad.easeOut',
-      onComplete: () => coin.destroy()
+      onComplete: () => codeItem.destroy()
     });
   }
 
   handleCollectible(_playerSprite, itemSprite) {
     const kind = itemSprite.getData('kind');
-    if (kind === 'cafe') {
-      this.player.grantCoffee();
-    }
+    const collected = collectItem(
+      {
+        itemState: this.itemState,
+        movementState: this.player.movementState
+      },
+      kind
+    );
+
+    this.itemState = collected.itemState;
+    this.player.setMovementState(collected.movementState);
+    this.points += collected.bonusPoints;
+
+    this.particles.emit(
+      'item-collect',
+      { x: itemSprite.x, y: itemSprite.y },
+      { visualComfort: this.prefs.confortoVisual }
+    );
+
     itemSprite.destroy();
   }
 
   checkBoundsAndEnd() {
     const fellInPit = this.player.sprite.y > this.parsedMap.heightPx + 32;
+    if (fellInPit) {
+      const pitResult = resolvePitFall(this.combatState, this.itemState);
+      this.combatState = pitResult.combatState;
+      this.itemState = pitResult.itemState;
+
+      if (pitResult.stageReset) {
+        this.scene.restart();
+        return;
+      }
+
+      this.player.respawn(
+        this.parsedMap.start.x + 8,
+        this.parsedMap.start.y + 16
+      );
+      return;
+    }
+
     const reachedEnd =
       this.parsedMap.end && this.player.sprite.x >= this.parsedMap.end.x;
-
-    if (fellInPit || reachedEnd) {
+    if (reachedEnd) {
       this.player.respawn(
         this.parsedMap.start.x + 8,
         this.parsedMap.start.y + 16
@@ -295,6 +779,12 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.keyboardInput) {
       this.keyboardInput.destroy();
+    }
+    if (this.particles) {
+      this.particles.destroy();
+    }
+    if (this.player) {
+      this.player.destroy();
     }
     if (this.hud) {
       this.hud.destroy();
