@@ -9,17 +9,37 @@ const BACKGROUND_LAYERS = [
   ['bg-arvores', 'assets/images/fase1/fundo/fundo-4-arvores.png']
 ];
 
-const TERRAIN_AND_ITEMS = [
+const TERRAIN_AND_BLOCKS = [
   ['tileset-chao', 'assets/images/fase1/terreno/tileset-chao-16x16.png'],
   ['plataforma-bloco', 'assets/images/fase1/terreno/plataforma-bloco.png'],
   ['plataforma-grande', 'assets/images/fase1/terreno/plataforma-grande.png'],
   ['plataforma-media-dir', 'assets/images/fase1/terreno/plataforma-media-dir.png'],
   ['plataforma-media-esq', 'assets/images/fase1/terreno/plataforma-media-esq.png'],
-  ['bloco-comum', 'assets/images/fase1/itens/bloco-tijolo-fruta.png'],
-  ['bloco-entrada', 'assets/images/fase1/itens/bloco-interrogacao.png'],
-  ['bloco-fixo', 'assets/images/fase1/itens/bloco-dourado.png'],
-  ['item-linha', 'assets/images/fase1/itens/item-moeda.png'],
-  ['item-cafe', 'assets/images/fase1/itens/item-estrela.png']
+  ['bloco-comum', 'assets/images/blocos/fase1/bloco-pedra.png'],
+  ['bloco-entrada', 'assets/images/blocos/fase1/bloco-item-cheio.png'],
+  ['bloco-fixo', 'assets/images/blocos/fase1/bloco-item-vazio.png']
+];
+
+const CHARACTER_SHEETS = [
+  { key: 'personagem-bug-software', habitat: 'terrestre' },
+  { key: 'personagem-elefante-php', habitat: 'terrestre' },
+  { key: 'personagem-carangueijo-rust', habitat: 'terrestre' },
+  { key: 'personagem-gopher-go', habitat: 'terrestre' },
+  { key: 'personagem-cobra-amarela-python', habitat: 'terrestre' },
+  { key: 'personagem-cobra-azul-python', habitat: 'terrestre' },
+  { key: 'personagem-gato-github', habitat: 'terrestre' },
+  { key: 'personagem-pato-borracha', habitat: 'anfibio' },
+  { key: 'personagem-baleia-docker', habitat: 'aquatico' },
+  { key: 'personagem-golfinho-mysql', habitat: 'aquatico' }
+];
+
+const ITEM_SHEETS = [
+  { key: 'item-caneca', frameWidth: 24, frameHeight: 24, frameRate: 10 },
+  { key: 'item-codigo', frameWidth: 24, frameHeight: 24, frameRate: 10 },
+  { key: 'item-cracha', frameWidth: 24, frameHeight: 24, frameRate: 10 },
+  { key: 'item-pendrive', frameWidth: 24, frameHeight: 24, frameRate: 10 },
+  { key: 'item-teclado', frameWidth: 24, frameHeight: 24, frameRate: 10 },
+  { key: 'item-tecla-teclado', frameWidth: 16, frameHeight: 16, frameRate: 16 }
 ];
 
 const SCENERY_SPRITES = [
@@ -61,8 +81,22 @@ export class PreloadScene extends Phaser.Scene {
       this.load.image(key, path);
     }
 
-    for (const [key, path] of TERRAIN_AND_ITEMS) {
+    for (const [key, path] of TERRAIN_AND_BLOCKS) {
       this.load.image(key, path);
+    }
+
+    for (const { key } of CHARACTER_SHEETS) {
+      this.load.spritesheet(key, `assets/images/personagens/${key}.png`, {
+        frameWidth: 32,
+        frameHeight: 32
+      });
+    }
+
+    for (const { key, frameWidth, frameHeight } of ITEM_SHEETS) {
+      this.load.spritesheet(key, `assets/images/itens/${key}.png`, {
+        frameWidth,
+        frameHeight
+      });
     }
 
     for (const name of SCENERY_SPRITES) {
@@ -126,6 +160,50 @@ export class PreloadScene extends Phaser.Scene {
         frameRate: 1,
         repeat: 0
       });
+    }
+
+    for (const { key } of CHARACTER_SHEETS) {
+      if (!this.anims.exists(`${key}-idle`)) {
+        this.anims.create({
+          key: `${key}-idle`,
+          frames: this.anims.generateFrameNumbers(key, { start: 0, end: 3 }),
+          frameRate: 6,
+          repeat: -1
+        });
+      }
+      if (!this.anims.exists(`${key}-walk`)) {
+        this.anims.create({
+          key: `${key}-walk`,
+          frames: this.anims.generateFrameNumbers(key, { start: 6, end: 11 }),
+          frameRate: 8,
+          repeat: -1
+        });
+      }
+    }
+
+    // Caranguejo com garras levantadas (quadros 13 e 14 da linha 3)
+    if (!this.anims.exists('personagem-carangueijo-rust-guard')) {
+      this.anims.create({
+        key: 'personagem-carangueijo-rust-guard',
+        frames: this.anims.generateFrameNumbers('personagem-carangueijo-rust', {
+          start: 13,
+          end: 14
+        }),
+        frameRate: 5,
+        repeat: -1
+      });
+    }
+
+    // Animações de rotação contínua dos itens e da tecla lançada (8 quadros)
+    for (const { key, frameRate } of ITEM_SHEETS) {
+      if (!this.anims.exists(`${key}-spin`)) {
+        this.anims.create({
+          key: `${key}-spin`,
+          frames: this.anims.generateFrameNumbers(key, { start: 0, end: 7 }),
+          frameRate,
+          repeat: -1
+        });
+      }
     }
   }
 }
