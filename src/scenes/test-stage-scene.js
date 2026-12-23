@@ -124,6 +124,9 @@ export class TestStageScene extends Phaser.Scene {
       x: parsed.start.x + 8,
       y: parsed.start.y + 16
     });
+    this.hasBossInStage =
+      Array.isArray(parsed.enemies) &&
+      parsed.enemies.some((enemy) => enemy.type === 'chefe-teste');
     this.stageCompleted = false;
     this.wasPhysicsPaused = false;
 
@@ -1048,7 +1051,7 @@ export class TestStageScene extends Phaser.Scene {
 
   spawnVictoryStar(x, y) {
     const star = this.collectiblesGroup.create(x, y, 'item-estrela', 0);
-    star.setData('kind', 'estrela');
+    star.setData('kind', 'fim-fase');
     star.setDepth(18);
     star.body.setSize(18, 18);
     star.body.setOffset(3, 3);
@@ -1149,7 +1152,7 @@ export class TestStageScene extends Phaser.Scene {
       }
     }
 
-    if (parsed.end) {
+    if (parsed.end && !this.hasBossInStage) {
       const star = this.collectiblesGroup.create(
         parsed.end.x + 8,
         parsed.end.y + 2,
@@ -1246,8 +1249,10 @@ export class TestStageScene extends Phaser.Scene {
       return;
     }
     this.stageCompleted = true;
+    this.player.body.setVelocity(0, 0);
     this.player.triggerCelebrate();
     this.physics.world.pause();
+
     const score = calculateStageScore(this.stageFlow.stats);
     this.points = score.total;
     if (this.hud) {
@@ -1264,9 +1269,13 @@ export class TestStageScene extends Phaser.Scene {
         visualComfort: this.prefs.confortoVisual
       });
     }
-    if (this.summaryOverlay) {
-      this.summaryOverlay.show(score);
-    }
+
+    this.showFloatingBanner('FASE CONCLUÍDA!');
+    this.time.delayedCall(900, () => {
+      if (this.stageCompleted && this.summaryOverlay) {
+        this.summaryOverlay.show(score);
+      }
+    });
   }
 
   handleCollectible(_playerSprite, itemSprite) {
@@ -1356,7 +1365,9 @@ export class TestStageScene extends Phaser.Scene {
     }
 
     const reachedEnd =
-      this.parsedMap.end && this.player.sprite.x >= this.parsedMap.end.x;
+      !this.hasBossInStage &&
+      this.parsedMap.end &&
+      this.player.sprite.x >= this.parsedMap.end.x;
     if (reachedEnd) {
       this.completeStage();
     }
