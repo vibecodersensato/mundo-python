@@ -12,6 +12,10 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 - **Fã de jogos antigos e curiosos em programação:** divertir-se num jogo de plataforma retrô acessível, sem cadastro nem propagandas, explorando os mundos e coletando todos os pendrives escondidos.
 - **Autor de fases novas:** criar e ajustar fases fora do jogo com conferência automática de começo, ponto de retorno, fim e saltos possíveis.
 
+## Versão atual
+
+**v0.2.0** (2026-12-23) — prévia jogável com movimentação, física de pulo, blocos interativos e fase de teste.
+
 ## O que já funciona
 
 - **Movimentação e câmera em paralaxe:** agora é possível andar, correr e correr com efeito de café com o professor Guanabara por uma fase de teste em grade 16×16, com câmera suave e fundo em 5 camadas de paralaxe.
