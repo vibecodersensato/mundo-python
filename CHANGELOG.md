@@ -18,6 +18,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - Posicionado o indicador do crachá no peito do professor com um pequeno coração acima da cabeça indicando proteção contra 1 golpe.
 - Ajustada a altura dos elementos de cenário apoiados no chão (árvores, arbustos, pedras, cogumelos, samambaias e placa) para não flutuarem sobre o terreno.
 - Otimizado o efeito paralaxe das 5 camadas de fundo com velocidades progressivas e deriva suave das nuvens.
+- Removido artefato de arbusto cortado no canto inferior esquerdo da imagem `arvore-grande.png` da Fase 1.
 
 ## [0.2.0] - 2026-12-23
 

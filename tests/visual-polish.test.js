@@ -14,8 +14,12 @@ const MOUNTAIN_PATH = resolve(
   'public/assets/images/fase1/fundo/fundo-2-montanha.png'
 );
 
-function hasOpaquePixelOnBottomRow(pngBuffer) {
-  // Lê cabeçalho IHDR e concatena chunks IDAT para inspecionar a última linha (RGBA 8-bit)
+const BIG_TREE_PATH = resolve(
+  process.cwd(),
+  'public/assets/images/fase1/cenario/arvore-grande.png'
+);
+
+function decodePngRgba(pngBuffer) {
   const width = pngBuffer.readUInt32BE(16);
   const height = pngBuffer.readUInt32BE(20);
   const colorType = pngBuffer[25];
@@ -34,7 +38,6 @@ function hasOpaquePixelOnBottomRow(pngBuffer) {
 
   const raw = inflateSync(Buffer.concat(idatChunks));
   const stride = width * bytesPerPixel;
-  // Reconstrói filtros simples (None=0, Sub=1, Up=2, Avg=3, Paeth=4) linha a linha
   const recon = Buffer.alloc(height * stride);
   for (let y = 0; y < height; y += 1) {
     const filter = raw[y * (stride + 1)];
@@ -64,13 +67,33 @@ function hasOpaquePixelOnBottomRow(pngBuffer) {
     }
   }
 
+  return { width, height, colorType, stride, data: recon };
+}
+
+function hasOpaquePixelOnBottomRow(pngBuffer) {
+  const { width, height, colorType, stride, data } = decodePngRgba(pngBuffer);
   if (colorType !== 6) {
     return true;
   }
   const lastRowStart = (height - 1) * stride;
   for (let x = 0; x < width; x += 1) {
-    if (recon[lastRowStart + x * 4 + 3] >= 128) {
+    if (data[lastRowStart + x * 4 + 3] >= 128) {
       return true;
+    }
+  }
+  return false;
+}
+
+function hasOpaquePixelInRect(pngBuffer, { x0, y0, x1, y1 }) {
+  const { colorType, stride, data } = decodePngRgba(pngBuffer);
+  if (colorType !== 6) {
+    return true;
+  }
+  for (let y = y0; y < y1; y += 1) {
+    for (let x = x0; x < x1; x += 1) {
+      if (data[y * stride + x * 4 + 3] > 0) {
+        return true;
+      }
     }
   }
   return false;
@@ -80,6 +103,11 @@ describe('visual polish and parallax regression', () => {
   it('fundo-2-montanha chega até a borda inferior da imagem sem corte', () => {
     const png = readFileSync(MOUNTAIN_PATH);
     expect(hasOpaquePixelOnBottomRow(png)).toBe(true);
+  });
+
+  it('arvore-grande não possui arbusto cortado no canto inferior esquerdo', () => {
+    const png = readFileSync(BIG_TREE_PATH);
+    expect(hasOpaquePixelInRect(png, { x0: 0, y0: 72, x1: 25, y1: 96 })).toBe(false);
   });
 
   it('camadas de fundo têm fatores crescentes de paralaxe e movimento suave', () => {
