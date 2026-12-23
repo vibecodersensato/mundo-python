@@ -167,12 +167,12 @@ export class TestStageScene extends Phaser.Scene {
     this.noticeBanner = new NoticeBanner();
     this.pauseOverlay = new PauseOverlay({
       onResume: () => this.handleResume(),
-      onRestart: () => this.scene.restart(),
+      onRestart: () => this.restartStage(),
       onToggleComfort: () => this.toggleVisualComfort(),
       onChangeTouchLayout: (partial) => this.updateTouchLayout(partial)
     });
     this.summaryOverlay = new StageSummaryOverlay({
-      onPlayAgain: () => this.scene.restart()
+      onPlayAgain: () => this.restartStage()
     });
     this.orientationWatcher = new OrientationWatcher((isPortrait) => {
       if (isPortrait) {
@@ -368,11 +368,18 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   handlePauseToggle() {
+    if (this.stageCompleted) {
+      return;
+    }
     this.pauseState = toggleManualPause(this.pauseState);
     this.syncPauseUi();
   }
 
   applyPauseReason(reason) {
+    // Não dispara pausa automática se a fase já foi concluída
+    if (this.stageCompleted) {
+      return;
+    }
     this.pauseState = addPauseReason(this.pauseState, reason);
     this.syncPauseUi();
   }
@@ -1244,6 +1251,33 @@ export class TestStageScene extends Phaser.Scene {
     this.showFloatingBanner('TEMPO ESGOTADO!');
   }
 
+  restartStage() {
+    this.stageCompleted = false;
+    this.pauseState = createPauseState();
+    this.wasPhysicsPaused = false;
+    if (this.summaryOverlay) {
+      this.summaryOverlay.hide();
+    }
+    if (this.pauseOverlay) {
+      this.pauseOverlay.update({ visible: false });
+    }
+    if (this.time && typeof this.time.removeAllEvents === 'function') {
+      this.time.removeAllEvents();
+    }
+    if (this.physics?.world?.isPaused) {
+      this.physics.world.resume();
+    }
+    if (this.tweens) {
+      this.tweens.resumeAll();
+    }
+    if (this.anims) {
+      this.anims.resumeAll();
+    }
+    if (this.scene && typeof this.scene.restart === 'function') {
+      this.scene.restart();
+    }
+  }
+
   completeStage() {
     if (this.stageCompleted) {
       return;
@@ -1252,6 +1286,9 @@ export class TestStageScene extends Phaser.Scene {
     this.player.body.setVelocity(0, 0);
     this.player.triggerCelebrate();
     this.physics.world.pause();
+    if (this.pauseOverlay) {
+      this.pauseOverlay.update({ visible: false });
+    }
 
     const score = calculateStageScore(this.stageFlow.stats);
     this.points = score.total;
