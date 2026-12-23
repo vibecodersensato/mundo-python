@@ -25,7 +25,8 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 - **Itens especiais giratórios e resistências:** caneca de café (corrida acelerada por 10 segundos), crachá (absorve 1 golpe; repetir soma 100 pontos de bônus) e teclado (lança até 10 teclas `;` girando em voo, uma por vez, respeitando resistências de cada inimigo e ricocheteando sem ferir chefes; o teclado é perdido ao morrer).
 - **Partículas de ação e conforto visual:** partículas reaproveitadas ao correr, pousar, quebrar blocos, derrotar inimigos e coletar itens, com botão acessível e atalho `V` para reduzir tremores, clarões e partículas — preferência salva localmente no aparelho.
 - **Ações expressivas do professor e prévia do chefe Erro de Sintaxe:** agora o professor desequilibra e para uma vez na ponta de bordas, tropeça de cara no chão ao passar por um inimigo, é jogado para trás ao levar golpe de frente e comemora fazendo o cumprimento vulcano ao derrotar o chefe Erro de Sintaxe (3 pulos certos quando aberto) e coletar a estrela girando no final da fase.
-- **Fase de teste jogável no teclado:** percurso completo com degraus, buracos, plataformas suspensas, blocos interativos, personagens animados, itens giratórios, chefe animado no final e barra superior com vidas, pontos, combo, itens ativos e conforto visual.
+- **Controles equivalentes, pausa e orientação paisagem:** suporte unificado a teclado, toque (com controles virtuais ajustáveis em tamanho e altura salvos no aparelho) e joystick padrão com troca automática durante a partida, aviso para joystick fora do padrão, pausa manual (`Esc` ou botão) e automática (perda de foco, desconexão do joystick ou celular em pé).
+- **Fase de teste jogável:** percurso completo com degraus, buracos, plataformas suspensas, blocos interativos, personagens animados, itens giratórios, chefe animado no final e barra superior com vidas, pontos, tempo, combo, itens ativos, conforto visual e pausa.
 
 ## Tecnologias
 
