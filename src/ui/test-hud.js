@@ -13,6 +13,9 @@ export class TestHud {
     this.livesEl = document.createElement('span');
     this.livesEl.className = 'hud-bar__lives';
 
+    this.linesEl = document.createElement('span');
+    this.linesEl.className = 'hud-bar__accent';
+
     this.pointsEl = document.createElement('span');
     this.pointsEl.className = 'hud-bar__accent';
 
@@ -59,6 +62,7 @@ export class TestHud {
 
     this.el.append(
       this.livesEl,
+      this.linesEl,
       this.pointsEl,
       this.timerEl,
       this.comboEl,
@@ -75,8 +79,9 @@ export class TestHud {
 
     this.update({
       lives: 5,
+      codeLines: 0,
       points: 0,
-      elapsedSeconds: 0,
+      remainingSeconds: 300,
       comboCount: 0,
       coffeeActive: false,
       coffeeTimer: 0,
@@ -88,8 +93,9 @@ export class TestHud {
 
   update({
     lives = 5,
+    codeLines = 0,
     points = 0,
-    elapsedSeconds = 0,
+    remainingSeconds = 300,
     comboCount = 0,
     coffeeActive = false,
     coffeeTimer = 0,
@@ -98,8 +104,9 @@ export class TestHud {
     visualComfort = false
   } = {}) {
     this.livesEl.textContent = `VIDAS ${lives}`;
+    this.linesEl.textContent = `LINHAS ${String(codeLines).padStart(2, '0')}/100`;
     this.pointsEl.textContent = `PTS ${String(points).padStart(4, '0')}`;
-    this.timerEl.textContent = `${Math.floor(elapsedSeconds)}s`;
+    this.timerEl.textContent = `TEMPO ${Math.max(0, Math.ceil(remainingSeconds))}s`;
 
     if (comboCount >= 2) {
       this.comboEl.textContent = `COMBO x${comboCount}`;
