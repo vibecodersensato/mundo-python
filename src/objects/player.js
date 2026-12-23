@@ -24,8 +24,16 @@ export class Player {
     this.sprite.body.setOffset(6, 16);
     this.sprite.body.setMaxVelocityY(MAX_FALL_SPEED);
 
+    // Indicador visual discreto de crachá ativo (segundo sinal além do HUD)
+    this.badgeMarker = scene.add
+      .sprite(x, y - 28, 'item-cracha', 0)
+      .setScale(0.45)
+      .setDepth(22)
+      .setVisible(false);
+
     this.state = createMovementState();
     this.facingRight = true;
+    this.wasOnGround = false;
     this.sprite.play('professor-idle');
   }
 
@@ -35,6 +43,14 @@ export class Player {
 
   get headCenterX() {
     return this.body.x + this.body.width / 2;
+  }
+
+  get movementState() {
+    return this.state;
+  }
+
+  setMovementState(nextState) {
+    this.state = nextState;
   }
 
   get coffeeActive() {
@@ -49,9 +65,39 @@ export class Player {
     this.state = activateCoffee(this.state);
   }
 
+  applyBounce(bounceVelocity) {
+    this.body.setVelocityY(-bounceVelocity);
+    this.state = {
+      ...this.state,
+      hasJumpedSinceGround: true,
+      jumpCutApplied: true,
+      coyoteTimer: 0
+    };
+  }
+
+  setInvincibilityVisual({ isInvincible, isVisible }) {
+    if (!isInvincible) {
+      this.sprite.setAlpha(1);
+      return;
+    }
+    this.sprite.setAlpha(isVisible ? 0.95 : 0.3);
+  }
+
+  setBadgeVisual(hasBadge) {
+    this.badgeMarker.setVisible(Boolean(hasBadge));
+    if (hasBadge) {
+      this.badgeMarker.setPosition(
+        this.sprite.x + (this.facingRight ? -9 : 9),
+        this.sprite.y - 26
+      );
+    }
+  }
+
   respawn(x, y) {
     this.sprite.setPosition(x, y);
     this.body.setVelocity(0, 0);
+    this.sprite.setAlpha(1);
+    this.wasOnGround = false;
     this.state = {
       ...this.state,
       coyoteTimer: 0,
@@ -69,6 +115,9 @@ export class Player {
     this.state = stepCoffeeTimer(this.state, dt);
 
     const onGround = Boolean(this.body.blocked.down || this.body.touching.down);
+    const landedThisStep = onGround && !this.wasOnGround;
+    this.wasOnGround = onGround;
+
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const hasCoffee = isCoffeeActive(this.state);
     const speed = getHorizontalSpeed({
@@ -98,6 +147,12 @@ export class Player {
     this.body.setVelocityY(clampFallSpeed(jumpResult.velocityY));
 
     this.updateAnimation({ onGround, moveDir, isRunning: input.run });
+
+    return {
+      onGround,
+      landedThisStep,
+      isRunningOnGround: onGround && moveDir !== 0 && input.run
+    };
   }
 
   updateAnimation({ onGround, moveDir, isRunning }) {
@@ -119,6 +174,12 @@ export class Player {
     const anim = isRunning ? 'professor-run' : 'professor-walk';
     if (this.sprite.anims.currentAnim?.key !== anim) {
       this.sprite.play(anim, true);
+    }
+  }
+
+  destroy() {
+    if (this.badgeMarker) {
+      this.badgeMarker.destroy();
     }
   }
 }

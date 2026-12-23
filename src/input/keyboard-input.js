@@ -13,11 +13,15 @@ export class KeyboardInput {
       space: KeyCodes.SPACE,
       up: KeyCodes.UP,
       w: KeyCodes.W,
-      c: KeyCodes.C
+      c: KeyCodes.C,
+      x: KeyCodes.X,
+      v: KeyCodes.V
     });
 
     this.queuedJumpPress = false;
     this.queuedCoffeeToggle = false;
+    this.queuedFirePress = false;
+    this.queuedComfortToggle = false;
 
     this.onKeyDown = (event) => {
       if (event.repeat) {
@@ -31,6 +35,14 @@ export class KeyboardInput {
         this.queuedJumpPress = true;
       } else if (event.code === 'KeyC') {
         this.queuedCoffeeToggle = true;
+      } else if (
+        event.code === 'KeyX' ||
+        event.code === 'ShiftLeft' ||
+        event.code === 'ShiftRight'
+      ) {
+        this.queuedFirePress = true;
+      } else if (event.code === 'KeyV') {
+        this.queuedComfortToggle = true;
       }
     };
 
@@ -47,8 +59,13 @@ export class KeyboardInput {
 
     const jumpJustPressed = this.queuedJumpPress;
     const toggleCoffeeJustPressed = this.queuedCoffeeToggle;
+    const fireJustPressed = this.queuedFirePress;
+    const toggleComfortJustPressed = this.queuedComfortToggle;
+
     this.queuedJumpPress = false;
     this.queuedCoffeeToggle = false;
+    this.queuedFirePress = false;
+    this.queuedComfortToggle = false;
 
     return {
       left,
@@ -56,7 +73,9 @@ export class KeyboardInput {
       run,
       jumpHeld,
       jumpJustPressed,
-      toggleCoffeeJustPressed
+      toggleCoffeeJustPressed,
+      fireJustPressed,
+      toggleComfortJustPressed
     };
   }
 

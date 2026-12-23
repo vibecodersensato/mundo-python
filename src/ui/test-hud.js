@@ -1,5 +1,5 @@
 export class TestHud {
-  constructor() {
+  constructor({ onToggleComfort } = {}) {
     const existing = document.getElementById('test-hud');
     if (existing) {
       existing.remove();
@@ -10,26 +10,85 @@ export class TestHud {
     this.el.className = 'hud-bar';
     this.el.setAttribute('aria-live', 'polite');
 
+    this.livesEl = document.createElement('span');
+    this.livesEl.className = 'hud-bar__lives';
+
     this.pointsEl = document.createElement('span');
     this.pointsEl.className = 'hud-bar__accent';
+
+    this.comboEl = document.createElement('span');
+    this.comboEl.className = 'hud-bar__combo';
 
     this.coffeeEl = document.createElement('span');
     this.coffeeEl.className = 'hud-bar__coffee';
 
+    this.badgeEl = document.createElement('span');
+    this.badgeEl.className = 'hud-bar__badge';
+
+    this.keyboardEl = document.createElement('span');
+    this.keyboardEl.className = 'hud-bar__keyboard';
+
+    this.comfortBtn = document.createElement('button');
+    this.comfortBtn.type = 'button';
+    this.comfortBtn.className = 'hud-bar__comfort';
+    this.comfortBtn.setAttribute('aria-pressed', 'false');
+    this.comfortBtn.addEventListener('click', () => {
+      if (typeof onToggleComfort === 'function') {
+        onToggleComfort();
+      }
+      this.comfortBtn.blur();
+    });
+
     this.hintEl = document.createElement('span');
     this.hintEl.className = 'hud-bar__hint';
-    this.hintEl.textContent = 'Setas/AD andar · Shift correr · Espaço pular · C café';
+    this.hintEl.textContent = 'AD/Setas · Shift correr · Espaço pular · X tecla · V conforto';
 
-    this.el.append(this.pointsEl, this.coffeeEl, this.hintEl);
+    this.el.append(
+      this.livesEl,
+      this.pointsEl,
+      this.comboEl,
+      this.coffeeEl,
+      this.badgeEl,
+      this.keyboardEl,
+      this.comfortBtn,
+      this.hintEl
+    );
 
     const root = document.getElementById('app') || document.body;
     root.appendChild(this.el);
 
-    this.update({ points: 0, coffeeActive: false, coffeeTimer: 0 });
+    this.update({
+      lives: 5,
+      points: 0,
+      comboCount: 0,
+      coffeeActive: false,
+      coffeeTimer: 0,
+      hasBadge: false,
+      keyboardAmmo: 0,
+      visualComfort: false
+    });
   }
 
-  update({ points, coffeeActive, coffeeTimer }) {
+  update({
+    lives = 5,
+    points = 0,
+    comboCount = 0,
+    coffeeActive = false,
+    coffeeTimer = 0,
+    hasBadge = false,
+    keyboardAmmo = 0,
+    visualComfort = false
+  } = {}) {
+    this.livesEl.textContent = `VIDAS ${lives}`;
     this.pointsEl.textContent = `PTS ${String(points).padStart(4, '0')}`;
+
+    if (comboCount >= 2) {
+      this.comboEl.textContent = `COMBO x${comboCount}`;
+      this.comboEl.hidden = false;
+    } else {
+      this.comboEl.textContent = '';
+      this.comboEl.hidden = true;
+    }
 
     if (coffeeActive) {
       const suffix = coffeeTimer > 0 ? `${Math.ceil(coffeeTimer)}s` : 'ON';
@@ -39,6 +98,26 @@ export class TestHud {
       this.coffeeEl.textContent = '';
       this.coffeeEl.hidden = true;
     }
+
+    if (hasBadge) {
+      this.badgeEl.textContent = 'CRACHÁ';
+      this.badgeEl.hidden = false;
+    } else {
+      this.badgeEl.textContent = '';
+      this.badgeEl.hidden = true;
+    }
+
+    if (keyboardAmmo > 0) {
+      this.keyboardEl.textContent = `TECLAS ${keyboardAmmo}/10`;
+      this.keyboardEl.hidden = false;
+    } else {
+      this.keyboardEl.textContent = '';
+      this.keyboardEl.hidden = true;
+    }
+
+    const comfortOn = Boolean(visualComfort);
+    this.comfortBtn.setAttribute('aria-pressed', String(comfortOn));
+    this.comfortBtn.textContent = comfortOn ? 'Conforto: ON (V)' : 'Conforto: OFF (V)';
   }
 
   destroy() {

@@ -20,8 +20,11 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 - **Movimentação e câmera em paralaxe:** agora é possível andar, correr e correr com efeito de café com o professor Guanabara por uma fase de teste em grade 16×16, com câmera suave e fundo em 5 camadas de paralaxe.
 - **Pulo variável e perdão de atraso:** toque rápido para pulo baixo (~2 casas), segurar o botão para pulo alto (~4 casas), perdão de 0,1 s na beirada e logo antes de pousar, sem pulo duplo no ar.
-- **Blocos interativos por cabeçada:** blocos comuns se quebram somando 10 pontos; blocos de entrada liberam seu conteúdo (linha de código ou café) e viram blocos fixos; ao acertar a junção entre dois blocos, apenas o mais próximo do centro da cabeça é ativado ou quebrado.
-- **Fase de teste jogável no teclado:** percurso completo com degraus, buracos, plataformas suspensas, blocos interativos e barra de pontuação no topo.
+- **Blocos interativos por cabeçada:** blocos comuns de pedra com musgo se quebram somando 10 pontos; blocos de entrada com monitor aceso liberam seu conteúdo (linha de código, café, crachá ou teclado) e viram blocos fixos com monitor apagado; ao acertar a junção entre dois blocos, apenas o mais próximo do centro da cabeça é ativado ou quebrado.
+- **Combate por cima, combo e dano justo:** agora é possível derrotar inimigos pulando por cima com pequeno quique e encadear combos crescentes (100, 200, 400 e 800 pontos a partir do 4º seguido sem tocar o chão). Contato lateral ou inferior consome o crachá (se ativo) ou tira 1 vida, com piscada suave e 2 segundos de invencibilidade; cair em buracos tira 1 vida imediatamente e retorna ao início da fase.
+- **Itens especiais giratórios e resistências:** caneca de café (corrida acelerada por 10 segundos), crachá (absorve 1 golpe; repetir soma 100 pontos de bônus) e teclado (lança até 10 teclas `;` girando em voo, uma por vez, respeitando resistências de cada inimigo e ricocheteando sem ferir chefes; o teclado é perdido ao morrer).
+- **Partículas de ação e conforto visual:** partículas reaproveitadas ao correr, pousar, quebrar blocos, derrotar inimigos e coletar itens, com botão acessível e atalho `V` para reduzir tremores, clarões e partículas — preferência salva localmente no aparelho.
+- **Fase de teste jogável no teclado:** percurso completo com degraus, buracos, plataformas suspensas, blocos interativos, personagens animados, itens giratórios e barra superior com vidas, pontos, combo, itens ativos e conforto visual.
 
 ## Tecnologias
 
