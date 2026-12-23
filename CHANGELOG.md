@@ -24,6 +24,9 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - Ajustada a altura dos elementos de cenário apoiados no chão (árvores, arbustos, pedras, cogumelos, samambaias e placa) para não flutuarem sobre o terreno.
 - Otimizado o efeito paralaxe das 5 camadas de fundo com velocidades progressivas e deriva suave das nuvens.
 - Removido artefato de arbusto cortado no canto inferior esquerdo da imagem `arvore-grande.png` da Fase 1.
+- Ajustado o desequilíbrio na borda para ocorrer apenas diante de valas/buracos ou quedas altas (não mais em degraus baixos ou quando há outro bloco logo à frente).
+- Reduzido o tamanho do item de código colecionável e aumentada a fluidez da rotação com todos os 8 quadros (`14 fps`).
+- Ocultado corretamente o banner de aviso com botão "Entendi" quando não há controle fora do padrão conectado.
 
 ## [0.2.0] - 2026-12-23
 
