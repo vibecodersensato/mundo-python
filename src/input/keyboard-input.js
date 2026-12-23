@@ -15,13 +15,15 @@ export class KeyboardInput {
       w: KeyCodes.W,
       c: KeyCodes.C,
       x: KeyCodes.X,
-      v: KeyCodes.V
+      v: KeyCodes.V,
+      esc: KeyCodes.ESC
     });
 
     this.queuedJumpPress = false;
     this.queuedCoffeeToggle = false;
     this.queuedFirePress = false;
     this.queuedComfortToggle = false;
+    this.queuedPausePress = false;
 
     this.onKeyDown = (event) => {
       if (event.repeat) {
@@ -43,10 +45,20 @@ export class KeyboardInput {
         this.queuedFirePress = true;
       } else if (event.code === 'KeyV') {
         this.queuedComfortToggle = true;
+      } else if (event.code === 'Escape') {
+        this.queuedPausePress = true;
       }
     };
 
     this.keyboard.on('keydown', this.onKeyDown);
+  }
+
+  clearQueued() {
+    this.queuedJumpPress = false;
+    this.queuedCoffeeToggle = false;
+    this.queuedFirePress = false;
+    this.queuedComfortToggle = false;
+    this.queuedPausePress = false;
   }
 
   sample() {
@@ -61,11 +73,9 @@ export class KeyboardInput {
     const toggleCoffeeJustPressed = this.queuedCoffeeToggle;
     const fireJustPressed = this.queuedFirePress;
     const toggleComfortJustPressed = this.queuedComfortToggle;
+    const pauseJustPressed = this.queuedPausePress;
 
-    this.queuedJumpPress = false;
-    this.queuedCoffeeToggle = false;
-    this.queuedFirePress = false;
-    this.queuedComfortToggle = false;
+    this.clearQueued();
 
     return {
       left,
@@ -75,7 +85,8 @@ export class KeyboardInput {
       jumpJustPressed,
       toggleCoffeeJustPressed,
       fireJustPressed,
-      toggleComfortJustPressed
+      toggleComfortJustPressed,
+      pauseJustPressed
     };
   }
 
