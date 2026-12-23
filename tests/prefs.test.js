@@ -55,4 +55,42 @@ describe('preferences storage logic', () => {
     expect(loadPrefs(brokenStorage)).toEqual(DEFAULT_PREFS);
     expect(savePrefs(brokenStorage, { confortoVisual: true }).ok).toBe(false);
   });
+
+  it('salva e valida tamanho e posição dos controles de toque', () => {
+    const storage = createMemoryStorage();
+
+    const saved = savePrefs(storage, {
+      toqueTamanho: 'grande',
+      toquePosicao: 'alta'
+    });
+    expect(saved.ok).toBe(true);
+    expect(saved.prefs.toqueTamanho).toBe('grande');
+    expect(saved.prefs.toquePosicao).toBe('alta');
+
+    const loaded = loadPrefs(storage);
+    expect(loaded.toqueTamanho).toBe('grande');
+    expect(loaded.toquePosicao).toBe('alta');
+
+    // Atualização parcial preserva valores existentes
+    const partial = savePrefs(storage, { toqueTamanho: 'pequeno' });
+    expect(partial.prefs.toqueTamanho).toBe('pequeno');
+    expect(partial.prefs.toquePosicao).toBe('alta');
+
+    // Valores inválidos caem no padrão sem apagar outros campos
+    storage.setItem(
+      PREFS_STORAGE_KEY,
+      JSON.stringify({
+        versaoEsquema: 1,
+        confortoVisual: true,
+        toqueTamanho: 'gigante',
+        toquePosicao: 'topo'
+      })
+    );
+    expect(loadPrefs(storage)).toEqual({
+      versaoEsquema: PREFS_SCHEMA_VERSION,
+      confortoVisual: true,
+      toqueTamanho: 'medio',
+      toquePosicao: 'media'
+    });
+  });
 });
