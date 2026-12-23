@@ -1,5 +1,5 @@
 export class TestHud {
-  constructor({ onToggleComfort } = {}) {
+  constructor({ onToggleComfort, onTogglePause } = {}) {
     const existing = document.getElementById('test-hud');
     if (existing) {
       existing.remove();
@@ -15,6 +15,9 @@ export class TestHud {
 
     this.pointsEl = document.createElement('span');
     this.pointsEl.className = 'hud-bar__accent';
+
+    this.timerEl = document.createElement('span');
+    this.timerEl.className = 'hud-bar__timer';
 
     this.comboEl = document.createElement('span');
     this.comboEl.className = 'hud-bar__combo';
@@ -39,6 +42,17 @@ export class TestHud {
       this.comfortBtn.blur();
     });
 
+    this.pauseBtn = document.createElement('button');
+    this.pauseBtn.type = 'button';
+    this.pauseBtn.className = 'hud-bar__pause';
+    this.pauseBtn.textContent = 'Pausa (Esc)';
+    this.pauseBtn.addEventListener('click', () => {
+      if (typeof onTogglePause === 'function') {
+        onTogglePause();
+      }
+      this.pauseBtn.blur();
+    });
+
     this.hintEl = document.createElement('span');
     this.hintEl.className = 'hud-bar__hint';
     this.hintEl.textContent = 'AD/Setas · Shift correr · Espaço pular · X tecla · V conforto';
@@ -46,11 +60,13 @@ export class TestHud {
     this.el.append(
       this.livesEl,
       this.pointsEl,
+      this.timerEl,
       this.comboEl,
       this.coffeeEl,
       this.badgeEl,
       this.keyboardEl,
       this.comfortBtn,
+      this.pauseBtn,
       this.hintEl
     );
 
@@ -60,6 +76,7 @@ export class TestHud {
     this.update({
       lives: 5,
       points: 0,
+      elapsedSeconds: 0,
       comboCount: 0,
       coffeeActive: false,
       coffeeTimer: 0,
@@ -72,6 +89,7 @@ export class TestHud {
   update({
     lives = 5,
     points = 0,
+    elapsedSeconds = 0,
     comboCount = 0,
     coffeeActive = false,
     coffeeTimer = 0,
@@ -81,6 +99,7 @@ export class TestHud {
   } = {}) {
     this.livesEl.textContent = `VIDAS ${lives}`;
     this.pointsEl.textContent = `PTS ${String(points).padStart(4, '0')}`;
+    this.timerEl.textContent = `${Math.floor(elapsedSeconds)}s`;
 
     if (comboCount >= 2) {
       this.comboEl.textContent = `COMBO x${comboCount}`;
