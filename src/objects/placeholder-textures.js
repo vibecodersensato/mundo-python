@@ -7,6 +7,37 @@ export function ensureAuxTextures(scene) {
     g.destroy();
   }
 
+  // Pequeno coração pixel art 9x8 indicando proteção de 1 golpe (crachá ativo)
+  if (!scene.textures.exists('shield-heart')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    const rows = [
+      '.OO.OO...',
+      'ORROORRO.',
+      'ORWRRRRO.',
+      'ORRRRRRO.',
+      '.ORRRRO..',
+      '..ORRO...',
+      '...OO....'
+    ];
+    for (let y = 0; y < rows.length; y += 1) {
+      for (let x = 0; x < rows[y].length; x += 1) {
+        const ch = rows[y][x];
+        if (ch === 'O') {
+          g.fillStyle(0x410002, 1);
+          g.fillRect(x, y, 1, 1);
+        } else if (ch === 'R') {
+          g.fillStyle(0xff5449, 1);
+          g.fillRect(x, y, 1, 1);
+        } else if (ch === 'W') {
+          g.fillStyle(0xffdad6, 1);
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+    g.generateTexture('shield-heart', 9, 8);
+    g.destroy();
+  }
+
   // Alvo-chefe temporário (parêntese gigante 8 bits) até chegarem os sprites dos chefes
   if (!scene.textures.exists('enemy-chefe-teste')) {
     const g = scene.make.graphics({ x: 0, y: 0, add: false });

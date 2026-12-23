@@ -25,6 +25,11 @@ import {
   tryFireKey
 } from '../logic/items.js';
 import { parseTestMap } from '../logic/map-parser.js';
+import {
+  computeParallaxOffset,
+  getSceneryGroundOffset,
+  PARALLAX_LAYERS
+} from '../logic/parallax.js';
 import { FIXED_STEP_S } from '../logic/physics.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
@@ -32,14 +37,6 @@ import { ensureAuxTextures } from '../objects/placeholder-textures.js';
 import { Player } from '../objects/player.js';
 import { showLoadError } from '../ui/error-overlay.js';
 import { TestHud } from '../ui/test-hud.js';
-
-const PARALLAX_LAYERS = [
-  { key: 'bg-ceu', factor: 0.0, depth: -50 },
-  { key: 'bg-nuvens', factor: 0.1, depth: -40 },
-  { key: 'bg-montanha', factor: 0.25, depth: -30 },
-  { key: 'bg-floresta', factor: 0.45, depth: -20 },
-  { key: 'bg-arvores', factor: 0.65, depth: -10 }
-];
 
 const ITEM_SPRITE_BY_CONTENT = Object.freeze({
   cafe: 'item-caneca',
@@ -81,6 +78,7 @@ export class TestStageScene extends Phaser.Scene {
     this.pendingHeadHits = new Set();
     this.nextDynamicEnemyId = 1000;
     this.runParticleCooldown = 0;
+    this.parallaxElapsedS = 0;
 
     this.prefs = loadPrefs(typeof window !== 'undefined' ? window.localStorage : null);
     this.combatState = createCombatState();
@@ -198,8 +196,12 @@ export class TestStageScene extends Phaser.Scene {
       const invStep = stepInvincibility(this.combatState, dt);
       this.combatState = invStep.combatState;
       this.player.setInvincibilityVisual(invStep);
-      this.player.setBadgeVisual(this.itemState.hasBadge);
+      this.player.setBadgeVisual(this.itemState.hasBadge, {
+        visualComfort: this.prefs.confortoVisual,
+        dt
+      });
 
+      this.parallaxElapsedS += dt;
       this.stepEnemies(dt);
       this.stepProjectiles();
       this.particles.step(dt);
@@ -225,7 +227,12 @@ export class TestStageScene extends Phaser.Scene {
   update() {
     const scrollX = this.cameras.main.scrollX;
     for (const item of this.parallaxSprites) {
-      item.sprite.tilePositionX = scrollX * item.factor;
+      item.sprite.tilePositionX = computeParallaxOffset({
+        scrollX,
+        elapsedS: this.prefs?.confortoVisual ? 0 : this.parallaxElapsedS,
+        factor: item.factor,
+        driftSpeed: item.driftSpeed
+      });
     }
   }
 
@@ -242,13 +249,13 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   createParallax() {
-    this.parallaxSprites = PARALLAX_LAYERS.map(({ key, factor, depth }) => {
+    this.parallaxSprites = PARALLAX_LAYERS.map(({ key, factor, driftSpeed, depth }) => {
       const sprite = this.add
         .tileSprite(0, 0, 320, 180, key)
         .setOrigin(0, 0)
         .setScrollFactor(0)
         .setDepth(depth);
-      return { sprite, factor };
+      return { sprite, factor, driftSpeed };
     });
   }
 
@@ -266,10 +273,11 @@ export class TestStageScene extends Phaser.Scene {
       if (!this.textures.exists(item.sprite)) {
         continue;
       }
+      const groundOffset = getSceneryGroundOffset(item.sprite);
       this.add
-        .image(item.x + 8, item.y, item.sprite)
+        .image(item.x + 8, item.y + groundOffset, item.sprite)
         .setOrigin(0.5, 1)
-        .setDepth(2);
+        .setDepth(4);
     }
   }
 

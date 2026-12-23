@@ -1,3 +1,4 @@
+import { getBadgeIndicatorPositions } from '../logic/parallax.js';
 import {
   FIXED_STEP_S,
   MAX_FALL_SPEED,
@@ -24,12 +25,19 @@ export class Player {
     this.sprite.body.setOffset(6, 16);
     this.sprite.body.setMaxVelocityY(MAX_FALL_SPEED);
 
-    // Indicador visual discreto de crachá ativo (segundo sinal além do HUD)
+    // Crachá pendurado no peito e pequeno coração acima da cabeça indicando proteção de 1 golpe
     this.badgeMarker = scene.add
-      .sprite(x, y - 28, 'item-cracha', 0)
-      .setScale(0.45)
+      .sprite(x, y - 11, 'item-cracha', 0)
+      .setScale(0.32)
+      .setDepth(21)
+      .setVisible(false);
+
+    this.shieldHeart = scene.add
+      .image(x, y - 34, 'shield-heart')
       .setDepth(22)
       .setVisible(false);
+
+    this.heartElapsed = 0;
 
     this.state = createMovementState();
     this.facingRight = true;
@@ -83,14 +91,27 @@ export class Player {
     this.sprite.setAlpha(isVisible ? 0.95 : 0.3);
   }
 
-  setBadgeVisual(hasBadge) {
-    this.badgeMarker.setVisible(Boolean(hasBadge));
-    if (hasBadge) {
-      this.badgeMarker.setPosition(
-        this.sprite.x + (this.facingRight ? -9 : 9),
-        this.sprite.y - 26
-      );
+  setBadgeVisual(hasBadge, { visualComfort = false, dt = FIXED_STEP_S } = {}) {
+    const visible = Boolean(hasBadge);
+    this.badgeMarker.setVisible(visible);
+    this.shieldHeart.setVisible(visible);
+
+    if (!visible) {
+      this.heartElapsed = 0;
+      return;
     }
+
+    this.heartElapsed += dt;
+    const bobOffset = visualComfort ? 0 : Math.sin(this.heartElapsed * 5) * 1.5;
+    const pos = getBadgeIndicatorPositions({
+      x: this.sprite.x,
+      y: this.sprite.y,
+      facingRight: this.facingRight,
+      bobOffset
+    });
+
+    this.badgeMarker.setPosition(pos.badge.x, pos.badge.y);
+    this.shieldHeart.setPosition(pos.heart.x, pos.heart.y);
   }
 
   respawn(x, y) {
@@ -180,6 +201,9 @@ export class Player {
   destroy() {
     if (this.badgeMarker) {
       this.badgeMarker.destroy();
+    }
+    if (this.shieldHeart) {
+      this.shieldHeart.destroy();
     }
   }
 }
