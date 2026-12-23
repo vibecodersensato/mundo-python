@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/assets/logo.png" alt="Logo do Mundo Python" width="160">
+</p>
+
 # Mundo Python, o jogo do professor Guanabara
 
 Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo professor Guanabara, criado para oferecer uma pausa divertida ligada ao universo do Curso em Vídeo e aproximar alunos e curiosos da programação.
@@ -8,13 +12,20 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 - **Fã de jogos antigos e curiosos em programação:** divertir-se num jogo de plataforma retrô acessível, sem cadastro nem propagandas, explorando os mundos e coletando todos os pendrives escondidos.
 - **Autor de fases novas:** criar e ajustar fases fora do jogo com conferência automática de começo, ponto de retorno, fim e saltos possíveis.
 
+## O que já funciona
+
+- **Movimentação e câmera em paralaxe:** agora é possível andar, correr e correr com efeito de café com o professor Guanabara por uma fase de teste em grade 16×16, com câmera suave e fundo em 5 camadas de paralaxe.
+- **Pulo variável e perdão de atraso:** toque rápido para pulo baixo (~2 casas), segurar o botão para pulo alto (~4 casas), perdão de 0,1 s na beirada e logo antes de pousar, sem pulo duplo no ar.
+- **Blocos interativos por cabeçada:** blocos comuns se quebram somando 10 pontos; blocos de entrada liberam seu conteúdo (linha de código ou café) e viram blocos fixos; ao acertar a junção entre dois blocos, apenas o mais próximo do centro da cabeça é ativado ou quebrado.
+- **Fase de teste jogável no teclado:** percurso completo com degraus, buracos, plataformas suspensas, blocos interativos e barra de pontuação no topo.
+
 ## Tecnologias
 
-- Phaser 4.3 (a confirmar na instalação)
+- Phaser 4.3
 - JavaScript (ES Modules)
-- Vite 8.x (a confirmar na instalação)
-- Vitest 5.x (a confirmar na instalação)
-- Node.js 26 LTS (a confirmar na instalação)
+- Vite 8.4
+- Vitest 5.1
+- Node.js 26 LTS
 - Tiled (mapas em JSON)
 - GitHub Pages, GitHub Actions e PWA (Service Worker)
 
