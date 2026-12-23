@@ -37,6 +37,7 @@ const ITEM_SHEETS = [
   { key: 'item-caneca', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-codigo', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-cracha', frameWidth: 24, frameHeight: 24, frameRate: 10 },
+  { key: 'item-estrela', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-pendrive', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-teclado', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-tecla-teclado', frameWidth: 16, frameHeight: 16, frameRate: 16 }
@@ -77,6 +78,11 @@ export class PreloadScene extends Phaser.Scene {
       frameHeight: 32
     });
 
+    this.load.spritesheet('professor-acoes', 'assets/images/professor-acoes.png', {
+      frameWidth: 32,
+      frameHeight: 32
+    });
+
     for (const [key, path] of BACKGROUND_LAYERS) {
       this.load.image(key, path);
     }
@@ -98,6 +104,15 @@ export class PreloadScene extends Phaser.Scene {
         frameHeight
       });
     }
+
+    this.load.spritesheet(
+      'mundo-1-chefe-erro-sintaxe',
+      'assets/images/mundo-1-chefe-erro-sintaxe.png',
+      {
+        frameWidth: 48,
+        frameHeight: 48
+      }
+    );
 
     for (const name of SCENERY_SPRITES) {
       this.load.image(name, `assets/images/fase1/cenario/${name}.png`);
@@ -162,6 +177,27 @@ export class PreloadScene extends Phaser.Scene {
       });
     }
 
+    // Ações especiais do professor (professor-acoes.png, 6x4 quadros 32x32)
+    const professorExtraAnims = [
+      { key: 'professor-trip', start: 0, end: 5, frameRate: 10, repeat: 0 },
+      { key: 'professor-knockback', start: 6, end: 11, frameRate: 10, repeat: 0 },
+      { key: 'professor-teeter', start: 12, end: 17, frameRate: 11, repeat: 0 },
+      { key: 'professor-celebrate', start: 18, end: 22, frameRate: 7, repeat: 0 }
+    ];
+    for (const cfg of professorExtraAnims) {
+      if (!this.anims.exists(cfg.key)) {
+        this.anims.create({
+          key: cfg.key,
+          frames: this.anims.generateFrameNumbers('professor-acoes', {
+            start: cfg.start,
+            end: cfg.end
+          }),
+          frameRate: cfg.frameRate,
+          repeat: cfg.repeat
+        });
+      }
+    }
+
     for (const { key } of CHARACTER_SHEETS) {
       if (!this.anims.exists(`${key}-idle`)) {
         this.anims.create({
@@ -192,6 +228,27 @@ export class PreloadScene extends Phaser.Scene {
         frameRate: 5,
         repeat: -1
       });
+    }
+
+    // Animações do chefe Erro de Sintaxe (6x4 quadros 48x48)
+    const bossAnims = [
+      { key: 'chefe-erro-sintaxe-fechado', start: 0, end: 5, frameRate: 8, repeat: -1 },
+      { key: 'chefe-erro-sintaxe-abrindo', start: 6, end: 11, frameRate: 7, repeat: 0 },
+      { key: 'chefe-erro-sintaxe-aberto', start: 12, end: 17, frameRate: 8, repeat: -1 },
+      { key: 'chefe-erro-sintaxe-atingido', start: 18, end: 23, frameRate: 9, repeat: -1 }
+    ];
+    for (const cfg of bossAnims) {
+      if (!this.anims.exists(cfg.key)) {
+        this.anims.create({
+          key: cfg.key,
+          frames: this.anims.generateFrameNumbers('mundo-1-chefe-erro-sintaxe', {
+            start: cfg.start,
+            end: cfg.end
+          }),
+          frameRate: cfg.frameRate,
+          repeat: cfg.repeat
+        });
+      }
     }
 
     // Animações de rotação contínua dos itens e da tecla lançada (8 quadros)

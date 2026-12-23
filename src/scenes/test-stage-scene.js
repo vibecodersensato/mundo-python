@@ -7,13 +7,21 @@ import {
   selectHitBlock
 } from '../logic/blocks.js';
 import {
+  applySyntaxBossStomp,
+  BOSS_STATES,
+  createSyntaxBossState,
+  isSyntaxBossVulnerable,
+  stepSyntaxBoss
+} from '../logic/boss.js';
+import {
   createCombatState,
   isStompCollision,
   resetCombo,
   resolvePitFall,
   resolvePlayerHit,
   resolveStompOnEnemy,
-  stepInvincibility
+  stepInvincibility,
+  STOMP_BOUNCE_VELOCITY
 } from '../logic/combat.js';
 import {
   collectItem,
@@ -79,6 +87,7 @@ export class TestStageScene extends Phaser.Scene {
     this.nextDynamicEnemyId = 1000;
     this.runParticleCooldown = 0;
     this.parallaxElapsedS = 0;
+    this.celebrating = false;
 
     this.prefs = loadPrefs(typeof window !== 'undefined' ? window.localStorage : null);
     this.combatState = createCombatState();
@@ -167,7 +176,17 @@ export class TestStageScene extends Phaser.Scene {
         this.toggleVisualComfort();
       }
 
-      const stepInfo = this.player.step(input, dt);
+      const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      const footY = this.player.body.bottom + 3;
+      const floorProbe = {
+        hasFloorUnder: this.hasSolidFloorAt(this.player.sprite.x, footY),
+        hasFloorAhead:
+          moveDir === 0
+            ? true
+            : this.hasSolidFloorAt(this.player.sprite.x + moveDir * 7, footY)
+      };
+
+      const stepInfo = this.player.step(input, dt, floorProbe);
 
       if (stepInfo.landedThisStep) {
         this.combatState = resetCombo(this.combatState);
@@ -326,12 +345,12 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   spawnEnemy({ id, type = 'comum', x, y, patrolRange = 48, sprite = null, scale = 1 }) {
-    const textureKey =
-      sprite && this.textures.exists(sprite)
+    const isSyntaxBoss = type === 'chefe-teste';
+    const textureKey = isSyntaxBoss
+      ? 'mundo-1-chefe-erro-sintaxe'
+      : sprite && this.textures.exists(sprite)
         ? sprite
-        : type === 'chefe-teste'
-          ? 'enemy-chefe-teste'
-          : 'personagem-bug-software';
+        : 'personagem-bug-software';
 
     const entity = this.enemiesGroup.create(x + 8, y, textureKey);
     entity.setOrigin(0.5, 1);
@@ -345,9 +364,9 @@ export class TestStageScene extends Phaser.Scene {
       entity.setTint(0xffb3c6);
     }
 
-    if (textureKey === 'enemy-chefe-teste') {
-      entity.body.setSize(24, 24);
-      entity.body.setOffset(2, 4);
+    if (isSyntaxBoss) {
+      entity.body.setSize(34, 38);
+      entity.body.setOffset(7, 10);
     } else {
       entity.body.setSize(18, 18);
       entity.body.setOffset(7, 14);
@@ -357,10 +376,13 @@ export class TestStageScene extends Phaser.Scene {
       id,
       type,
       clawsRaised: false,
-      vulnerable: true
+      vulnerable: !isSyntaxBoss
     });
 
     entity.setData('enemyState', enemyState);
+    if (isSyntaxBoss) {
+      entity.setData('bossState', createSyntaxBossState());
+    }
     entity.setData('textureKey', textureKey);
     entity.setData('originX', x + 8);
     entity.setData('patrolRange', patrolRange);
@@ -368,9 +390,11 @@ export class TestStageScene extends Phaser.Scene {
     entity.setData('speed', ENEMY_SPEED_BY_TYPE[type] || 34);
     entity.setData('guardTimer', 0);
 
-    const walkAnim = `${textureKey}-walk`;
-    if (this.anims.exists(walkAnim)) {
-      entity.play(walkAnim);
+    const initialAnim = isSyntaxBoss
+      ? 'chefe-erro-sintaxe-fechado'
+      : `${textureKey}-walk`;
+    if (this.anims.exists(initialAnim)) {
+      entity.play(initialAnim);
     }
 
     return entity;
@@ -392,6 +416,29 @@ export class TestStageScene extends Phaser.Scene {
       const originX = entity.getData('originX');
       const patrolRange = entity.getData('patrolRange');
       const speed = entity.getData('speed');
+
+      if (enemyState.type === 'chefe-teste') {
+        const prevBoss = entity.getData('bossState');
+        const nextBoss = stepSyntaxBoss(prevBoss, dt);
+        entity.setData('bossState', nextBoss);
+        entity.setData('enemyState', {
+          ...enemyState,
+          hp: nextBoss.hp,
+          vulnerable: isSyntaxBossVulnerable(nextBoss),
+          defeated: nextBoss.defeated
+        });
+
+        const bossAnim = `chefe-erro-sintaxe-${nextBoss.phase}`;
+        if (entity.anims.currentAnim?.key !== bossAnim && this.anims.exists(bossAnim)) {
+          entity.play(bossAnim, true);
+        }
+
+        // Só patrulha quando fechado; abrindo, aberto ou atingido fica firme na arena
+        if (nextBoss.phase !== BOSS_STATES.CLOSED) {
+          entity.body.setVelocityX(0);
+          continue;
+        }
+      }
 
       if (enemyState.type === 'caranguejo') {
         const nextGuardTimer = entity.getData('guardTimer') + dt;
@@ -427,7 +474,7 @@ export class TestStageScene extends Phaser.Scene {
 
       entity.setData('dir', dir);
       entity.body.setVelocityX(dir * speed);
-      if (textureKey !== 'enemy-chefe-teste') {
+      if (textureKey !== 'mundo-1-chefe-erro-sintaxe') {
         entity.setFlipX(dir < 0);
       }
     }
@@ -531,9 +578,53 @@ export class TestStageScene extends Phaser.Scene {
     });
 
     if (stomp) {
+      if (enemyState.type === 'chefe-teste') {
+        const bossState = enemySprite.getData('bossState');
+        const bossRes = applySyntaxBossStomp(bossState);
+        if (bossRes.outcome === 'damage-player') {
+          this.applyPlayerDamage(enemySprite);
+          return;
+        }
+        if (bossRes.outcome === 'none') {
+          return;
+        }
+
+        enemySprite.setData('bossState', bossRes.bossState);
+        enemySprite.setData('enemyState', {
+          ...enemyState,
+          hp: bossRes.bossState.hp,
+          vulnerable: isSyntaxBossVulnerable(bossRes.bossState),
+          defeated: bossRes.bossState.defeated
+        });
+        this.player.applyBounce(STOMP_BOUNCE_VELOCITY);
+
+        if (bossRes.outcome === 'hit') {
+          if (this.anims.exists('chefe-erro-sintaxe-atingido')) {
+            enemySprite.play('chefe-erro-sintaxe-atingido', true);
+          }
+          this.particles.emit(
+            'enemy-defeat',
+            { x: enemySprite.x, y: enemySprite.y - 24 },
+            { visualComfort: this.prefs.confortoVisual }
+          );
+          return;
+        }
+
+        if (bossRes.outcome === 'defeated') {
+          this.points += bossRes.points;
+          const bx = enemySprite.x;
+          const by = enemySprite.y - 16;
+          this.onEnemyDefeated(enemySprite, 0);
+          if (bossRes.spawnStar) {
+            this.spawnVictoryStar(bx, by);
+          }
+          return;
+        }
+      }
+
       const result = resolveStompOnEnemy(this.combatState, enemyState);
       if (result.outcome === 'damage-player') {
-        this.applyPlayerDamage();
+        this.applyPlayerDamage(enemySprite);
         return;
       }
       if (result.outcome === 'none') {
@@ -553,7 +644,7 @@ export class TestStageScene extends Phaser.Scene {
       return;
     }
 
-    this.applyPlayerDamage();
+    this.applyPlayerDamage(enemySprite);
   }
 
   flashEnemyHit(enemySprite) {
@@ -595,7 +686,7 @@ export class TestStageScene extends Phaser.Scene {
     }
   }
 
-  applyPlayerDamage() {
+  applyPlayerDamage(enemySprite = null) {
     const result = resolvePlayerHit(this.combatState, this.itemState);
     if (result.ignored) {
       return;
@@ -606,7 +697,38 @@ export class TestStageScene extends Phaser.Scene {
 
     if (result.stageReset) {
       this.scene.restart();
+      return;
     }
+
+    this.player.triggerEnemyImpact(enemySprite ? enemySprite.x : this.player.sprite.x);
+  }
+
+  hasSolidFloorAt(worldX, worldY) {
+    if (this.terrainLayer) {
+      const tile = this.terrainLayer.getTileAtWorldXY(worldX, worldY);
+      if (tile && tile.collides) {
+        return true;
+      }
+    }
+
+    const checkGroup = (group) => {
+      if (!group) {
+        return false;
+      }
+      const children = group.getChildren();
+      for (const sprite of children) {
+        if (!sprite.active || !sprite.body) {
+          continue;
+        }
+        const b = sprite.body;
+        if (worldX >= b.left && worldX <= b.right && worldY >= b.top && worldY <= b.bottom + 2) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    return checkGroup(this.platformsGroup) || checkGroup(this.blocksGroup);
   }
 
   handleBlockCollision(playerSprite, blockSprite) {
@@ -729,8 +851,76 @@ export class TestStageScene extends Phaser.Scene {
     });
   }
 
+  spawnVictoryStar(x, y) {
+    const star = this.collectiblesGroup.create(x, y, 'item-estrela', 0);
+    star.setData('kind', 'estrela');
+    star.setDepth(18);
+    star.body.setSize(18, 18);
+    star.body.setOffset(3, 3);
+
+    if (this.anims.exists('item-estrela-spin')) {
+      star.play('item-estrela-spin');
+    }
+
+    this.tweens.add({
+      targets: star,
+      y: y - 10,
+      duration: 500,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+  }
+
+  triggerVictoryCelebration(x, y) {
+    if (this.celebrating) {
+      return;
+    }
+    this.celebrating = true;
+
+    this.particles.emit(
+      'item-collect',
+      { x, y },
+      { visualComfort: this.prefs.confortoVisual }
+    );
+    this.particles.emit(
+      'enemy-defeat',
+      { x: this.player.sprite.x, y: this.player.sprite.y - 16 },
+      { visualComfort: this.prefs.confortoVisual }
+    );
+
+    // Comemoração oficial fazendo o cumprimento vulcano
+    this.player.triggerCelebrate();
+
+    const banner = this.add
+      .text(160, 56, 'CHEFE DERROTADO!\n+2000 PTS', {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: '10px',
+        color: '#f6b94e',
+        stroke: '#181b27',
+        strokeThickness: 4,
+        align: 'center'
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(50);
+
+    this.time.delayedCall(2600, () => {
+      banner.destroy();
+      this.celebrating = false;
+    });
+  }
+
   handleCollectible(_playerSprite, itemSprite) {
     const kind = itemSprite.getData('kind');
+    if (kind === 'estrela') {
+      const sx = itemSprite.x;
+      const sy = itemSprite.y;
+      itemSprite.destroy();
+      this.triggerVictoryCelebration(sx, sy);
+      return;
+    }
+
     const collected = collectItem(
       {
         itemState: this.itemState,

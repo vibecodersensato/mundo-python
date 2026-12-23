@@ -12,6 +12,14 @@ import {
   stepJumpState,
   toggleManualCoffee
 } from '../logic/physics.js';
+import {
+  classifyEnemyImpact,
+  createPlayerActionState,
+  evaluateEdgeTeeter,
+  PLAYER_ACTION_STATES,
+  startPlayerAction,
+  stepPlayerAction
+} from '../logic/player-actions.js';
 
 export class Player {
   constructor(scene, x, y) {
@@ -40,9 +48,10 @@ export class Player {
     this.heartElapsed = 0;
 
     this.state = createMovementState();
+    this.actionState = createPlayerActionState();
     this.facingRight = true;
     this.wasOnGround = false;
-    this.sprite.play('professor-idle');
+    this.playBaseAnim('professor-idle');
   }
 
   get body() {
@@ -73,6 +82,24 @@ export class Player {
     this.state = activateCoffee(this.state);
   }
 
+  playBaseAnim(key) {
+    if (this.sprite.texture.key !== 'professor') {
+      this.sprite.body.setOffset(6, 16);
+    }
+    if (this.sprite.anims.currentAnim?.key !== key) {
+      this.sprite.play(key, true);
+    }
+  }
+
+  playExtraAnim(key) {
+    if (this.sprite.texture.key !== 'professor-acoes') {
+      this.sprite.body.setOffset(10, 16);
+    }
+    if (this.sprite.anims.currentAnim?.key !== key) {
+      this.sprite.play(key, true);
+    }
+  }
+
   applyBounce(bounceVelocity) {
     this.body.setVelocityY(-bounceVelocity);
     this.state = {
@@ -81,6 +108,29 @@ export class Player {
       jumpCutApplied: true,
       coyoteTimer: 0
     };
+  }
+
+  triggerEnemyImpact(enemyX = this.sprite.x) {
+    const impact = classifyEnemyImpact({
+      playerX: this.sprite.x,
+      enemyX,
+      playerVelocityX: this.body.velocity.x,
+      facingRight: this.facingRight
+    });
+
+    this.actionState = startPlayerAction(this.actionState, impact.action);
+    this.body.setVelocity(impact.velocityX, impact.velocityY);
+    this.playExtraAnim(
+      impact.action === PLAYER_ACTION_STATES.TRIP ? 'professor-trip' : 'professor-knockback'
+    );
+  }
+
+  triggerCelebrate() {
+    this.actionState = startPlayerAction(this.actionState, PLAYER_ACTION_STATES.CELEBRATE);
+    this.body.setVelocityX(0);
+    this.facingRight = true;
+    this.sprite.setFlipX(false);
+    this.playExtraAnim('professor-celebrate');
   }
 
   setInvincibilityVisual({ isInvincible, isVisible }) {
@@ -119,6 +169,7 @@ export class Player {
     this.body.setVelocity(0, 0);
     this.sprite.setAlpha(1);
     this.wasOnGround = false;
+    this.actionState = createPlayerActionState();
     this.state = {
       ...this.state,
       coyoteTimer: 0,
@@ -126,9 +177,10 @@ export class Player {
       hasJumpedSinceGround: false,
       jumpCutApplied: false
     };
+    this.playBaseAnim('professor-idle');
   }
 
-  step(input, dt = FIXED_STEP_S) {
+  step(input, dt = FIXED_STEP_S, floorProbe = { hasFloorAhead: true, hasFloorUnder: true }) {
     if (input.toggleCoffeeJustPressed) {
       this.state = toggleManualCoffee(this.state);
     }
@@ -140,6 +192,68 @@ export class Player {
     this.wasOnGround = onGround;
 
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
+    // Avança temporizador de ação especial
+    this.actionState = stepPlayerAction(this.actionState, dt);
+
+    // Comemoração (cumprimento vulcano)
+    if (this.actionState.action === PLAYER_ACTION_STATES.CELEBRATE) {
+      this.body.setVelocityX(0);
+      this.body.setVelocityY(clampFallSpeed(this.body.velocity.y));
+      this.playExtraAnim('professor-celebrate');
+      return { onGround, landedThisStep, isRunningOnGround: false };
+    }
+
+    // Tropeço (caindo de cara) ou Knockback (jogado para trás)
+    if (
+      this.actionState.action === PLAYER_ACTION_STATES.TRIP ||
+      this.actionState.action === PLAYER_ACTION_STATES.KNOCKBACK
+    ) {
+      if (onGround) {
+        this.body.setVelocityX(this.body.velocity.x * 0.86);
+      }
+      this.body.setVelocityY(clampFallSpeed(this.body.velocity.y));
+      this.playExtraAnim(
+        this.actionState.action === PLAYER_ACTION_STATES.TRIP
+          ? 'professor-trip'
+          : 'professor-knockback'
+      );
+      return { onGround, landedThisStep, isRunningOnGround: false };
+    }
+
+    // Desequilíbrio na borda: para na ponta uma vez, mas permite pular ou recuar imediatamente
+    if (this.actionState.action === PLAYER_ACTION_STATES.TEETER) {
+      if (input.jumpJustPressed || (moveDir !== 0 && moveDir !== this.actionState.pushDir)) {
+        this.actionState = {
+          ...this.actionState,
+          action: PLAYER_ACTION_STATES.NORMAL,
+          timer: 0,
+          pushDir: 0
+        };
+      } else {
+        this.body.setVelocityX(0);
+        this.playExtraAnim('professor-teeter');
+        return { onGround, landedThisStep, isRunningOnGround: false };
+      }
+    }
+
+    // Verifica chegada na borda pela primeira vez
+    const teeterCheck = evaluateEdgeTeeter(this.actionState, {
+      onGround,
+      moveDir,
+      hasFloorAhead: floorProbe.hasFloorAhead,
+      hasFloorUnder: floorProbe.hasFloorUnder
+    });
+    this.actionState = teeterCheck.actionState;
+
+    if (teeterCheck.triggered) {
+      this.body.setVelocityX(0);
+      this.facingRight = moveDir > 0;
+      this.sprite.setFlipX(!this.facingRight);
+      this.playExtraAnim('professor-teeter');
+      return { onGround, landedThisStep, isRunningOnGround: false };
+    }
+
     const hasCoffee = isCoffeeActive(this.state);
     const speed = getHorizontalSpeed({
       isRunning: input.run,
@@ -179,23 +293,17 @@ export class Player {
   updateAnimation({ onGround, moveDir, isRunning }) {
     if (!onGround) {
       const anim = this.body.velocity.y < 0 ? 'professor-jump' : 'professor-fall';
-      if (this.sprite.anims.currentAnim?.key !== anim) {
-        this.sprite.play(anim, true);
-      }
+      this.playBaseAnim(anim);
       return;
     }
 
     if (moveDir === 0) {
-      if (this.sprite.anims.currentAnim?.key !== 'professor-idle') {
-        this.sprite.play('professor-idle', true);
-      }
+      this.playBaseAnim('professor-idle');
       return;
     }
 
     const anim = isRunning ? 'professor-run' : 'professor-walk';
-    if (this.sprite.anims.currentAnim?.key !== anim) {
-      this.sprite.play(anim, true);
-    }
+    this.playBaseAnim(anim);
   }
 
   destroy() {
