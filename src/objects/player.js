@@ -242,7 +242,8 @@ export class Player {
       onGround,
       moveDir,
       hasFloorAhead: floorProbe.hasFloorAhead,
-      hasFloorUnder: floorProbe.hasFloorUnder
+      hasFloorUnder: floorProbe.hasFloorUnder,
+      isDangerousDrop: floorProbe.isDangerousDrop ?? true
     });
     this.actionState = teeterCheck.actionState;
 

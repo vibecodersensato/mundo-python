@@ -73,7 +73,13 @@ export function startPlayerAction(actionState, action, pushDir = 0) {
 
 export function evaluateEdgeTeeter(
   actionState,
-  { onGround = false, moveDir = 0, hasFloorAhead = true, hasFloorUnder = true } = {}
+  {
+    onGround = false,
+    moveDir = 0,
+    hasFloorAhead = true,
+    hasFloorUnder = true,
+    isDangerousDrop = true
+  } = {}
 ) {
   if (!onGround) {
     return {
@@ -94,7 +100,12 @@ export function evaluateEdgeTeeter(
     };
   }
 
-  // Chegou na ponta andando em direção ao vazio pela primeira vez nesta borda
+  // Não desequilibra se o chão está perto ou se há outro bloco logo à frente
+  if (!isDangerousDrop) {
+    return { triggered: false, actionState };
+  }
+
+  // Chegou na ponta andando em direção ao vazio perigoso pela primeira vez nesta borda
   if (
     actionState.action === PLAYER_ACTION_STATES.NORMAL &&
     moveDir !== 0 &&
