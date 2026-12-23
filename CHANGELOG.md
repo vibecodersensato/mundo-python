@@ -13,6 +13,8 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - Barra superior atualizada com vidas, pontos, combo, indicadores de café, crachá e teclas restantes, além do controle de conforto visual.
 - Chefe Erro de Sintaxe animado no final da fase de teste (fechado, abrindo, aberto/vulnerável e atingido; 3 pulos certos liberam a estrela de óculos girando e somam 2.000 pontos).
 - Ações expressivas do professor Guanabara: tropeço caindo de cara no chão ao passar por inimigos, dano frontal com knockback para trás, desequilíbrio na ponta de bordas (uma vez por borda) e comemoração fazendo o cumprimento vulcano ao coletar a estrela.
+- Camada unificada de entrada para teclado, toque (controles virtuais HTML com múltiplos toques simultâneos e opções salvas de tamanho e altura) e joystick padrão, com troca automática durante a partida e aviso para controles fora do padrão.
+- Pausa manual (`Esc` ou botão no topo) e automática (perda de foco com som silenciado, desconexão do joystick e orientação retrato em dispositivos de toque pedindo modo paisagem), congelando a ação e o contador de segundos até retomar ou reiniciar a fase.
 
 ### Corrigido
 

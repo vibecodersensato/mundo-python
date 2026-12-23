@@ -1,9 +1,14 @@
 export const PREFS_STORAGE_KEY = 'mundo-python:prefs';
 export const PREFS_SCHEMA_VERSION = 1;
 
+export const TOUCH_SIZES = Object.freeze(['pequeno', 'medio', 'grande']);
+export const TOUCH_POSITIONS = Object.freeze(['baixa', 'media', 'alta']);
+
 export const DEFAULT_PREFS = Object.freeze({
   versaoEsquema: PREFS_SCHEMA_VERSION,
-  confortoVisual: false
+  confortoVisual: false,
+  toqueTamanho: 'medio',
+  toquePosicao: 'media'
 });
 
 function parseRawPrefs(raw) {
@@ -19,6 +24,14 @@ function parseRawPrefs(raw) {
   } catch {
     return null;
   }
+}
+
+function normalizeTouchSize(value, fallback = DEFAULT_PREFS.toqueTamanho) {
+  return TOUCH_SIZES.includes(value) ? value : fallback;
+}
+
+function normalizeTouchPosition(value, fallback = DEFAULT_PREFS.toquePosicao) {
+  return TOUCH_POSITIONS.includes(value) ? value : fallback;
 }
 
 export function loadPrefs(storage) {
@@ -40,7 +53,9 @@ export function loadPrefs(storage) {
 
   return {
     versaoEsquema: PREFS_SCHEMA_VERSION,
-    confortoVisual: typeof parsed.confortoVisual === 'boolean' ? parsed.confortoVisual : false
+    confortoVisual: typeof parsed.confortoVisual === 'boolean' ? parsed.confortoVisual : false,
+    toqueTamanho: normalizeTouchSize(parsed.toqueTamanho),
+    toquePosicao: normalizeTouchPosition(parsed.toquePosicao)
   };
 }
 
@@ -62,7 +77,15 @@ export function savePrefs(storage, partialPrefs = {}) {
         ? partialPrefs.confortoVisual
         : typeof existing.confortoVisual === 'boolean'
           ? existing.confortoVisual
-          : false
+          : false,
+    toqueTamanho: normalizeTouchSize(
+      partialPrefs.toqueTamanho,
+      normalizeTouchSize(existing.toqueTamanho)
+    ),
+    toquePosicao: normalizeTouchPosition(
+      partialPrefs.toquePosicao,
+      normalizeTouchPosition(existing.toquePosicao)
+    )
   };
 
   if (!storage || typeof storage.setItem !== 'function') {
