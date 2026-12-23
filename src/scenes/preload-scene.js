@@ -182,7 +182,7 @@ export class PreloadScene extends Phaser.Scene {
       { key: 'professor-trip', start: 0, end: 5, frameRate: 10, repeat: 0 },
       { key: 'professor-knockback', start: 6, end: 11, frameRate: 10, repeat: 0 },
       { key: 'professor-teeter', start: 12, end: 17, frameRate: 11, repeat: 0 },
-      { key: 'professor-celebrate', start: 18, end: 22, frameRate: 7, repeat: 0 }
+      { key: 'professor-celebrate', start: 18, end: 21, frameRate: 7, repeat: 0 }
     ];
     for (const cfg of professorExtraAnims) {
       if (!this.anims.exists(cfg.key)) {
