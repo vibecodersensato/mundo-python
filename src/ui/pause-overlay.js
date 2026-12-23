@@ -97,7 +97,7 @@ export class PauseOverlay {
       btn.setAttribute('aria-pressed', 'false');
       btn.addEventListener('click', () => {
         if (typeof this.onChangeTouchLayout === 'function') {
-          this.onChangeTouchLayout({ tamanho: opt.value });
+          this.onChangeTouchLayout({ toqueTamanho: opt.value });
         }
       });
       this.sizeButtons.push(btn);
@@ -118,7 +118,7 @@ export class PauseOverlay {
       btn.setAttribute('aria-pressed', 'false');
       btn.addEventListener('click', () => {
         if (typeof this.onChangeTouchLayout === 'function') {
-          this.onChangeTouchLayout({ posicao: opt.value });
+          this.onChangeTouchLayout({ toquePosicao: opt.value });
         }
       });
       this.posButtons.push(btn);
