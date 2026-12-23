@@ -1261,17 +1261,9 @@ export class TestStageScene extends Phaser.Scene {
     if (this.pauseOverlay) {
       this.pauseOverlay.update({ visible: false });
     }
-    if (this.time && typeof this.time.removeAllEvents === 'function') {
-      this.time.removeAllEvents();
-    }
-    if (this.physics?.world?.isPaused) {
-      this.physics.world.resume();
-    }
-    if (this.tweens) {
-      this.tweens.resumeAll();
-    }
-    if (this.anims) {
-      this.anims.resumeAll();
+    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+      window.location.reload();
+      return;
     }
     if (this.scene && typeof this.scene.restart === 'function') {
       this.scene.restart();
