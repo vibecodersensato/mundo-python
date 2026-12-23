@@ -4,6 +4,14 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Combate por cima com pequeno quique, combo de pontuação crescente (100, 200, 400 e 800+ pontos sem tocar o chão), dano com invencibilidade temporária de 2 segundos (piscada suave) e perda imediata de vida ao cair em buracos.
+- Itens especiais giratórios em 8 quadros: café (velocidade aumentada por 10 segundos), crachá (absorve 1 golpe; bônus de 100 pontos se repetido) e teclado (até 10 teclas `;` lançáveis, uma por vez, respeitando resistências dos inimigos e ricocheteando sem ferir chefes).
+- Spritesheets animados dos personagens do jogo e novos blocos de pedra e entrada da Fase 1 sem bordas transparentes.
+- Partículas reaproveitadas nas ações principais (correr, pousar, quebrar blocos, derrotar inimigos e coletar itens) e modo de conforto visual alternável pelo botão no topo ou tecla `V`, salvo localmente no aparelho.
+- Barra superior atualizada com vidas, pontos, combo, indicadores de café, crachá e teclas restantes, além do controle de conforto visual.
+
 ## [0.2.0] - 2026-12-23
 
 ### Adicionado
