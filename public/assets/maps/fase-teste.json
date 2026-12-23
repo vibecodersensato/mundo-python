@@ -3429,12 +3429,89 @@
             { "name": "sprite", "type": "string", "value": "enemy-chefe-teste" },
             { "name": "patrulha", "type": "int", "value": 24 }
           ]
+        },
+        {
+          "id": 67,
+          "name": "ponto-retorno",
+          "type": "ponto-retorno",
+          "x": 1552,
+          "y": 144,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 68,
+          "name": "linha-codigo-1",
+          "type": "linha-codigo",
+          "x": 112,
+          "y": 132,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 69,
+          "name": "linha-codigo-2",
+          "type": "linha-codigo",
+          "x": 272,
+          "y": 132,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 70,
+          "name": "linha-codigo-3",
+          "type": "linha-codigo",
+          "x": 1600,
+          "y": 76,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 71,
+          "name": "linha-codigo-4",
+          "type": "linha-codigo",
+          "x": 2016,
+          "y": 92,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 72,
+          "name": "linha-codigo-5",
+          "type": "linha-codigo",
+          "x": 2480,
+          "y": 132,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 73,
+          "name": "linha-codigo-6",
+          "type": "linha-codigo",
+          "x": 2752,
+          "y": 76,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": []
         }
       ]
     }
   ],
   "nextlayerid": 3,
-  "nextobjectid": 67,
+  "nextobjectid": 74,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.11.0",
