@@ -1,6 +1,12 @@
-# TODO(projeto): nome do projeto
+# Mundo Python, o jogo do professor Guanabara
 
-TODO(projeto): descrição pública
+Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo professor Guanabara, criado para oferecer uma pausa divertida ligada ao universo do Curso em Vídeo e aproximar alunos e curiosos da programação.
+
+## Para quem é
+
+- **Aluno do Curso em Vídeo:** descansar em pausas curtas entre uma aula e outra sem se afastar do universo e do humor do curso.
+- **Fã de jogos antigos e curiosos em programação:** divertir-se num jogo de plataforma retrô acessível, sem cadastro nem propagandas, explorando os mundos e coletando todos os pendrives escondidos.
+- **Autor de fases novas:** criar e ajustar fases fora do jogo com conferência automática de começo, ponto de retorno, fim e saltos possíveis.
 
 ## Este projeto foi criado com Urdume
 
