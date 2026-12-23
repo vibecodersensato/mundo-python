@@ -83,6 +83,15 @@ export class PreloadScene extends Phaser.Scene {
       frameHeight: 32
     });
 
+    this.load.spritesheet(
+      'professor-acoes-extra',
+      'assets/images/professor-acoes-extra.png',
+      {
+        frameWidth: 32,
+        frameHeight: 32
+      }
+    );
+
     for (const [key, path] of BACKGROUND_LAYERS) {
       this.load.image(key, path);
     }
@@ -192,6 +201,29 @@ export class PreloadScene extends Phaser.Scene {
             start: cfg.start,
             end: cfg.end
           }),
+          frameRate: cfg.frameRate,
+          repeat: cfg.repeat
+        });
+      }
+    }
+
+    // Ações extras de derrota e ócio (professor-acoes-extra.png, 6x4 quadros 32x32)
+    const professorExtra2Anims = [
+      { key: 'professor-die', frames: [0, 1, 2, 3, 4, 5], frameRate: 6, repeat: 0 },
+      { key: 'professor-laptop-enter', frames: [6, 7, 8, 9], frameRate: 6, repeat: 0 },
+      { key: 'professor-laptop-loop', frames: [9, 10, 11, 10], frameRate: 3.5, repeat: -1 },
+      { key: 'professor-dance', frames: [12, 13, 14, 15, 16, 17], frameRate: 8, repeat: -1 },
+      { key: 'professor-sleep-enter', frames: [18, 19, 20], frameRate: 5, repeat: 0 },
+      { key: 'professor-sleep-loop', frames: [21, 22, 23, 22], frameRate: 2.5, repeat: -1 }
+    ];
+    for (const cfg of professorExtra2Anims) {
+      if (!this.anims.exists(cfg.key)) {
+        this.anims.create({
+          key: cfg.key,
+          frames: cfg.frames.map((frame) => ({
+            key: 'professor-acoes-extra',
+            frame
+          })),
           frameRate: cfg.frameRate,
           repeat: cfg.repeat
         });

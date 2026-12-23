@@ -23,6 +23,10 @@ import {
   stepInvincibility,
   STOMP_BOUNCE_VELOCITY
 } from '../logic/combat.js';
+import { createIdleState, stepIdleState } from '../logic/idle-actions.js';
+import {
+  hasSampleActivity
+} from '../logic/input-state.js';
 import {
   collectItem,
   createEnemyState,
@@ -127,6 +131,8 @@ export class TestStageScene extends Phaser.Scene {
     this.hasBossInStage =
       Array.isArray(parsed.enemies) &&
       parsed.enemies.some((enemy) => enemy.type === 'chefe-teste');
+    this.idleState = createIdleState();
+    this.isDying = false;
     this.stageCompleted = false;
     this.wasPhysicsPaused = false;
 
@@ -252,7 +258,7 @@ export class TestStageScene extends Phaser.Scene {
 
     this.onWorldStep = (delta) => {
       const dt = typeof delta === 'number' && delta > 0 ? delta : FIXED_STEP_S;
-      if (this.stageCompleted) {
+      if (this.stageCompleted || this.isDying) {
         return;
       }
 
@@ -262,6 +268,19 @@ export class TestStageScene extends Phaser.Scene {
       }
       if (isPaused(this.pauseState)) {
         return;
+      }
+
+      const idleRes = stepIdleState(this.idleState, {
+        dt,
+        hasInput: hasSampleActivity(input),
+        onGround: Boolean(this.player.body.blocked.down || this.player.body.touching.down),
+        canTrigger: this.player.actionState.action === 'normal'
+      });
+      this.idleState = idleRes.state;
+      if (idleRes.cancelled) {
+        this.player.cancelIdleAction();
+      } else if (idleRes.startedAction) {
+        this.player.startIdleAction(idleRes.startedAction);
       }
 
       this.resolvePendingHeadHits();
@@ -909,7 +928,7 @@ export class TestStageScene extends Phaser.Scene {
     this.stageFlow = { ...this.stageFlow, lives: this.combatState.lives };
 
     if (result.stageReset) {
-      this.scene.restart();
+      this.triggerDeathAndRestart();
       return;
     }
 
@@ -1244,6 +1263,18 @@ export class TestStageScene extends Phaser.Scene {
     }
   }
 
+  triggerDeathAndRestart() {
+    if (this.isDying) {
+      return;
+    }
+    this.isDying = true;
+    this.player.triggerDie();
+    this.showFloatingBanner('FIM DE TENTATIVA');
+    this.time.delayedCall(1350, () => {
+      this.restartStage();
+    });
+  }
+
   handleTimeExpired() {
     const pitResult = resolvePitFall(this.combatState, this.itemState);
     this.combatState = pitResult.combatState;
@@ -1251,7 +1282,7 @@ export class TestStageScene extends Phaser.Scene {
     this.stageFlow = { ...this.stageFlow, lives: this.combatState.lives };
 
     if (pitResult.stageReset) {
-      this.scene.restart();
+      this.triggerDeathAndRestart();
       return;
     }
 
@@ -1393,7 +1424,7 @@ export class TestStageScene extends Phaser.Scene {
       this.stageFlow = { ...this.stageFlow, lives: this.combatState.lives };
 
       if (pitResult.stageReset) {
-        this.scene.restart();
+        this.triggerDeathAndRestart();
         return;
       }
 

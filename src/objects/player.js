@@ -51,6 +51,8 @@ export class Player {
     this.actionState = createPlayerActionState();
     this.facingRight = true;
     this.wasOnGround = false;
+    this.activeIdleAnim = null;
+    this.isDying = false;
     this.playBaseAnim('professor-idle');
   }
 
@@ -98,6 +100,55 @@ export class Player {
     if (this.sprite.anims.currentAnim?.key !== key) {
       this.sprite.play(key, true);
     }
+  }
+
+  playExtra2Anim(key) {
+    if (this.sprite.texture.key !== 'professor-acoes-extra') {
+      this.sprite.body.setOffset(10, 16);
+    }
+    if (this.sprite.anims.currentAnim?.key !== key) {
+      this.sprite.play(key, true);
+    }
+  }
+
+  triggerDie() {
+    this.isDying = true;
+    this.activeIdleAnim = null;
+    this.body.setVelocity(0, 0);
+    this.playExtra2Anim('professor-die');
+  }
+
+  startIdleAction(action) {
+    if (this.isDying) {
+      return;
+    }
+    this.activeIdleAnim = action;
+    this.body.setVelocityX(0);
+
+    if (action === 'dance') {
+      this.playExtra2Anim('professor-dance');
+      return;
+    }
+
+    const enterKey =
+      action === 'laptop' ? 'professor-laptop-enter' : 'professor-sleep-enter';
+    const loopKey =
+      action === 'laptop' ? 'professor-laptop-loop' : 'professor-sleep-loop';
+
+    this.playExtra2Anim(enterKey);
+    this.sprite.once(`animationcomplete-${enterKey}`, () => {
+      if (this.activeIdleAnim === action && !this.isDying) {
+        this.playExtra2Anim(loopKey);
+      }
+    });
+  }
+
+  cancelIdleAction() {
+    if (!this.activeIdleAnim) {
+      return;
+    }
+    this.activeIdleAnim = null;
+    this.playBaseAnim('professor-idle');
   }
 
   applyBounce(bounceVelocity) {
@@ -181,6 +232,12 @@ export class Player {
   }
 
   step(input, dt = FIXED_STEP_S, floorProbe = { hasFloorAhead: true, hasFloorUnder: true }) {
+    if (this.isDying) {
+      this.body.setVelocityX(0);
+      this.body.setVelocityY(clampFallSpeed(this.body.velocity.y));
+      return { onGround: true, landedThisStep: false, isRunningOnGround: false };
+    }
+
     if (input.toggleCoffeeJustPressed) {
       this.state = toggleManualCoffee(this.state);
     }
@@ -192,6 +249,13 @@ export class Player {
     this.wasOnGround = onGround;
 
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
+    // Enquanto estiver em ação de ócio (notebook, dancinha ou dormindo), mantém a pose até receber comando
+    if (this.activeIdleAnim) {
+      this.body.setVelocityX(0);
+      this.body.setVelocityY(clampFallSpeed(this.body.velocity.y));
+      return { onGround, landedThisStep, isRunningOnGround: false };
+    }
 
     // Avança temporizador de ação especial
     this.actionState = stepPlayerAction(this.actionState, dt);
