@@ -83,4 +83,18 @@ describe('player special actions (trip, knockback, edge teeter, celebrate)', () 
     state = stepPlayerAction(state, 2.0);
     expect(state.action).toBe(PLAYER_ACTION_STATES.NORMAL);
   });
+
+  it('não desequilibra quando a borda é baixa ou tem bloco logo na sequência', () => {
+    const state = createPlayerActionState();
+    const safeDrop = evaluateEdgeTeeter(state, {
+      onGround: true,
+      moveDir: 1,
+      hasFloorUnder: true,
+      hasFloorAhead: false,
+      isDangerousDrop: false
+    });
+    expect(safeDrop.triggered).toBe(false);
+    expect(safeDrop.actionState.action).toBe(PLAYER_ACTION_STATES.NORMAL);
+    expect(safeDrop.actionState.teeterUsedForEdge).toBe(false);
+  });
 });

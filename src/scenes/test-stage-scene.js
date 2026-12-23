@@ -272,12 +272,22 @@ export class TestStageScene extends Phaser.Scene {
 
       const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
       const footY = this.player.body.bottom + 3;
+      const aheadX = this.player.sprite.x + moveDir * 7;
+      const hasFloorAhead =
+        moveDir === 0 ? true : this.hasSolidFloorAt(aheadX, footY);
+      const hasBlockSoonAhead =
+        moveDir === 0 ||
+        hasFloorAhead ||
+        this.hasSolidFloorAt(aheadX + moveDir * 10, footY) ||
+        this.hasSolidFloorAt(aheadX + moveDir * 18, footY);
+      const hasGroundCloseBelow =
+        moveDir === 0 ||
+        this.hasSolidFloorAt(aheadX, footY + 16) ||
+        this.hasSolidFloorAt(aheadX, footY + 24);
       const floorProbe = {
         hasFloorUnder: this.hasSolidFloorAt(this.player.sprite.x, footY),
-        hasFloorAhead:
-          moveDir === 0
-            ? true
-            : this.hasSolidFloorAt(this.player.sprite.x + moveDir * 7, footY)
+        hasFloorAhead,
+        isDangerousDrop: !hasBlockSoonAhead && !hasGroundCloseBelow
       };
 
       const stepInfo = this.player.step(input, dt, floorProbe);
@@ -1042,7 +1052,7 @@ export class TestStageScene extends Phaser.Scene {
       { x, y },
       { visualComfort: this.prefs.confortoVisual }
     );
-    const codeItem = this.add.sprite(x, y, spriteKey, 0).setDepth(15);
+    const codeItem = this.add.sprite(x, y, spriteKey, 0).setScale(0.65).setDepth(15);
     if (this.anims.exists(spinAnim)) {
       codeItem.play(spinAnim);
     }
@@ -1150,6 +1160,7 @@ export class TestStageScene extends Phaser.Scene {
           0
         );
         line.setData('kind', 'linha-codigo');
+        line.setScale(0.65);
         line.setDepth(14);
         line.body.setSize(16, 16);
         line.body.setOffset(4, 4);

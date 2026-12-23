@@ -261,6 +261,10 @@ body {
   font-size: var(--text-body-md);
 }
 
+.notice-banner[hidden] {
+  display: none;
+}
+
 .notice-banner__close {
   flex-shrink: 0;
   cursor: pointer;

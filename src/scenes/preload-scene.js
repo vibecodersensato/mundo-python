@@ -35,7 +35,7 @@ const CHARACTER_SHEETS = [
 
 const ITEM_SHEETS = [
   { key: 'item-caneca', frameWidth: 24, frameHeight: 24, frameRate: 10 },
-  { key: 'item-codigo', frameWidth: 24, frameHeight: 24, frameRate: 10 },
+  { key: 'item-codigo', frameWidth: 24, frameHeight: 24, frameRate: 14 },
   { key: 'item-cracha', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-estrela', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-pendrive', frameWidth: 24, frameHeight: 24, frameRate: 10 },
