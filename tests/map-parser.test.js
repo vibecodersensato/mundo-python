@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -9,6 +9,7 @@ import {
 } from '../src/logic/map-parser.js';
 
 const TEST_MAP_PATH = resolve(process.cwd(), 'public/assets/maps/fase-teste.json');
+const LOGO_ASSET_PATH = resolve(process.cwd(), 'public/assets/logo.png');
 
 describe('map-parser — validação e contrato do mapa da fase de teste', () => {
   it('dimensões e grade da fase de teste', () => {
@@ -24,6 +25,15 @@ describe('map-parser — validação e contrato do mapa da fase de teste', () =>
     expect(parsed.blocks.some((b) => b.type === 'prompt')).toBe(true);
     expect(parsed.blocks.some((b) => b.type === 'prompt' && b.content === 'cafe')).toBe(true);
     expect(parsed.platforms.length).toBeGreaterThan(0);
+    for (const plat of parsed.platforms) {
+      expect(plat.width).toBeGreaterThanOrEqual(EXPECTED_TILE_SIZE);
+      expect(plat.height).toBeGreaterThanOrEqual(EXPECTED_TILE_SIZE);
+    }
+  });
+
+  it('mantém a logo otimizada dentro do orçamento de pacote inicial', () => {
+    const stats = statSync(LOGO_ASSET_PATH);
+    expect(stats.size).toBeLessThan(300 * 1024);
   });
 
   it('rejeita mapa corrompido ou fora dos limites com mensagem clara', () => {

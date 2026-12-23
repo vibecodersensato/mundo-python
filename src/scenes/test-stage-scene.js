@@ -140,6 +140,7 @@ export class TestStageScene extends Phaser.Scene {
         ? item.sprite
         : 'plataforma-grande';
       const sprite = group.create(item.x + item.width / 2, item.y + item.height / 2, key);
+      sprite.setDisplaySize(item.width, item.height);
       sprite.setDepth(6);
       sprite.refreshBody();
     }
