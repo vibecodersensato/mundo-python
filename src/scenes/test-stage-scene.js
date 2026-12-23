@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { KeyboardInput } from '../input/keyboard-input.js';
+import { InputManager } from '../input/input-manager.js';
 import {
   BLOCK_TYPES,
   createBlockState,
@@ -38,12 +38,26 @@ import {
   getSceneryGroundOffset,
   PARALLAX_LAYERS
 } from '../logic/parallax.js';
+import {
+  addPauseReason,
+  canResumeFromButton,
+  createPauseState,
+  getPrimaryPauseReason,
+  isPaused,
+  removePauseReason,
+  resumeFromUser,
+  stepStageTimer,
+  toggleManualPause
+} from '../logic/pause-state.js';
 import { FIXED_STEP_S } from '../logic/physics.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
 import { Player } from '../objects/player.js';
 import { showLoadError } from '../ui/error-overlay.js';
+import { NoticeBanner } from '../ui/notice-banner.js';
+import { OrientationWatcher } from '../ui/orientation-watcher.js';
+import { PauseOverlay } from '../ui/pause-overlay.js';
 import { TestHud } from '../ui/test-hud.js';
 
 const ITEM_SPRITE_BY_CONTENT = Object.freeze({
@@ -92,6 +106,8 @@ export class TestStageScene extends Phaser.Scene {
     this.prefs = loadPrefs(typeof window !== 'undefined' ? window.localStorage : null);
     this.combatState = createCombatState();
     this.itemState = createItemState();
+    this.pauseState = createPauseState();
+    this.wasPhysicsPaused = false;
 
     this.physics.world.setBounds(0, 0, parsed.widthPx, parsed.heightPx + 64);
     this.cameras.main.setBounds(0, 0, parsed.widthPx, parsed.heightPx);
@@ -109,10 +125,52 @@ export class TestStageScene extends Phaser.Scene {
     this.particles = new ParticleRenderer(this);
 
     this.player = new Player(this, parsed.start.x + 8, parsed.start.y + 16);
-    this.keyboardInput = new KeyboardInput(this);
-    this.hud = new TestHud({
-      onToggleComfort: () => this.toggleVisualComfort()
+    this.inputManager = new InputManager(this, {
+      touchLayout: {
+        tamanho: this.prefs.toqueTamanho,
+        posicao: this.prefs.toquePosicao
+      },
+      onGamepadDisconnect: () => this.applyPauseReason('gamepad-disconnect'),
+      onGamepadWarningChange: (warning) => {
+        if (this.noticeBanner) {
+          this.noticeBanner.show(warning);
+        }
+      },
+      onTouchPause: () => this.handlePauseToggle()
     });
+    this.hud = new TestHud({
+      onToggleComfort: () => this.toggleVisualComfort(),
+      onTogglePause: () => this.handlePauseToggle()
+    });
+    this.noticeBanner = new NoticeBanner();
+    this.pauseOverlay = new PauseOverlay({
+      onResume: () => this.handleResume(),
+      onRestart: () => this.scene.restart(),
+      onToggleComfort: () => this.toggleVisualComfort(),
+      onChangeTouchLayout: (partial) => this.updateTouchLayout(partial)
+    });
+    this.orientationWatcher = new OrientationWatcher((isPortrait) => {
+      if (isPortrait) {
+        this.applyPauseReason('portrait');
+      } else {
+        this.clearPauseReason('portrait');
+      }
+    });
+
+    this.onVisibilityChange = () => {
+      if (document.hidden) {
+        this.applyPauseReason('blur');
+      }
+    };
+    this.onWindowBlur = () => this.applyPauseReason('blur');
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('blur', this.onWindowBlur);
+    }
+
+    this.syncPauseUi();
 
     this.physics.add.collider(this.player.sprite, this.terrainLayer);
     this.physics.add.collider(this.player.sprite, this.platformsGroup);
@@ -169,9 +227,16 @@ export class TestStageScene extends Phaser.Scene {
 
     this.onWorldStep = (delta) => {
       const dt = typeof delta === 'number' && delta > 0 ? delta : FIXED_STEP_S;
+      const input = this.inputManager.sample();
+      if (input.pauseJustPressed) {
+        this.handlePauseToggle();
+      }
+      if (isPaused(this.pauseState)) {
+        return;
+      }
+
       this.resolvePendingHeadHits();
 
-      const input = this.keyboardInput.sample();
       if (input.toggleComfortJustPressed) {
         this.toggleVisualComfort();
       }
@@ -220,6 +285,7 @@ export class TestStageScene extends Phaser.Scene {
         dt
       });
 
+      this.pauseState = stepStageTimer(this.pauseState, dt);
       this.parallaxElapsedS += dt;
       this.stepEnemies(dt);
       this.stepProjectiles();
@@ -229,6 +295,7 @@ export class TestStageScene extends Phaser.Scene {
       this.hud.update({
         lives: this.combatState.lives,
         points: this.points,
+        elapsedSeconds: this.pauseState.elapsedSeconds,
         comboCount: this.combatState.comboCount,
         coffeeActive: this.player.coffeeActive,
         coffeeTimer: this.player.coffeeTimer,
@@ -244,6 +311,15 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   update() {
+    // Esc durante a pausa precisa ser lido mesmo com a física pausada
+    if (this.inputManager && isPaused(this.pauseState)) {
+      const pausedInput = this.inputManager.sample();
+      if (pausedInput.pauseJustPressed) {
+        this.handlePauseToggle();
+      }
+      return;
+    }
+
     const scrollX = this.cameras.main.scrollX;
     for (const item of this.parallaxSprites) {
       item.sprite.tilePositionX = computeParallaxOffset({
@@ -255,6 +331,80 @@ export class TestStageScene extends Phaser.Scene {
     }
   }
 
+  handlePauseToggle() {
+    this.pauseState = toggleManualPause(this.pauseState);
+    this.syncPauseUi();
+  }
+
+  applyPauseReason(reason) {
+    this.pauseState = addPauseReason(this.pauseState, reason);
+    this.syncPauseUi();
+  }
+
+  clearPauseReason(reason) {
+    this.pauseState = removePauseReason(this.pauseState, reason);
+    this.syncPauseUi();
+  }
+
+  handleResume() {
+    this.pauseState = resumeFromUser(this.pauseState);
+    this.syncPauseUi();
+  }
+
+  syncPauseUi() {
+    const paused = isPaused(this.pauseState);
+    if (paused && !this.wasPhysicsPaused) {
+      this.wasPhysicsPaused = true;
+      if (this.inputManager) {
+        this.inputManager.releaseAll();
+      }
+      this.physics.world.pause();
+      if (this.tweens) {
+        this.tweens.pauseAll();
+      }
+      if (this.anims) {
+        this.anims.pauseAll();
+      }
+    } else if (!paused && this.wasPhysicsPaused) {
+      this.wasPhysicsPaused = false;
+      this.physics.world.resume();
+      if (this.tweens) {
+        this.tweens.resumeAll();
+      }
+      if (this.anims) {
+        this.anims.resumeAll();
+      }
+    }
+
+    if (this.sound) {
+      this.sound.mute = Boolean(this.pauseState.mutedByFocus);
+    }
+
+    if (this.pauseOverlay) {
+      this.pauseOverlay.update({
+        visible: paused,
+        reason: getPrimaryPauseReason(this.pauseState) || 'manual',
+        canResume: canResumeFromButton(this.pauseState),
+        prefs: this.prefs
+      });
+    }
+  }
+
+  updateTouchLayout(partial) {
+    const result = savePrefs(
+      typeof window !== 'undefined' ? window.localStorage : null,
+      partial
+    );
+    this.prefs = result.prefs;
+    if (this.inputManager) {
+      this.inputManager.applyTouchLayout({
+        tamanho: this.prefs.toqueTamanho,
+        posicao: this.prefs.toquePosicao
+      });
+    }
+    this.syncPauseUi();
+  }
+
   toggleVisualComfort() {
     const nextValue = !this.prefs.confortoVisual;
     const result = savePrefs(
@@ -264,6 +414,9 @@ export class TestStageScene extends Phaser.Scene {
     this.prefs = result.prefs;
     if (this.prefs.confortoVisual && this.particles) {
       this.particles.clearAll();
+    }
+    if (this.pauseOverlay && isPaused(this.pauseState)) {
+      this.syncPauseUi();
     }
   }
 
@@ -972,11 +1125,32 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   cleanup() {
+    if (typeof document !== 'undefined' && this.onVisibilityChange) {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    }
+    if (typeof window !== 'undefined' && this.onWindowBlur) {
+      window.removeEventListener('blur', this.onWindowBlur);
+    }
+    if (this.orientationWatcher) {
+      this.orientationWatcher.destroy();
+    }
+    if (this.sound) {
+      this.sound.mute = false;
+    }
+    if (this.physics?.world?.isPaused) {
+      this.physics.world.resume();
+    }
+    if (this.tweens) {
+      this.tweens.resumeAll();
+    }
+    if (this.anims) {
+      this.anims.resumeAll();
+    }
     if (this.onWorldStep) {
       this.physics.world.off('worldstep', this.onWorldStep);
     }
-    if (this.keyboardInput) {
-      this.keyboardInput.destroy();
+    if (this.inputManager) {
+      this.inputManager.destroy();
     }
     if (this.particles) {
       this.particles.destroy();
@@ -986,6 +1160,12 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.hud) {
       this.hud.destroy();
+    }
+    if (this.pauseOverlay) {
+      this.pauseOverlay.destroy();
+    }
+    if (this.noticeBanner) {
+      this.noticeBanner.destroy();
     }
   }
 }
