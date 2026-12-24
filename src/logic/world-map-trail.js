@@ -114,6 +114,21 @@ export function getTrailNodeIndexForStage(stageId) {
   return STAGE_TO_NODE_INDEX[stageId] ?? 0;
 }
 
+const NODE_INDEX_TO_STAGE = Object.freeze({
+  1: '1-1',
+  2: '1-2',
+  3: '2-1',
+  4: '2-2',
+  5: '3-1',
+  6: '3-2',
+  7: '4-1',
+  8: '4-2'
+});
+
+export function getStageIdForTrailNode(nodeIndex) {
+  return NODE_INDEX_TO_STAGE[nodeIndex] ?? null;
+}
+
 export function getTrailSegmentPoints(fromIndex, toIndex) {
   const startNode = clampNodeIndex(fromIndex);
   const endNode = clampNodeIndex(toIndex);

@@ -91,7 +91,6 @@ import {
   loadSave,
   STORAGE_UNAVAILABLE_WARNING
 } from '../logic/save-storage.js';
-import { getPythonTipForStage } from '../logic/world-catalog.js';
 import { getTrailNodeIndexForStage } from '../logic/world-map-trail.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
@@ -2538,7 +2537,11 @@ export class TestStageScene extends Phaser.Scene {
     if (this.worldMapOverlay) {
       this.worldMapOverlay.hide();
     }
-    const px = Math.max(0, this.player?.sprite?.x ?? 0);
+    const cam = this.cameras?.main;
+    const rawX = this.player?.sprite?.x ?? 0;
+    const minX = cam?.worldView?.x ?? 0;
+    const maxX = minX + (cam?.worldView?.width ?? 320);
+    const px = Math.max(minX, Math.min(maxX, rawX));
     const py = (this.player?.sprite?.y ?? 0) - 12;
     const center = getPhaserPointViewportCenter(this, px, py);
     const returnNode = getTrailNodeIndexForStage(this.stageId);
@@ -2601,14 +2604,9 @@ export class TestStageScene extends Phaser.Scene {
       });
     }
 
-    const showSummary = () => {
-      if (this.stageCompleted && this.summaryOverlay) {
-        this.summaryOverlay.show(score, {
-          pendrivesSaved: savedCount,
-          bestScore: committed.bestScore,
-          isNewBest: committed.isNewBest,
-          tip: getPythonTipForStage(this.stageId)
-        });
+    const returnToMap = () => {
+      if (this.stageCompleted) {
+        this.openWorldMap();
       }
     };
 
@@ -2642,10 +2640,10 @@ export class TestStageScene extends Phaser.Scene {
             x: exitX,
             duration: durationMs,
             ease: 'Linear',
-            onComplete: showSummary
+            onComplete: returnToMap
           });
         } else {
-          showSummary();
+          returnToMap();
         }
       });
     };

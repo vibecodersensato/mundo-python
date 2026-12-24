@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { loadSave } from '../logic/save-storage.js';
 import {
   getElementViewportCenter,
   playIrisClose,
@@ -7,10 +8,12 @@ import {
 import {
   computePolylineLength,
   getNextNodeIndex,
+  getStageIdForTrailNode,
   getTrailNodeLabel,
   getTrailNodePosition,
   getTrailSegmentPoints,
-  samplePolyline
+  samplePolyline,
+  TRAIL_NODE_COUNT
 } from '../logic/world-map-trail.js';
 
 const TRAIL_SPEED_NORM_PER_SEC = 0.38;
@@ -74,6 +77,9 @@ export class WorldMapScene extends Phaser.Scene {
     this.touchActionPressed = false;
     this.prevPadAction = false;
     this.isTransitioning = false;
+
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    this.saveState = loadSave(storage).save;
 
     this.cameras.main.setBackgroundColor('#0d1117');
 
@@ -163,7 +169,44 @@ export class WorldMapScene extends Phaser.Scene {
     marker.style.boxSizing = 'border-box';
     marker.style.zIndex = '2';
 
-    stage.append(mapImg, marker);
+    stage.append(mapImg);
+
+    // Checks verdes sobre as bolinhas das fases concluídas
+    const completed = this.saveState?.completedStages || {};
+    for (let nodeIdx = 1; nodeIdx < TRAIL_NODE_COUNT; nodeIdx += 1) {
+      const stageId = getStageIdForTrailNode(nodeIdx);
+      if (!stageId || !completed[stageId]) {
+        continue;
+      }
+      const pt = getTrailNodePosition(nodeIdx);
+      const check = document.createElement('div');
+      check.className = 'world-map-node-check';
+      check.dataset.stageId = stageId;
+      check.setAttribute('aria-label', `Fase ${stageId} concluída`);
+      check.textContent = '✓';
+      check.style.position = 'absolute';
+      check.style.left = `${pt.x * 100}%`;
+      check.style.top = `${pt.y * 100}%`;
+      check.style.transform = 'translate(10%, -110%)';
+      check.style.width = 'clamp(14px, 1.9%, 24px)';
+      check.style.aspectRatio = '1 / 1';
+      check.style.display = 'flex';
+      check.style.alignItems = 'center';
+      check.style.justifyContent = 'center';
+      check.style.fontSize = 'clamp(10px, 1.3vw, 15px)';
+      check.style.fontWeight = '900';
+      check.style.lineHeight = '1';
+      check.style.color = '#ffffff';
+      check.style.backgroundColor = '#16a34a';
+      check.style.border = '2px solid #0d1117';
+      check.style.borderRadius = '999px';
+      check.style.boxShadow = '0 2px 4px rgba(0, 0, 0, 0.5)';
+      check.style.pointerEvents = 'none';
+      check.style.zIndex = '3';
+      stage.appendChild(check);
+    }
+
+    stage.appendChild(marker);
 
     // Controles e rótulo sobrepostos na viewport
     const controls = document.createElement('div');
@@ -291,7 +334,10 @@ export class WorldMapScene extends Phaser.Scene {
 
   updateNodeLabel() {
     if (this.nodeLabelEl) {
-      this.nodeLabelEl.textContent = getTrailNodeLabel(this.currentNode);
+      const stageId = getStageIdForTrailNode(this.currentNode);
+      const isDone = Boolean(stageId && this.saveState?.completedStages?.[stageId]);
+      const baseLabel = getTrailNodeLabel(this.currentNode);
+      this.nodeLabelEl.textContent = isDone ? `${baseLabel} ✓` : baseLabel;
     }
     if (this.actionBtnEl) {
       const playable = !this.isMoving ? PLAYABLE_NODES[this.currentNode] : null;
