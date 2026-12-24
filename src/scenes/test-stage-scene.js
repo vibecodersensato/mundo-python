@@ -1057,11 +1057,7 @@ export class TestStageScene extends Phaser.Scene {
     }
 
     if (result.lifeLost) {
-      this.stageFlow = respawnAtCheckpoint(this.stageFlow);
-      this.respawnMissingEnemies();
-      const pos = getActiveRespawnPosition(this.stageFlow);
-      this.player.respawn(pos.x, pos.y);
-      this.showFloatingBanner('-1 VIDA!');
+      this.triggerLifeLostAndRespawn();
       return;
     }
 
@@ -1424,6 +1420,34 @@ export class TestStageScene extends Phaser.Scene {
         this.spawnEnemy(enemy);
       }
     }
+  }
+
+  triggerLifeLostAndRespawn() {
+    if (this.isDying) {
+      return;
+    }
+    this.isDying = true;
+    this.player.triggerDie();
+    if (this.healthHud) {
+      this.healthHud.update({
+        hp: 0,
+        maxHp: this.combatState.maxHp,
+        lives: this.combatState.lives,
+        codeLines: this.stageFlow.codeLines
+      });
+    }
+    this.showFloatingBanner('-1 VIDA!');
+    this.time.delayedCall(1250, () => {
+      if (this.stageCompleted) {
+        return;
+      }
+      this.stageFlow = respawnAtCheckpoint(this.stageFlow);
+      this.respawnMissingEnemies();
+      const pos = getActiveRespawnPosition(this.stageFlow);
+      this.player.isDying = false;
+      this.player.respawn(pos.x, pos.y);
+      this.isDying = false;
+    });
   }
 
   triggerDeathAndRestart() {
