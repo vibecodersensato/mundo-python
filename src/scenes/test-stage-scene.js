@@ -2,6 +2,11 @@ import Phaser from 'phaser';
 import { RetroAudio } from '../audio/retro-audio.js';
 import { InputManager } from '../input/input-manager.js';
 import {
+  diffLoadedChunks,
+  getActiveChunkRange,
+  getChunkIndexForX
+} from '../logic/chunk-manager.js';
+import {
   BLOCK_TYPES,
   createBlockState,
   resolveBlockHit,
@@ -130,6 +135,8 @@ export class TestStageScene extends Phaser.Scene {
     this.points = 0;
     this.pendingHeadHits = new Set();
     this.cachedPendriveCount = 0;
+    this.loadedChunks = new Set();
+    this.chunkRegistry = new Map();
     this.nextDynamicEnemyId = 1000;
     this.runParticleCooldown = 0;
     this.parallaxElapsedS = 0;
@@ -176,6 +183,7 @@ export class TestStageScene extends Phaser.Scene {
 
     this.createEnemies(parsed.enemies);
     this.createStageMarkers(parsed);
+    this.syncChunksAroundX(parsed.start.x + 8);
     this.particles = new ParticleRenderer(this);
 
     this.player = new Player(this, parsed.start.x + 8, parsed.start.y + 16);
@@ -463,6 +471,7 @@ export class TestStageScene extends Phaser.Scene {
     }
 
     const scrollX = this.cameras.main.scrollX;
+    this.syncChunksAroundX(scrollX + 160);
     for (const item of this.parallaxSprites) {
       const nextPos = computeParallaxOffset({
         scrollX,
@@ -611,16 +620,67 @@ export class TestStageScene extends Phaser.Scene {
     return layer;
   }
 
+  registerChunkEntity(sprite, worldX) {
+    if (!sprite) {
+      return;
+    }
+    const idx = getChunkIndexForX(worldX);
+    if (!this.chunkRegistry.has(idx)) {
+      this.chunkRegistry.set(idx, []);
+    }
+    this.chunkRegistry.get(idx).push(sprite);
+    sprite.setData('chunkIndex', idx);
+    const active = this.loadedChunks.has(idx);
+    sprite.setVisible(active);
+    if (sprite.body) {
+      sprite.body.enable = active;
+    }
+  }
+
+  setChunkVisible(chunkIndex, visible) {
+    const entries = this.chunkRegistry.get(chunkIndex);
+    if (!entries) {
+      return;
+    }
+    for (const sprite of entries) {
+      if (!sprite || !sprite.active) {
+        continue;
+      }
+      sprite.setVisible(visible);
+      if (sprite.body) {
+        sprite.body.enable = visible;
+      }
+    }
+  }
+
+  syncChunksAroundX(focusX) {
+    if (!this.parsedMap) {
+      return;
+    }
+    const range = getActiveChunkRange(focusX, this.parsedMap.widthPx);
+    const { toLoad, toUnload } = diffLoadedChunks(this.loadedChunks, range);
+
+    for (const idx of toLoad) {
+      this.loadedChunks.add(idx);
+      this.setChunkVisible(idx, true);
+    }
+    for (const idx of toUnload) {
+      this.loadedChunks.delete(idx);
+      this.setChunkVisible(idx, false);
+    }
+  }
+
   createScenery(sceneryList) {
     for (const item of sceneryList) {
       if (!this.textures.exists(item.sprite)) {
         continue;
       }
       const groundOffset = getSceneryGroundOffset(item.sprite);
-      this.add
+      const img = this.add
         .image(item.x + 8, item.y + groundOffset, item.sprite)
         .setOrigin(0.5, 1)
         .setDepth(2);
+      this.registerChunkEntity(img, item.x);
     }
   }
 
@@ -634,6 +694,7 @@ export class TestStageScene extends Phaser.Scene {
       sprite.setDisplaySize(item.width, item.height);
       sprite.setDepth(7);
       sprite.refreshBody();
+      this.registerChunkEntity(sprite, item.x);
     }
     return group;
   }
@@ -658,6 +719,7 @@ export class TestStageScene extends Phaser.Scene {
           content: item.content
         })
       );
+      this.registerChunkEntity(sprite, centerX);
     }
     return group;
   }
@@ -722,6 +784,7 @@ export class TestStageScene extends Phaser.Scene {
       entity.play(initialAnim);
     }
 
+    this.registerChunkEntity(entity, x + 8);
     return entity;
   }
 
@@ -1444,6 +1507,7 @@ export class TestStageScene extends Phaser.Scene {
       this.stageFlow = respawnAtCheckpoint(this.stageFlow);
       this.respawnMissingEnemies();
       const pos = getActiveRespawnPosition(this.stageFlow);
+      this.syncChunksAroundX(pos.x);
       this.player.isDying = false;
       this.player.respawn(pos.x, pos.y);
       this.isDying = false;
@@ -1476,6 +1540,7 @@ export class TestStageScene extends Phaser.Scene {
     this.stageFlow = respawnAtCheckpoint(this.stageFlow);
     this.respawnMissingEnemies();
     const pos = getActiveRespawnPosition(this.stageFlow);
+    this.syncChunksAroundX(pos.x);
     this.player.respawn(pos.x, pos.y);
     this.showFloatingBanner('TEMPO ESGOTADO!');
   }
@@ -1699,6 +1764,7 @@ export class TestStageScene extends Phaser.Scene {
       this.stageFlow = respawnAtCheckpoint(this.stageFlow);
       this.respawnMissingEnemies();
       const pos = getActiveRespawnPosition(this.stageFlow);
+      this.syncChunksAroundX(pos.x);
       this.player.respawn(pos.x, pos.y);
       return;
     }
