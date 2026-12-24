@@ -8,12 +8,10 @@ import {
   samplePolyline
 } from '../logic/world-map-trail.js';
 
-const GAME_WIDTH = 320;
-const GAME_HEIGHT = 180;
 const TRAIL_SPEED_NORM_PER_SEC = 0.38;
 const MIN_TRAVEL_SEC = 0.22;
 const STICK_DEADZONE = 0.5;
-const MARKER_SIZE = 8;
+const MAP_IMAGE_SRC = 'assets/images/mapa/mapa-mundo.jpeg';
 
 const PLAYABLE_NODES = Object.freeze({
   1: Object.freeze({ stageId: '1-1', label: 'JOGAR 1-1' })
@@ -31,7 +29,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.touchDir = 0;
     this.touchActionPressed = false;
     this.prevPadAction = false;
-    this.mapRect = { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT };
+    this.initialNode = 0;
   }
 
   init(data) {
@@ -48,36 +46,9 @@ export class WorldMapScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor('#0d1117');
 
-    // Imagem do mapa ajustada com contain para preservar alinhamento exato da trilha
-    const bg = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'mapa-mundo');
-    const srcW = bg.width || GAME_WIDTH;
-    const srcH = bg.height || GAME_HEIGHT;
-    const scale = Math.min(GAME_WIDTH / srcW, GAME_HEIGHT / srcH);
-    const drawW = srcW * scale;
-    const drawH = srcH * scale;
-    bg.setDisplaySize(drawW, drawH);
-
-    this.mapRect = {
-      x: (GAME_WIDTH - drawW) / 2,
-      y: (GAME_HEIGHT - drawH) / 2,
-      w: drawW,
-      h: drawH
-    };
-
-    // Marcador provisório em forma de quadrado (alto contraste, borda escura)
-    this.markerShadow = this.add
-      .rectangle(0, 0, MARKER_SIZE + 2, MARKER_SIZE + 2, 0x0d1117, 0.65)
-      .setDepth(9);
-    this.marker = this.add
-      .rectangle(0, 0, MARKER_SIZE, MARKER_SIZE, 0xfacc15, 1)
-      .setStrokeStyle(1.5, 0x0d1117, 1)
-      .setDepth(10);
-
-    const startPos = getTrailNodePosition(this.currentNode);
-    this.placeMarker(startPos);
-
     this.setupKeyboard();
     this.createOverlayHud();
+    this.placeMarker(getTrailNodePosition(this.currentNode));
     this.updateNodeLabel();
 
     this.events.once('shutdown', () => this.destroyOverlayHud());
@@ -107,17 +78,67 @@ export class WorldMapScene extends Phaser.Scene {
     this.destroyOverlayHud();
 
     const root = document.getElementById('app') || document.body;
+
+    // Camada de mapa em resolução nativa (2688×1512) sem perda de pixelArt 320×180
     const hud = document.createElement('div');
     hud.id = 'world-map-hud';
     hud.style.position = 'fixed';
     hud.style.inset = '0';
-    hud.style.pointerEvents = 'none';
+    hud.style.backgroundColor = '#0d1117';
     hud.style.display = 'flex';
-    hud.style.flexDirection = 'column';
-    hud.style.justifyContent = 'space-between';
-    hud.style.padding = '12px 16px';
+    hud.style.alignItems = 'center';
+    hud.style.justifyContent = 'center';
     hud.style.zIndex = '20';
-    hud.style.boxSizing = 'border-box';
+    hud.style.overflow = 'hidden';
+
+    // Palco travado em 16:9 exato (mesma proporção de mapa-mundo.jpeg)
+    const stage = document.createElement('div');
+    stage.id = 'world-map-stage';
+    stage.style.position = 'relative';
+    stage.style.width = 'min(100vw, 177.7778vh)';
+    stage.style.height = 'min(100vh, 56.25vw)';
+    stage.style.aspectRatio = '16 / 9';
+    stage.style.flexShrink = '0';
+
+    const mapImg = document.createElement('img');
+    mapImg.src = MAP_IMAGE_SRC;
+    mapImg.alt = 'Mapa dos 4 mundos do Mundo Python';
+    mapImg.draggable = false;
+    mapImg.style.width = '100%';
+    mapImg.style.height = '100%';
+    mapImg.style.display = 'block';
+    mapImg.style.objectFit = 'contain';
+    mapImg.style.imageRendering = 'auto';
+    mapImg.style.userSelect = 'none';
+
+    // Marcador provisório em forma de quadrado em alta nitidez
+    const marker = document.createElement('div');
+    marker.id = 'world-map-marker';
+    marker.style.position = 'absolute';
+    marker.style.width = 'clamp(14px, 2.2%, 28px)';
+    marker.style.aspectRatio = '1 / 1';
+    marker.style.backgroundColor = '#facc15';
+    marker.style.border = '3px solid #0d1117';
+    marker.style.borderRadius = '3px';
+    marker.style.boxShadow = '0 3px 6px rgba(0, 0, 0, 0.55)';
+    marker.style.transform = 'translate(-50%, -50%)';
+    marker.style.pointerEvents = 'none';
+    marker.style.boxSizing = 'border-box';
+    marker.style.zIndex = '2';
+
+    stage.append(mapImg, marker);
+
+    // Controles e rótulo sobrepostos na viewport
+    const controls = document.createElement('div');
+    controls.style.position = 'fixed';
+    controls.style.inset = '0';
+    controls.style.pointerEvents = 'none';
+    controls.style.display = 'flex';
+    controls.style.flexDirection = 'column';
+    controls.style.justifyContent = 'space-between';
+    controls.style.padding = '12px 16px';
+    controls.style.zIndex = '21';
+    controls.style.boxSizing = 'border-box';
 
     const topRow = document.createElement('div');
     topRow.style.display = 'flex';
@@ -207,10 +228,12 @@ export class WorldMapScene extends Phaser.Scene {
     });
 
     bottomRow.append(leftBtn, actionBtn, rightBtn);
-    hud.append(topRow, bottomRow);
+    controls.append(topRow, bottomRow);
+    hud.append(stage, controls);
     root.appendChild(hud);
 
     this.hudEl = hud;
+    this.markerEl = marker;
     this.nodeLabelEl = badge;
     this.actionBtnEl = actionBtn;
   }
@@ -219,6 +242,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (this.hudEl) {
       this.hudEl.remove();
       this.hudEl = null;
+      this.markerEl = null;
       this.nodeLabelEl = null;
       this.actionBtnEl = null;
     }
@@ -241,21 +265,12 @@ export class WorldMapScene extends Phaser.Scene {
     }
   }
 
-  normToWorld(pt) {
-    return {
-      x: this.mapRect.x + pt.x * this.mapRect.w,
-      y: this.mapRect.y + pt.y * this.mapRect.h
-    };
-  }
-
   placeMarker(normPos) {
-    const pos = this.normToWorld(normPos);
-    if (this.marker) {
-      this.marker.setPosition(pos.x, pos.y);
+    if (!this.markerEl) {
+      return;
     }
-    if (this.markerShadow) {
-      this.markerShadow.setPosition(pos.x + 1, pos.y + 1.5);
-    }
+    this.markerEl.style.left = `${normPos.x * 100}%`;
+    this.markerEl.style.top = `${normPos.y * 100}%`;
   }
 
   readDirectionInput() {
