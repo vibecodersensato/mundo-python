@@ -66,6 +66,12 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload() {
+    this.createLoadingBar();
+
+    this.load.on('progress', (value) => {
+      this.updateLoadingBar(value);
+    });
+
     this.load.on('loaderror', (file) => {
       this.hasLoadError = true;
       showLoadError(
@@ -142,13 +148,111 @@ export class PreloadScene extends Phaser.Scene {
     this.load.tilemapTiledJSON('fase-teste', 'assets/maps/fase-teste.json');
   }
 
+  createLoadingBar() {
+    const cx = 160;
+    const cy = 92;
+    const barW = 168;
+    const barH = 12;
+
+    this.loadTitle = this.add
+      .text(cx, cy - 26, 'MUNDO PYTHON', {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: '10px',
+        color: '#f6b94e'
+      })
+      .setOrigin(0.5);
+
+    this.loadLabel = this.add
+      .text(cx, cy - 11, 'Carregando... 0%', {
+        fontFamily: '"Varela Round", sans-serif',
+        fontSize: '8px',
+        color: '#c4c5d6'
+      })
+      .setOrigin(0.5);
+
+    this.loadTrack = this.add.graphics();
+    this.loadTrack.fillStyle(0x202331, 1);
+    this.loadTrack.fillRect(cx - barW / 2, cy, barW, barH);
+    this.loadTrack.lineStyle(2, 0xf6b94e, 1);
+    this.loadTrack.strokeRect(cx - barW / 2, cy, barW, barH);
+
+    this.loadFill = this.add.graphics();
+    this.loadBarRect = { x: cx - barW / 2 + 2, y: cy + 2, w: barW - 4, h: barH - 4 };
+  }
+
+  updateLoadingBar(value) {
+    if (!this.loadFill || !this.loadBarRect) {
+      return;
+    }
+    const clamped = Math.max(0, Math.min(1, value));
+    const fillW = Math.round(this.loadBarRect.w * clamped);
+    this.loadFill.clear();
+    if (fillW > 0) {
+      this.loadFill.fillStyle(0xf6b94e, 1);
+      this.loadFill.fillRect(this.loadBarRect.x, this.loadBarRect.y, fillW, this.loadBarRect.h);
+    }
+    if (this.loadLabel) {
+      this.loadLabel.setText(`Carregando... ${Math.round(clamped * 100)}%`);
+    }
+  }
+
+  warmPortraitTexture() {
+    const smallKey = 'logo-portrait-32';
+    if (!this.textures.exists('logo-portrait') || this.textures.exists(smallKey)) {
+      return;
+    }
+    const src = this.textures.get('logo-portrait').getSourceImage();
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 32;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(src, 0, 0, 32, 32);
+    }
+    this.textures.addCanvas(smallKey, canvas);
+  }
+
+  destroyLoadingBar() {
+    if (this.loadTitle) this.loadTitle.destroy();
+    if (this.loadLabel) this.loadLabel.destroy();
+    if (this.loadTrack) this.loadTrack.destroy();
+    if (this.loadFill) this.loadFill.destroy();
+  }
+
   create() {
     if (this.hasLoadError) {
       return;
     }
 
+    this.updateLoadingBar(1);
+    if (this.loadLabel) {
+      this.loadLabel.setText('Preparando fase...');
+    }
+
     this.registerAnimations();
-    this.scene.start('TestStageScene');
+    this.warmPortraitTexture();
+
+    const startStage = () => {
+      if (this.hasLoadError || !this.scene.isActive('PreloadScene')) {
+        return;
+      }
+      this.destroyLoadingBar();
+      this.scene.start('TestStageScene');
+    };
+
+    // Aguarda fontes locais (com limite curto para nunca travar offline) e um breve respiro de GPU
+    const fontsPromise =
+      typeof document !== 'undefined' && document.fonts?.ready
+        ? Promise.race([
+            document.fonts.ready,
+            new Promise((resolve) => setTimeout(resolve, 400))
+          ])
+        : Promise.resolve();
+
+    fontsPromise.then(() => {
+      this.time.delayedCall(120, startStage);
+    });
   }
 
   registerAnimations() {
