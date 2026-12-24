@@ -1,3 +1,5 @@
+import { LINES_PER_LIFE } from '../logic/stage-flow.js';
+
 const HUD_X = 8;
 const HUD_Y = 8;
 const PORTRAIT_SIZE = 20;
@@ -58,16 +60,16 @@ export class HealthHud {
     this.fillGfx = scene.add.graphics().setScrollFactor(0).setDepth(61);
     this.elements.push(this.fillGfx);
 
-    // Contador compacto de vidas no canto inferior direito do retrato
+    // Contador claro de vidas ao lado direito da barra azul (retrato fica limpo)
     this.livesText = scene.add
-      .text(HUD_X + PORTRAIT_SIZE - 1, HUD_Y + PORTRAIT_SIZE, '×4', {
+      .text(CODE_BAR_X + CODE_BAR_W + 4, CODE_BAR_Y + CODE_BAR_H / 2, '×4', {
         fontFamily: '"Press Start 2P", monospace',
-        fontSize: '5px',
+        fontSize: '7px',
         color: '#f6b94e',
         backgroundColor: '#181b27',
-        padding: { x: 1, y: 1 }
+        padding: { x: 2, y: 1 }
       })
-      .setOrigin(1, 1)
+      .setOrigin(0, 0.5)
       .setScrollFactor(0)
       .setDepth(62);
     this.elements.push(this.livesText);
@@ -81,7 +83,7 @@ export class HealthHud {
   update({ hp = 100, maxHp = 100, lives = 4, codeLines = 0 } = {}) {
     const safeMax = maxHp > 0 ? maxHp : 100;
     const clampedHp = Math.max(0, Math.min(safeMax, hp));
-    const clampedCode = Math.max(0, Math.min(100, codeLines));
+    const clampedCode = Math.max(0, Math.min(LINES_PER_LIFE, codeLines));
 
     if (
       clampedHp === this.lastHp &&
@@ -98,7 +100,7 @@ export class HealthHud {
     const hpInnerW = HP_BAR_W - 2;
     const hpW = Math.round((clampedHp / safeMax) * hpInnerW);
     const codeInnerW = CODE_BAR_W - 1;
-    const codeW = Math.round((clampedCode / 100) * codeInnerW);
+    const codeW = Math.round((clampedCode / LINES_PER_LIFE) * codeInnerW);
 
     this.fillGfx.clear();
     if (hpW > 0) {

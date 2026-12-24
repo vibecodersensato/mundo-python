@@ -57,21 +57,21 @@ describe('stage flow, lives, code lines and scoring logic', () => {
     expect(afterRespawn.remainingSeconds).toBe(STAGE_DURATION_S);
   });
 
-  it('converte 100 linhas em +1 vida mantendo excedente e respeitando teto de 9', () => {
-    let state = { ...createStageFlowState(), lives: 5, codeLines: 90 };
-    const result = collectCodeLines(state, 40);
+  it('converte 10 linhas em +1 vida mantendo excedente e respeitando teto de 9', () => {
+    let state = { ...createStageFlowState(), lives: 4, codeLines: 8 };
+    const result = collectCodeLines(state, 5);
     expect(result.gainedLives).toBe(1);
-    expect(result.pointsAdded).toBe(400);
-    expect(result.state.lives).toBe(6);
-    expect(result.state.codeLines).toBe(30);
+    expect(result.pointsAdded).toBe(50);
+    expect(result.state.lives).toBe(5);
+    expect(result.state.codeLines).toBe(3);
 
     // No teto de 9 vidas, continua somando pontos e girando o contador de linhas
-    state = { ...result.state, lives: MAX_LIVES, codeLines: 95 };
-    const capped = collectCodeLines(state, 10);
+    state = { ...result.state, lives: MAX_LIVES, codeLines: 9 };
+    const capped = collectCodeLines(state, 3);
     expect(capped.gainedLives).toBe(0);
     expect(capped.state.lives).toBe(MAX_LIVES);
-    expect(capped.state.codeLines).toBe(5);
-    expect(capped.pointsAdded).toBe(100);
+    expect(capped.state.codeLines).toBe(2);
+    expect(capped.pointsAdded).toBe(30);
   });
 
   it('calcula placar final exato incluindo bônus de tempo', () => {
