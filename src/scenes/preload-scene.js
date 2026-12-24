@@ -81,6 +81,7 @@ export class PreloadScene extends Phaser.Scene {
     });
 
     this.load.image('logo-portrait', 'assets/logo.png');
+    this.load.image('mapa-mundo', 'assets/images/mapa/mapa-mundo.jpeg');
 
     this.load.spritesheet('professor', 'assets/images/professor.png', {
       frameWidth: 24,
@@ -250,7 +251,7 @@ export class PreloadScene extends Phaser.Scene {
         return;
       }
       this.destroyLoadingBar();
-      this.scene.start('TestStageScene');
+      this.scene.start('WorldMapScene');
     };
 
     // Aguarda fontes locais (com limite curto para nunca travar offline) e um breve respiro de GPU
