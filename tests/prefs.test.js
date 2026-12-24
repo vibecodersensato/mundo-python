@@ -90,7 +90,19 @@ describe('preferences storage logic', () => {
       versaoEsquema: PREFS_SCHEMA_VERSION,
       confortoVisual: true,
       toqueTamanho: 'medio',
-      toquePosicao: 'media'
+      toquePosicao: 'media',
+      volumeMusica: DEFAULT_PREFS.volumeMusica,
+      volumeEfeitos: DEFAULT_PREFS.volumeEfeitos
     });
+  });
+
+  it('salva e limita volumes de música e efeitos entre 0 e 1', () => {
+    const storage = createMemoryStorage();
+    const saved = savePrefs(storage, { volumeMusica: 1.5, volumeEfeitos: -0.2 });
+    expect(saved.ok).toBe(true);
+    expect(saved.prefs.volumeMusica).toBe(1);
+    expect(saved.prefs.volumeEfeitos).toBe(0);
+    expect(loadPrefs(storage).volumeMusica).toBe(1);
+    expect(loadPrefs(storage).volumeEfeitos).toBe(0);
   });
 });
