@@ -15,8 +15,10 @@ import {
 import {
   applySyntaxBossStomp,
   BOSS_STATES,
+  computeBossArenaBounds,
   createSyntaxBossState,
   isSyntaxBossVulnerable,
+  stepBossChase,
   stepSyntaxBoss
 } from '../logic/boss.js';
 import {
@@ -165,6 +167,9 @@ export class TestStageScene extends Phaser.Scene {
     this.hasBossInStage =
       Array.isArray(parsed.enemies) &&
       parsed.enemies.some((enemy) => enemy.type === 'chefe-teste');
+    this.bossEntity = null;
+    this.bossArenaBounds = null;
+    this.bossArenaActive = false;
     this.idleState = createIdleState();
     this.isDying = false;
     this.stageCompleted = false;
@@ -179,6 +184,7 @@ export class TestStageScene extends Phaser.Scene {
     this.platformsGroup = this.createPlatforms(parsed.platforms);
     this.blocksGroup = this.createBlocks(parsed.blocks);
     this.collectiblesGroup = this.physics.add.group({ allowGravity: false });
+    this.droppedItemsGroup = this.physics.add.group();
     this.enemiesGroup = this.physics.add.group();
     this.projectilesGroup = this.physics.add.group({ allowGravity: false });
 
@@ -282,7 +288,15 @@ export class TestStageScene extends Phaser.Scene {
     );
     this.physics.add.collider(this.enemiesGroup, this.terrainLayer);
     this.physics.add.collider(this.enemiesGroup, this.platformsGroup);
-    this.physics.add.collider(this.enemiesGroup, this.blocksGroup);
+    this.physics.add.collider(
+      this.enemiesGroup,
+      this.blocksGroup,
+      this.handleEnemyBlockCollision,
+      null,
+      this
+    );
+    this.physics.add.collider(this.droppedItemsGroup, this.terrainLayer);
+    this.physics.add.collider(this.droppedItemsGroup, this.platformsGroup);
 
     this.physics.add.collider(
       this.projectilesGroup,
@@ -302,6 +316,13 @@ export class TestStageScene extends Phaser.Scene {
     this.physics.add.overlap(
       this.player.sprite,
       this.collectiblesGroup,
+      this.handleCollectible,
+      null,
+      this
+    );
+    this.physics.add.overlap(
+      this.player.sprite,
+      this.droppedItemsGroup,
       this.handleCollectible,
       null,
       this
@@ -429,6 +450,7 @@ export class TestStageScene extends Phaser.Scene {
       }
       this.parallaxElapsedS += dt;
       this.stepEnemies(dt);
+      this.enforceBossArenaLock();
       this.stepProjectiles();
       this.particles.step(dt);
       this.checkBoundsAndEnd();
@@ -772,6 +794,9 @@ export class TestStageScene extends Phaser.Scene {
     entity.setData('enemyState', enemyState);
     if (isSyntaxBoss) {
       entity.setData('bossState', createSyntaxBossState());
+      this.bossEntity = entity;
+      this.bossArenaBounds = computeBossArenaBounds(x + 8);
+      this.bossArenaActive = false;
     }
     entity.setData('textureKey', textureKey);
     entity.setData('originX', x + 8);
@@ -849,11 +874,28 @@ export class TestStageScene extends Phaser.Scene {
           entity.play(bossAnim, true);
         }
 
-        // Só patrulha quando fechado; abrindo, aberto ou atingido fica firme na arena
+        // Só persegue quando fechado; abrindo, aberto ou atingido fica firme na arena
         if (nextBoss.phase !== BOSS_STATES.CLOSED) {
+          entity.setData('chasing', false);
           entity.body.setVelocityX(0);
           continue;
         }
+
+        const bossAi = stepBossChase({
+          bossX: entity.x,
+          originX,
+          playerX: this.player?.sprite?.x ?? entity.x,
+          phase: nextBoss.phase,
+          dir,
+          baseSpeed: speed
+        });
+        entity.setData('chasing', bossAi.chasing);
+        entity.setData('dir', bossAi.dir);
+        entity.body.setVelocityX(bossAi.velocityX);
+        if (entity.anims) {
+          entity.anims.timeScale = bossAi.chasing ? 1.5 : 1;
+        }
+        continue;
       }
 
       if (enemyState.type === 'caranguejo') {
@@ -1080,6 +1122,9 @@ export class TestStageScene extends Phaser.Scene {
         }
 
         if (bossRes.outcome === 'defeated') {
+          this.bossArenaActive = false;
+          this.bossArenaBounds = null;
+          this.bossEntity = null;
           const bossTracked = recordBossDefeated(this.stageFlow);
           this.stageFlow = bossTracked.state;
           this.points += bossTracked.pointsAdded;
@@ -1544,6 +1589,103 @@ export class TestStageScene extends Phaser.Scene {
     }
   }
 
+  handleEnemyBlockCollision(enemySprite, blockSprite) {
+    if (!enemySprite?.active || !blockSprite?.active) {
+      return;
+    }
+    const enemyState = enemySprite.getData('enemyState');
+    if (enemyState?.type !== 'chefe-teste' || !enemySprite.getData('chasing')) {
+      return;
+    }
+
+    const blockState = blockSprite.getData('blockState');
+    const bx = blockSprite.x;
+    const by = blockSprite.y;
+
+    if (this.retroAudio) {
+      this.retroAudio.playSfx('block');
+    }
+    this.particles.emit(
+      'block-break',
+      { x: bx, y: by },
+      { visualComfort: this.prefs.confortoVisual }
+    );
+
+    if (blockState?.content && !blockState.used) {
+      this.spawnDroppedBlockItem(bx, by, blockState.content);
+    }
+
+    blockSprite.destroy();
+  }
+
+  spawnDroppedBlockItem(x, y, content) {
+    const spriteKey = ITEM_SPRITE_BY_CONTENT[content] || 'item-codigo';
+    const isCodeLine = content === 'linha';
+    const item = this.droppedItemsGroup.create(x, y - 4, spriteKey, 0);
+    item.setData('kind', isCodeLine ? 'linha-codigo' : content);
+    item.setDepth(15);
+    if (isCodeLine) {
+      item.setScale(0.65);
+    }
+    item.body.setSize(14, 14);
+    item.body.setOffset(5, 5);
+    item.body.setBounce(0.2);
+    item.body.setVelocity(0, -110);
+
+    const spinAnim = `${spriteKey}-spin`;
+    if (this.anims.exists(spinAnim)) {
+      item.play(spinAnim);
+    }
+  }
+
+  enforceBossArenaLock() {
+    if (
+      !this.bossArenaBounds ||
+      !this.bossEntity ||
+      !this.bossEntity.active ||
+      this.bossEntity.getData('enemyState')?.defeated ||
+      !this.player?.sprite
+    ) {
+      return;
+    }
+
+    const { left, right } = this.bossArenaBounds;
+    const px = this.player.sprite.x;
+
+    // Ativa os bloqueios invisíveis assim que o jogador entra na arena do chefão
+    if (!this.bossArenaActive && px >= left + 12 && px <= right - 12) {
+      this.bossArenaActive = true;
+    }
+
+    if (!this.bossArenaActive) {
+      return;
+    }
+
+    if (px < left) {
+      this.player.sprite.x = left;
+      if (this.player.body.velocity.x < 0) {
+        this.player.body.setVelocityX(0);
+      }
+    } else if (px > right) {
+      this.player.sprite.x = right;
+      if (this.player.body.velocity.x > 0) {
+        this.player.body.setVelocityX(0);
+      }
+    }
+
+    if (this.bossEntity.x < left + 16) {
+      this.bossEntity.x = left + 16;
+      if (this.bossEntity.body.velocity.x < 0) {
+        this.bossEntity.body.setVelocityX(0);
+      }
+    } else if (this.bossEntity.x > right - 16) {
+      this.bossEntity.x = right - 16;
+      if (this.bossEntity.body.velocity.x > 0) {
+        this.bossEntity.body.setVelocityX(0);
+      }
+    }
+  }
+
   triggerLifeLostAndRespawn() {
     if (this.isDying) {
       return;
@@ -1564,6 +1706,7 @@ export class TestStageScene extends Phaser.Scene {
         return;
       }
       this.stageFlow = respawnAtCheckpoint(this.stageFlow);
+      this.bossArenaActive = false;
       this.respawnMissingEnemies();
       const pos = getActiveRespawnPosition(this.stageFlow);
       this.syncChunksAroundX(pos.x);
@@ -1821,6 +1964,7 @@ export class TestStageScene extends Phaser.Scene {
       }
 
       this.stageFlow = respawnAtCheckpoint(this.stageFlow);
+      this.bossArenaActive = false;
       this.respawnMissingEnemies();
       const pos = getActiveRespawnPosition(this.stageFlow);
       this.syncChunksAroundX(pos.x);

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   applySyntaxBossStomp,
+  BOSS_ARENA_HALF_WIDTH,
+  BOSS_CHASE_SPEED,
   BOSS_DEFEAT_POINTS,
   BOSS_STATES,
+  computeBossArenaBounds,
   createSyntaxBossState,
   isSyntaxBossVulnerable,
+  stepBossChase,
   stepSyntaxBoss
 } from '../src/logic/boss.js';
 
@@ -46,5 +50,34 @@ describe('syntax error boss logic', () => {
     expect(hit3.points).toBe(BOSS_DEFEAT_POINTS);
     expect(hit3.spawnStar).toBe(true);
     expect(hit3.bossState.defeated).toBe(true);
+  });
+
+  it('persegue agressivamente o jogador quando fechado e calcula os limites invisíveis da arena', () => {
+    const bounds = computeBossArenaBounds(2968);
+    expect(bounds.left).toBe(2968 - BOSS_ARENA_HALF_WIDTH);
+    expect(bounds.right).toBe(2968 + BOSS_ARENA_HALF_WIDTH);
+
+    const chaseRight = stepBossChase({
+      bossX: 2960,
+      originX: 2968,
+      playerX: 3040,
+      phase: BOSS_STATES.CLOSED,
+      dir: -1,
+      baseSpeed: 22
+    });
+    expect(chaseRight.chasing).toBe(true);
+    expect(chaseRight.dir).toBe(1);
+    expect(chaseRight.velocityX).toBe(BOSS_CHASE_SPEED);
+
+    const idleOpen = stepBossChase({
+      bossX: 2960,
+      originX: 2968,
+      playerX: 3040,
+      phase: BOSS_STATES.OPEN,
+      dir: 1,
+      baseSpeed: 22
+    });
+    expect(idleOpen.chasing).toBe(false);
+    expect(idleOpen.velocityX).toBe(0);
   });
 });

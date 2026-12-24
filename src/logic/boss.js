@@ -17,6 +17,45 @@ export const BOSS_DURATIONS = Object.freeze({
 
 export const BOSS_MAX_HP = 3;
 export const BOSS_DEFEAT_POINTS = 2000;
+export const BOSS_ARENA_HALF_WIDTH = 152;
+export const BOSS_DETECT_RANGE_X = 160;
+export const BOSS_CHASE_SPEED = 48;
+
+export function computeBossArenaBounds(originX) {
+  return {
+    left: originX - BOSS_ARENA_HALF_WIDTH,
+    right: originX + BOSS_ARENA_HALF_WIDTH
+  };
+}
+
+export function stepBossChase({
+  bossX = 0,
+  originX = 0,
+  playerX = 0,
+  phase = BOSS_STATES.CLOSED,
+  dir = -1,
+  baseSpeed = 22
+} = {}) {
+  if (phase !== BOSS_STATES.CLOSED) {
+    return { dir: dir >= 0 ? 1 : -1, chasing: false, velocityX: 0 };
+  }
+
+  const dx = playerX - bossX;
+  const inArena = Math.abs(playerX - originX) <= BOSS_ARENA_HALF_WIDTH + 8;
+  const chasing = inArena || Math.abs(dx) <= BOSS_DETECT_RANGE_X;
+
+  let nextDir = dir >= 0 ? 1 : -1;
+  if (chasing && Math.abs(dx) > 6) {
+    nextDir = dx > 0 ? 1 : -1;
+  }
+
+  const speed = chasing ? BOSS_CHASE_SPEED : baseSpeed;
+  return {
+    dir: nextDir,
+    chasing,
+    velocityX: nextDir * speed
+  };
+}
 
 export function createSyntaxBossState() {
   return {
