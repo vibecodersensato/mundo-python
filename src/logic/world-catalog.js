@@ -26,33 +26,9 @@ export const WORLDS = Object.freeze([
       {
         id: '1-2',
         mapKey: 'mundo-1-fase-2',
-        label: '1-2 · Variáveis e tipos',
+        label: '1-2 · Chefe Erro de Sintaxe',
         available: true,
         requires: '1-1',
-        tip: {
-          title: 'Guardando valores',
-          snippet: 'vidas = 5',
-          explanation: 'Em Python, variáveis nascem quando você atribui um valor com =.'
-        }
-      },
-      {
-        id: '1-3',
-        mapKey: 'mundo-1-fase-3',
-        label: '1-3 · Operadores',
-        available: true,
-        requires: '1-2',
-        tip: {
-          title: 'Potência rápida',
-          snippet: 'resultado = 2 ** 3  # 8',
-          explanation: 'Dois asteriscos calculam potência sem precisar importar biblioteca.'
-        }
-      },
-      {
-        id: '1-4',
-        mapKey: 'mundo-1-fase-4',
-        label: '1-4 · Chefe Erro de Sintaxe',
-        available: true,
-        requires: '1-3',
         tip: {
           title: 'Feche os parênteses',
           snippet: 'print("Sem erro!")',
@@ -66,21 +42,72 @@ export const WORLDS = Object.freeze([
     name: 'Mundo 2 — Estruturas de controle',
     badgeVar: '--color-mundo-2',
     available: false,
-    stages: []
+    stages: [
+      {
+        id: '2-1',
+        mapKey: 'mundo-2-fase-1',
+        label: '2-1 · Condições',
+        available: false,
+        requires: '1-2',
+        tip: DEFAULT_PYTHON_TIP
+      },
+      {
+        id: '2-2',
+        mapKey: 'mundo-2-fase-2',
+        label: '2-2 · Chefe Laço Infinito',
+        available: false,
+        requires: '2-1',
+        tip: DEFAULT_PYTHON_TIP
+      }
+    ]
   },
   {
     id: 3,
     name: 'Mundo 3 — Funções e módulos',
     badgeVar: '--color-mundo-3',
     available: false,
-    stages: []
+    stages: [
+      {
+        id: '3-1',
+        mapKey: 'mundo-3-fase-1',
+        label: '3-1 · Funções',
+        available: false,
+        requires: '2-2',
+        tip: DEFAULT_PYTHON_TIP
+      },
+      {
+        id: '3-2',
+        mapKey: 'mundo-3-fase-2',
+        label: '3-2 · Chefe Recursão Sem Fim',
+        available: false,
+        requires: '3-1',
+        tip: DEFAULT_PYTHON_TIP
+      }
+    ]
   },
   {
     id: 4,
     name: 'Mundo 4 — Orientação a objetos',
     badgeVar: '--color-mundo-4',
     available: false,
-    stages: []
+    stages: [
+      {
+        id: '4-1',
+        mapKey: 'mundo-4-fase-1',
+        label: '4-1 · Classes e objetos',
+        available: false,
+        requires: '3-2',
+        tip: DEFAULT_PYTHON_TIP
+      },
+      {
+        id: '4-2',
+        mapKey: 'mundo-4-fase-2',
+        label: '4-2 · Chefe Classe Faz-Tudo',
+        available: false,
+        requires: '4-1',
+        tip: DEFAULT_PYTHON_TIP
+      }
+    ]
   }
 ]);
 
