@@ -7,16 +7,16 @@ export const PARALLAX_LAYERS = Object.freeze([
 ]);
 
 const GROUNDED_SCENERY_OFFSETS = Object.freeze({
-  arbusto: 4,
-  'arvore-grande': 5,
-  cogumelos: 4,
-  'pedra-grande': 5,
-  'pedra-media': 4,
-  'pedra-pequena': 4,
-  'placa-seta': 4,
-  samambaia: 4,
-  'toco-arvore': 5,
-  'tronco-caido': 5
+  arbusto: 10,
+  'arvore-grande': 12,
+  cogumelos: 10,
+  'pedra-grande': 12,
+  'pedra-media': 10,
+  'pedra-pequena': 9,
+  'placa-seta': 10,
+  samambaia: 10,
+  'toco-arvore': 12,
+  'tronco-caido': 12
 });
 
 export function computeParallaxOffset({

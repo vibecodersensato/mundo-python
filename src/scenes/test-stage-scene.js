@@ -590,7 +590,7 @@ export class TestStageScene extends Phaser.Scene {
     const map = this.make.tilemap({ key: 'fase-teste' });
     const tileset = map.addTilesetImage('tileset-chao', 'tileset-chao');
     const layer = map.createLayer('terreno', tileset, 0, 0);
-    layer.setDepth(5);
+    layer.setDepth(6);
     layer.setCollisionByExclusion([-1, 0]);
     return layer;
   }
@@ -604,7 +604,7 @@ export class TestStageScene extends Phaser.Scene {
       this.add
         .image(item.x + 8, item.y + groundOffset, item.sprite)
         .setOrigin(0.5, 1)
-        .setDepth(4);
+        .setDepth(2);
     }
   }
 
@@ -616,7 +616,7 @@ export class TestStageScene extends Phaser.Scene {
         : 'plataforma-grande';
       const sprite = group.create(item.x + item.width / 2, item.y + item.height / 2, key);
       sprite.setDisplaySize(item.width, item.height);
-      sprite.setDepth(6);
+      sprite.setDepth(7);
       sprite.refreshBody();
     }
     return group;

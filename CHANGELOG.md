@@ -9,6 +9,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - Adicionado cooldown de 2 segundos após desequilibrar na borda: soltar o botão e tentar avançar de novo dentro desse tempo faz o professor cair direto sem repetir a animação.
 - Ampliada a checagem vertical de piso seguro abaixo de plataformas e blocos (até `56 px`, cobrindo quedas de até ~3,5 casas sobre o chão), evitando desequilíbrios em saltos baixos.
 - Ajustada a caixa de colisão do professor de `12×16` para `12×26` pontos (mantendo os pés alinhados em todas as animações), impedindo que a cabeça atravesse blocos baixos ao caminhar.
+- Afundados árvores, arbustos, pedras e demais enfeites de chão (`9–12 px`) atrás da camada de terreno (`depth: 2` vs `depth: 6`) para esconder imperfeições na base.
 
 ## [1.0.0] - 2026-12-24
 
