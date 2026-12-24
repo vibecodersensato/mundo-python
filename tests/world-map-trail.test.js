@@ -7,12 +7,16 @@ import {
   clampNodeIndex,
   computePolylineLength,
   getNextNodeIndex,
+  getNextUnlockedNodeIndex,
   getStageIdForTrailNode,
   getTrailNodeIndexForStage,
   getTrailNodeLabel,
   getTrailNodePosition,
+  getTrailNodeState,
   getTrailSegmentPoints,
+  isTrailNodeUnlocked,
   isTrailSegmentInWater,
+  NODE_STATES,
   samplePolyline,
   TRAIL_NODE_COUNT,
   TRAIL_NODE_INDICES,
@@ -87,5 +91,28 @@ describe('world map trail navigation logic', () => {
     const totalStages = WORLDS.reduce((acc, w) => acc + w.stages.length, 0);
     expect(totalStages).toBe(8);
     expect(TOTAL_PENDRIVES_FOR_GOLDEN_OUTFIT).toBe(24);
+  });
+
+  it('libera inicialmente apenas 0 e 1 e desbloqueia a próxima fase somente com todas as anteriores completas', () => {
+    const empty = {};
+    expect(getTrailNodeState(0, empty)).toBe(NODE_STATES.AVAILABLE);
+    expect(getTrailNodeState(1, empty)).toBe(NODE_STATES.AVAILABLE);
+    for (let n = 2; n <= 8; n += 1) {
+      expect(getTrailNodeState(n, empty)).toBe(NODE_STATES.LOCKED);
+      expect(isTrailNodeUnlocked(n, empty)).toBe(false);
+    }
+    expect(getNextUnlockedNodeIndex(0, 1, empty)).toBe(1);
+    expect(getNextUnlockedNodeIndex(1, 1, empty)).toBe(1);
+
+    const after11 = { '1-1': { bestScore: 1000, pendrives: [] } };
+    expect(getTrailNodeState(1, after11)).toBe(NODE_STATES.COMPLETED);
+    expect(getTrailNodeState(2, after11)).toBe(NODE_STATES.AVAILABLE);
+    expect(getTrailNodeState(3, after11)).toBe(NODE_STATES.LOCKED);
+    expect(getNextUnlockedNodeIndex(1, 1, after11)).toBe(2);
+    expect(getNextUnlockedNodeIndex(2, 1, after11)).toBe(2);
+
+    // Pular fase anterior não libera fases à frente
+    const skipped = { '1-2': { bestScore: 1000, pendrives: [] } };
+    expect(getTrailNodeState(3, skipped)).toBe(NODE_STATES.LOCKED);
   });
 });

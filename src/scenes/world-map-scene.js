@@ -14,12 +14,14 @@ import {
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import {
   computePolylineLength,
-  getNextNodeIndex,
+  getNextUnlockedNodeIndex,
   getStageIdForTrailNode,
   getTrailNodeLabel,
   getTrailNodePosition,
+  getTrailNodeState,
   getTrailSegmentPoints,
   isTrailSegmentInWater,
+  NODE_STATES,
   samplePolyline,
   TRAIL_NODE_COUNT
 } from '../logic/world-map-trail.js';
@@ -29,6 +31,7 @@ const MIN_TRAVEL_SEC = 0.22;
 const STICK_DEADZONE = 0.5;
 const MAP_IMAGE_SRC = 'assets/images/mapa/mapa-mundo.webp';
 const PLAYER_SPRITE_SRC = 'assets/images/mapa/professor-pequeno.png';
+const MAP_ICONS_SRC = 'assets/images/mapa/mapa-icones.png';
 const SPRITE_FRAME_COUNT = 6;
 const SPRITE_FPS = 10;
 const IDLE_FRAME = 1;
@@ -465,41 +468,45 @@ export class WorldMapScene extends Phaser.Scene {
     if (!this.stageEl) {
       return;
     }
-    for (const old of this.stageEl.querySelectorAll('.world-map-node-check')) {
+    for (const old of this.stageEl.querySelectorAll('.world-map-node-icon')) {
       old.remove();
     }
     const completed = this.saveState?.completedStages || {};
     for (let nodeIdx = 1; nodeIdx < TRAIL_NODE_COUNT; nodeIdx += 1) {
       const stageId = getStageIdForTrailNode(nodeIdx);
-      if (!stageId || !completed[stageId]) {
-        continue;
-      }
+      const state = getTrailNodeState(nodeIdx, completed);
       const pt = getTrailNodePosition(nodeIdx);
-      const check = document.createElement('div');
-      check.className = 'world-map-node-check';
-      check.dataset.stageId = stageId;
-      check.setAttribute('aria-label', `Fase ${stageId} concluída`);
-      check.textContent = '✓';
-      check.style.position = 'absolute';
-      check.style.left = `${pt.x * 100}%`;
-      check.style.top = `${pt.y * 100}%`;
-      check.style.transform = 'translate(10%, -110%)';
-      check.style.width = 'clamp(14px, 1.9%, 24px)';
-      check.style.aspectRatio = '1 / 1';
-      check.style.display = 'flex';
-      check.style.alignItems = 'center';
-      check.style.justifyContent = 'center';
-      check.style.fontSize = 'clamp(10px, 1.3vw, 15px)';
-      check.style.fontWeight = '900';
-      check.style.lineHeight = '1';
-      check.style.color = '#ffffff';
-      check.style.backgroundColor = '#16a34a';
-      check.style.border = '2px solid #0d1117';
-      check.style.borderRadius = '999px';
-      check.style.boxShadow = '0 2px 4px rgba(0, 0, 0, 0.5)';
-      check.style.pointerEvents = 'none';
-      check.style.zIndex = '3';
-      this.stageEl.appendChild(check);
+
+      // spritesheet mapa-icones.png (3×1): 0 = check verde, 1 = ! amarelo, 2 = cadeado vermelho
+      const iconIndex =
+        state === NODE_STATES.COMPLETED ? 0 : state === NODE_STATES.AVAILABLE ? 1 : 2;
+      const stateLabel =
+        state === NODE_STATES.COMPLETED
+          ? 'concluída'
+          : state === NODE_STATES.AVAILABLE
+            ? 'disponível'
+            : 'bloqueada';
+
+      const icon = document.createElement('div');
+      icon.className = 'world-map-node-icon';
+      icon.dataset.stageId = stageId || '';
+      icon.dataset.state = state;
+      icon.setAttribute('aria-label', `Fase ${stageId} ${stateLabel}`);
+      icon.style.position = 'absolute';
+      icon.style.left = `${pt.x * 100}%`;
+      icon.style.top = `${pt.y * 100}%`;
+      icon.style.transform = 'translate(-50%, -70%)';
+      icon.style.width = 'clamp(18px, 2.7%, 34px)';
+      icon.style.aspectRatio = '1 / 1';
+      icon.style.backgroundImage = `url("${MAP_ICONS_SRC}")`;
+      icon.style.backgroundSize = '300% 100%';
+      icon.style.backgroundPosition = `${iconIndex * 50}% 0%`;
+      icon.style.backgroundRepeat = 'no-repeat';
+      icon.style.imageRendering = 'pixelated';
+      icon.style.filter = 'drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6))';
+      icon.style.pointerEvents = 'none';
+      icon.style.zIndex = '3';
+      this.stageEl.appendChild(icon);
     }
   }
 
@@ -628,7 +635,11 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   tryStartMove(direction) {
-    const next = getNextNodeIndex(this.currentNode, direction);
+    const next = getNextUnlockedNodeIndex(
+      this.currentNode,
+      direction,
+      this.saveState?.completedStages
+    );
     if (next === this.currentNode) {
       return;
     }

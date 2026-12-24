@@ -129,6 +129,52 @@ export function getStageIdForTrailNode(nodeIndex) {
   return NODE_INDEX_TO_STAGE[nodeIndex] ?? null;
 }
 
+export const NODE_STATES = Object.freeze({
+  AVAILABLE: 'available',
+  COMPLETED: 'completed',
+  LOCKED: 'locked'
+});
+
+/**
+ * Estado de cada bolinha do mapa:
+ * - Bolinha 0 (Casa): sempre disponível
+ * - Bolinha 1 (Fase 1-1): disponível inicialmente
+ * - Bolinhas 2..8: só ficam disponíveis quando todas as fases anteriores estiverem concluídas
+ */
+export function getTrailNodeState(nodeIndex, completedStages = {}) {
+  const safeIndex = clampNodeIndex(nodeIndex);
+  if (safeIndex === 0) {
+    return NODE_STATES.AVAILABLE;
+  }
+
+  const stageId = getStageIdForTrailNode(safeIndex);
+  if (stageId && completedStages?.[stageId]) {
+    return NODE_STATES.COMPLETED;
+  }
+
+  for (let prev = 1; prev < safeIndex; prev += 1) {
+    const prevStageId = getStageIdForTrailNode(prev);
+    if (!prevStageId || !completedStages?.[prevStageId]) {
+      return NODE_STATES.LOCKED;
+    }
+  }
+
+  return NODE_STATES.AVAILABLE;
+}
+
+export function isTrailNodeUnlocked(nodeIndex, completedStages = {}) {
+  return getTrailNodeState(nodeIndex, completedStages) !== NODE_STATES.LOCKED;
+}
+
+export function getNextUnlockedNodeIndex(currentIndex, direction, completedStages = {}) {
+  const safeCurrent = clampNodeIndex(currentIndex);
+  const candidate = getNextNodeIndex(safeCurrent, direction);
+  if (candidate === safeCurrent) {
+    return safeCurrent;
+  }
+  return isTrailNodeUnlocked(candidate, completedStages) ? candidate : safeCurrent;
+}
+
 /**
  * Indica se o deslocamento entre dois nós adjacentes está sobre água
  * (travessia de rio/mar entre a bolinha 4 e a bolinha 5).
