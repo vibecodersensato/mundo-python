@@ -16,7 +16,7 @@ import {
 const TRAIL_SPEED_NORM_PER_SEC = 0.38;
 const MIN_TRAVEL_SEC = 0.22;
 const STICK_DEADZONE = 0.5;
-const MAP_IMAGE_SRC = 'assets/images/mapa/mapa-mundo.jpeg';
+const MAP_IMAGE_SRC = 'assets/images/mapa/mapa-mundo.webp';
 
 // Mantém a imagem já decodificada em memória para retorno instantâneo ao mapa
 let cachedMapImageEl = null;
