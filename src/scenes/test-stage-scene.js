@@ -354,14 +354,23 @@ export class TestStageScene extends Phaser.Scene {
         hasFloorAhead ||
         this.hasSolidFloorAt(aheadX + moveDir * 10, footY) ||
         this.hasSolidFloorAt(aheadX + moveDir * 18, footY);
-      const hasGroundCloseBelow =
-        moveDir === 0 ||
-        this.hasSolidFloorAt(aheadX, footY + 16) ||
-        this.hasSolidFloorAt(aheadX, footY + 24);
+      let hasSafeLandingBelow = moveDir === 0;
+      if (!hasSafeLandingBelow) {
+        const dropOffsets = [16, 24, 32, 40, 48, 56];
+        for (const dy of dropOffsets) {
+          if (
+            this.hasSolidFloorAt(aheadX, footY + dy) ||
+            this.hasSolidFloorAt(aheadX + moveDir * 8, footY + dy)
+          ) {
+            hasSafeLandingBelow = true;
+            break;
+          }
+        }
+      }
       const floorProbe = {
         hasFloorUnder: this.hasSolidFloorAt(this.player.sprite.x, footY),
         hasFloorAhead,
-        isDangerousDrop: !hasBlockSoonAhead && !hasGroundCloseBelow
+        isDangerousDrop: !hasBlockSoonAhead && !hasSafeLandingBelow
       };
 
       const stepInfo = this.player.step(input, dt, floorProbe);
