@@ -14,7 +14,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v0.2.0** (2026-12-23) — prévia jogável com movimentação, física de pulo, blocos interativos e fase de teste.
+**v1.0.0** (2026-12-24) — primeira entrega completa do Mundo 1 — Fundamentos, mecânicas centrais, 3 modos de controle, persistência local, áudio 8 bits, créditos e conferência automática de fases.
 
 ## O que já funciona
 

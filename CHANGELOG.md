@@ -4,6 +4,8 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.0.0] - 2026-12-24
+
 ### Adicionado
 
 - Combate por cima com pequeno quique, combo de pontuação crescente (100, 200, 400 e 800+ pontos sem tocar o chão), dano com invencibilidade temporária de 2 segundos (piscada suave) e perda imediata de vida ao cair em buracos.
