@@ -1271,25 +1271,16 @@ export class TestStageScene extends Phaser.Scene {
     if (parsed.checkpoint) {
       const cp = this.collectiblesGroup.create(
         parsed.checkpoint.x + 8,
-        parsed.checkpoint.y + 4,
-        'item-pendrive',
+        parsed.checkpoint.y + 16,
+        'item-bandeira-checkpoint',
         0
       );
+      cp.setOrigin(0.2, 1);
       cp.setData('kind', 'ponto-retorno');
       cp.setDepth(14);
-      cp.body.setSize(18, 22);
-      cp.body.setOffset(3, 1);
-      if (this.anims.exists('item-pendrive-spin')) {
-        cp.play('item-pendrive-spin');
-      }
-      this.tweens.add({
-        targets: cp,
-        y: cp.y - 4,
-        duration: 500,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
+      cp.body.setSize(16, 30);
+      cp.body.setOffset(2, 2);
+      cp.setFrame(0);
     }
 
     if (Array.isArray(parsed.codeLines)) {
@@ -1558,17 +1549,27 @@ export class TestStageScene extends Phaser.Scene {
     if (kind === 'ponto-retorno') {
       const cp = activateCheckpoint(this.stageFlow, {
         x: itemSprite.x,
-        y: itemSprite.y + 12
+        y: itemSprite.y
       });
       this.stageFlow = cp.state;
       if (cp.activated) {
+        if (this.retroAudio) {
+          this.retroAudio.playSfx('collect');
+        }
         this.particles.emit(
           'item-collect',
-          { x: itemSprite.x, y: itemSprite.y },
+          { x: itemSprite.x + 6, y: itemSprite.y - 16 },
           { visualComfort: this.prefs.confortoVisual }
         );
         this.showFloatingBanner('PONTO DE RETORNO!');
-        itemSprite.destroy();
+        if (this.anims.exists('bandeira-checkpoint-subir')) {
+          itemSprite.play('bandeira-checkpoint-subir');
+          itemSprite.once('animationcomplete-bandeira-checkpoint-subir', () => {
+            if (itemSprite.active && this.anims.exists('bandeira-checkpoint-balancar')) {
+              itemSprite.play('bandeira-checkpoint-balancar');
+            }
+          });
+        }
       }
       return;
     }
