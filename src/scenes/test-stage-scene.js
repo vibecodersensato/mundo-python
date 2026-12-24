@@ -464,12 +464,16 @@ export class TestStageScene extends Phaser.Scene {
 
     const scrollX = this.cameras.main.scrollX;
     for (const item of this.parallaxSprites) {
-      item.sprite.tilePositionX = computeParallaxOffset({
+      const nextPos = computeParallaxOffset({
         scrollX,
         elapsedS: this.prefs?.confortoVisual ? 0 : this.parallaxElapsedS,
         factor: item.factor,
         driftSpeed: item.driftSpeed
       });
+      if (item.lastPos === undefined || Math.abs(nextPos - item.lastPos) >= 0.25) {
+        item.lastPos = nextPos;
+        item.sprite.tilePositionX = nextPos;
+      }
     }
   }
 
@@ -733,10 +737,17 @@ export class TestStageScene extends Phaser.Scene {
         continue;
       }
 
-      // Não atualiza inimigos muito longe da câmera
-      if (Math.abs(entity.x - camCenterX) > 360) {
-        entity.body.setVelocityX(0);
+      // Desliga a física de inimigos muito longe da câmera para poupar CPU/colisão
+      const isFar = Math.abs(entity.x - camCenterX) > 360;
+      if (isFar) {
+        if (entity.body.enable) {
+          entity.body.setVelocityX(0);
+          entity.body.enable = false;
+        }
         continue;
+      }
+      if (!entity.body.enable) {
+        entity.body.enable = true;
       }
 
       const textureKey = entity.getData('textureKey');
