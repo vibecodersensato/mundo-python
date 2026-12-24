@@ -78,6 +78,14 @@ import {
   stepCountdown
 } from '../logic/stage-flow.js';
 import {
+  createStageIntroState,
+  isStageIntroActive,
+  STAGE_INTRO_PHASES,
+  stepStageIntro
+} from '../logic/stage-intro.js';
+import {
+  clearSaveProgress,
+  clearStageProgress,
   commitStageCompletion,
   getStageProgress,
   loadSave,
@@ -96,7 +104,6 @@ import { OrientationWatcher } from '../ui/orientation-watcher.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { StageSummaryOverlay } from '../ui/stage-summary-overlay.js';
 import { StoryIntroOverlay } from '../ui/story-intro-overlay.js';
-import { TestHud } from '../ui/test-hud.js';
 import { WorldMapOverlay } from '../ui/world-map-overlay.js';
 
 const ITEM_SPRITE_BY_CONTENT = Object.freeze({
@@ -144,6 +151,10 @@ export class TestStageScene extends Phaser.Scene {
     this.runParticleCooldown = 0;
     this.parallaxElapsedS = 0;
     this.celebrating = false;
+    this.framboesaTriggered = false;
+    this.framboesaExclamation = null;
+    this.framboesaBerry = null;
+    this.framboesaFreezeTimer = 0;
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     this.prefs = loadPrefs(storage);
@@ -170,10 +181,13 @@ export class TestStageScene extends Phaser.Scene {
     this.bossEntity = null;
     this.bossArenaBounds = null;
     this.bossArenaActive = false;
+    this.bossIntroCutscene = false;
+    this.bossDualCameraActive = false;
     this.bossLockVisuals = null;
     this.idleState = createIdleState();
     this.isDying = false;
     this.stageCompleted = false;
+    this.waitingForVictoryLanding = false;
     this.wasPhysicsPaused = false;
 
     this.physics.world.setBounds(0, 0, parsed.widthPx, parsed.heightPx + 64);
@@ -194,7 +208,19 @@ export class TestStageScene extends Phaser.Scene {
     this.syncChunksAroundX(parsed.start.x + 8);
     this.particles = new ParticleRenderer(this);
 
-    this.player = new Player(this, parsed.start.x + 8, parsed.start.y + 16);
+    const spawnX = parsed.start.x + 8;
+    const spawnY = parsed.start.y + 16;
+    this.stageIntro = createStageIntroState({ targetX: spawnX });
+    this.player = new Player(this, this.stageIntro.startX, spawnY);
+    this.player.facingRight = true;
+    this.player.sprite.setFlipX(false);
+    this.player.body.setAllowGravity(false);
+    this.player.body.setVelocity(0, 0);
+    this.player.playBaseAnim(
+      this.stageIntro.phase === STAGE_INTRO_PHASES.WALK_IN
+        ? 'professor-walk'
+        : 'professor-celebrate'
+    );
     this.inputManager = new InputManager(this, {
       touchLayout: {
         tamanho: this.prefs.toqueTamanho,
@@ -208,12 +234,9 @@ export class TestStageScene extends Phaser.Scene {
       },
       onTouchPause: () => this.handlePauseToggle()
     });
-    this.hud = new TestHud({
-      onToggleComfort: () => this.toggleVisualComfort(),
-      onTogglePause: () => this.handlePauseToggle(),
-      onOpenMap: () => this.openWorldMap()
+    this.healthHud = new HealthHud(this, {
+      onTogglePause: () => this.handlePauseToggle()
     });
-    this.healthHud = new HealthHud(this);
     this.noticeBanner = new NoticeBanner();
     if (!this.storageAvailable) {
       this.noticeBanner.show(STORAGE_UNAVAILABLE_WARNING);
@@ -228,9 +251,12 @@ export class TestStageScene extends Phaser.Scene {
     this.pauseOverlay = new PauseOverlay({
       onResume: () => this.handleResume(),
       onRestart: () => this.restartStage(),
+      onResetStageProgress: () => this.resetCurrentStageProgress(),
+      onResetAllProgress: () => this.resetAllGameProgress(),
       onToggleComfort: () => this.toggleVisualComfort(),
       onChangeTouchLayout: (partial) => this.updateTouchLayout(partial),
       onChangeVolumes: (partial) => this.updateAudioVolumes(partial),
+      onOpenMap: () => this.openWorldMap(),
       onOpenCredits: () => {
         if (this.pauseOverlay) {
           this.pauseOverlay.update({ visible: false });
@@ -348,6 +374,29 @@ export class TestStageScene extends Phaser.Scene {
 
     this.onWorldStep = (delta) => {
       const dt = Math.min(0.05, typeof delta === 'number' && delta > 0 ? delta : FIXED_STEP_S);
+      if (this.waitingForVictoryLanding) {
+        const onGroundNow = Boolean(
+          this.player.body.blocked.down || this.player.body.touching.down
+        );
+        if (onGroundNow) {
+          this.waitingForVictoryLanding = false;
+          if (typeof this.pendingVictorySequence === 'function') {
+            const run = this.pendingVictorySequence;
+            this.pendingVictorySequence = null;
+            run();
+          }
+          return;
+        }
+        // Continua o arco e a animação do pulo normalmente até tocar o chão
+        this.player.body.setVelocityX(this.player.body.velocity.x * 0.96);
+        this.player.playBaseAnim(
+          this.player.body.velocity.y < 0 ? 'professor-jump' : 'professor-fall'
+        );
+        this.parallaxElapsedS += dt;
+        this.particles.step(dt);
+        return;
+      }
+
       if (this.stageCompleted || this.isDying) {
         return;
       }
@@ -357,6 +406,85 @@ export class TestStageScene extends Phaser.Scene {
         this.handlePauseToggle();
       }
       if (isPaused(this.pauseState)) {
+        return;
+      }
+
+      if (input.toggleComfortJustPressed) {
+        this.toggleVisualComfort();
+      }
+
+      // Sequência fixa de entrada da fase: caminha até o ponto inicial, faz o cumprimento vulcano e libera o jogo
+      if (isStageIntroActive(this.stageIntro)) {
+        const introStep = stepStageIntro(this.stageIntro, dt, {
+          currentX: this.player.sprite.x
+        });
+        this.stageIntro = introStep.state;
+
+        this.player.facingRight = true;
+        this.player.sprite.setFlipX(false);
+        if (introStep.snapX !== null) {
+          this.player.sprite.x = introStep.snapX;
+        }
+        this.player.body.setVelocityX(introStep.velocityX);
+        this.player.body.setVelocityY(0);
+
+        if (this.stageIntro.phase === STAGE_INTRO_PHASES.WALK_IN) {
+          this.player.body.setAllowGravity(false);
+          this.player.playBaseAnim('professor-walk');
+        } else if (this.stageIntro.phase === STAGE_INTRO_PHASES.SALUTE) {
+          this.player.body.setAllowGravity(true);
+          this.player.playExtraAnim('professor-celebrate');
+        } else if (introStep.finished) {
+          this.player.body.setAllowGravity(true);
+          this.player.playBaseAnim('professor-idle');
+        }
+
+        this.parallaxElapsedS += dt;
+        this.particles.step(dt);
+        this.player.setBadgeVisual(this.itemState.hasBadge, {
+          visualComfort: this.prefs.confortoVisual,
+          dt
+        });
+        return;
+      }
+
+      // Enquanto a exclamação da framboesa estiver na cabeça, o professor fica parado de frente para ela
+      if (this.framboesaFreezeTimer > 0) {
+        this.framboesaFreezeTimer = Math.max(0, this.framboesaFreezeTimer - dt);
+        this.player.body.setVelocityX(0);
+        const targetX = this.framboesaBerry?.active ? this.framboesaBerry.x : this.player.sprite.x + 1;
+        const faceRight = targetX >= this.player.sprite.x;
+        this.player.facingRight = faceRight;
+        this.player.sprite.setFlipX(!faceRight);
+        this.player.playBaseAnim('professor-idle');
+        if (this.framboesaExclamation && this.framboesaExclamation.active) {
+          this.framboesaExclamation.setPosition(
+            this.player.sprite.x,
+            this.player.sprite.y - 38
+          );
+        }
+        this.parallaxElapsedS += dt;
+        this.particles.step(dt);
+        this.player.setBadgeVisual(this.itemState.hasBadge, {
+          visualComfort: this.prefs.confortoVisual,
+          dt
+        });
+        return;
+      }
+
+      // Cena de apresentação do chefão: câmera enquadra o professor na esquerda e o chefão cai na direita
+      if (this.bossIntroCutscene) {
+        this.player.body.setVelocityX(0);
+        this.player.facingRight = true;
+        this.player.sprite.setFlipX(false);
+        this.player.playBaseAnim('professor-idle');
+        this.parallaxElapsedS += dt;
+        this.stepEnemies(dt);
+        this.particles.step(dt);
+        this.player.setBadgeVisual(this.itemState.hasBadge, {
+          visualComfort: this.prefs.confortoVisual,
+          dt
+        });
         return;
       }
 
@@ -374,10 +502,6 @@ export class TestStageScene extends Phaser.Scene {
       }
 
       this.resolvePendingHeadHits();
-
-      if (input.toggleComfortJustPressed) {
-        this.toggleVisualComfort();
-      }
 
       const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
       const footY = this.player.body.bottom + 3;
@@ -409,6 +533,20 @@ export class TestStageScene extends Phaser.Scene {
       };
 
       const stepInfo = this.player.step(input, dt, floorProbe);
+
+      // Ao dar o primeiro passo à frente rumo à árvore após o cumprimento vulcano, cai a framboesa surpresa
+      if (
+        !this.framboesaTriggered &&
+        this.player.sprite.x >= (this.stageIntro?.targetX ?? 56) + 8
+      ) {
+        this.triggerFramboesaDrop();
+      }
+      if (this.framboesaExclamation && this.framboesaExclamation.active) {
+        this.framboesaExclamation.setPosition(
+          this.player.sprite.x,
+          this.player.sprite.y - 38
+        );
+      }
 
       if (stepInfo.landedThisStep) {
         this.combatState = resetCombo(this.combatState);
@@ -456,25 +594,19 @@ export class TestStageScene extends Phaser.Scene {
       this.particles.step(dt);
       this.checkBoundsAndEnd();
 
-      this.hud.update({
-        lives: this.combatState.lives,
-        codeLines: this.stageFlow.codeLines,
-        pendrivesCount: this.cachedPendriveCount,
-        points: this.points,
-        remainingSeconds: this.stageFlow.remainingSeconds,
-        comboCount: this.combatState.comboCount,
-        coffeeActive: this.player.coffeeActive,
-        coffeeTimer: this.player.coffeeTimer,
-        hasBadge: this.itemState.hasBadge,
-        keyboardAmmo: this.itemState.keyboardAmmo,
-        visualComfort: this.prefs.confortoVisual
-      });
       if (this.healthHud) {
         this.healthHud.update({
           hp: this.combatState.hp,
           maxHp: this.combatState.maxHp,
           lives: this.combatState.lives,
-          codeLines: this.stageFlow.codeLines
+          codeLines: this.stageFlow.codeLines,
+          pendrivesCount: this.cachedPendriveCount,
+          points: this.points,
+          remainingSeconds: this.stageFlow.remainingSeconds,
+          comboCount: this.combatState.comboCount,
+          coffeeActive: this.player.coffeeActive,
+          coffeeTimer: this.player.coffeeTimer,
+          keyboardAmmo: this.itemState.keyboardAmmo
         });
       }
     };
@@ -484,7 +616,7 @@ export class TestStageScene extends Phaser.Scene {
     this.events.once('destroy', this.cleanup, this);
   }
 
-  update() {
+  update(_time, delta) {
     // Esc durante a pausa precisa ser lido mesmo com a física pausada
     if (this.inputManager && isPaused(this.pauseState)) {
       const pausedInput = this.inputManager.sample();
@@ -492,6 +624,15 @@ export class TestStageScene extends Phaser.Scene {
         this.handlePauseToggle();
       }
       return;
+    }
+
+    // Mantém crachá e coração presos ao professor mesmo nas animações finais (com física pausada)
+    if (this.stageCompleted && !this.isDying && this.player && this.itemState) {
+      const dt = Math.min(0.05, typeof delta === 'number' && delta > 0 ? delta / 1000 : FIXED_STEP_S);
+      this.player.setBadgeVisual(this.itemState.hasBadge, {
+        visualComfort: this.prefs.confortoVisual,
+        dt
+      });
     }
 
     const scrollX = this.cameras.main.scrollX;
@@ -574,9 +715,29 @@ export class TestStageScene extends Phaser.Scene {
         visible: paused,
         reason: getPrimaryPauseReason(this.pauseState) || 'manual',
         canResume: canResumeFromButton(this.pauseState),
-        prefs: this.prefs
+        prefs: this.prefs,
+        controlMode: this.inputManager?.state?.activeSource || 'keyboard'
       });
     }
+  }
+
+  resetCurrentStageProgress() {
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    const cleared = clearStageProgress(storage, this.saveState, 'fase-teste');
+    this.saveState = cleared.save;
+    this.pendingPendriveSlots = new Set();
+    this.cachedPendriveCount = 0;
+    this.points = 0;
+    this.restartStage();
+  }
+
+  resetAllGameProgress() {
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    clearSaveProgress(storage);
+    this.pendingPendriveSlots = new Set();
+    this.cachedPendriveCount = 0;
+    this.points = 0;
+    this.restartStage();
   }
 
   updateAudioVolumes(partial) {
@@ -699,11 +860,12 @@ export class TestStageScene extends Phaser.Scene {
       if (!this.textures.exists(item.sprite)) {
         continue;
       }
+      const isHangingVine = item.sprite.startsWith('cipo-');
       const groundOffset = getSceneryGroundOffset(item.sprite);
       const img = this.add
         .image(item.x + 8, item.y + groundOffset, item.sprite)
-        .setOrigin(0.5, 1)
-        .setDepth(2);
+        .setOrigin(0.5, isHangingVine ? 0 : 1)
+        .setDepth(isHangingVine ? 6 : 2);
       this.registerChunkEntity(img, item.x);
     }
   }
@@ -765,7 +927,8 @@ export class TestStageScene extends Phaser.Scene {
         ? sprite
         : 'personagem-bug-software';
 
-    const entity = this.enemiesGroup.create(x + 8, y, textureKey);
+    const spawnY = isSyntaxBoss ? -48 : y;
+    const entity = this.enemiesGroup.create(x + 8, spawnY, textureKey);
     entity.setOrigin(0.5, 1);
     entity.setDepth(16);
 
@@ -795,6 +958,9 @@ export class TestStageScene extends Phaser.Scene {
     entity.setData('enemyState', enemyState);
     if (isSyntaxBoss) {
       entity.setData('bossState', createSyntaxBossState());
+      entity.setData('bossIntroPhase', 'waiting');
+      entity.setVisible(false);
+      entity.body.enable = false;
       this.bossEntity = entity;
       this.bossArenaBounds = computeBossArenaBounds(x + 8, {
         hasSolidFloorAt: (probeX) => this.hasSolidFloorAt(probeX, y + 6),
@@ -802,6 +968,8 @@ export class TestStageScene extends Phaser.Scene {
       });
       this.bossArenaActive = false;
       this.clearBossLockVisuals();
+      // Já exibe as placas de limite no cenário antes mesmo de travar a arena
+      this.ensureBossLockVisuals();
     }
     entity.setData('textureKey', textureKey);
     entity.setData('originX', x + 8);
@@ -819,7 +987,9 @@ export class TestStageScene extends Phaser.Scene {
       entity.play(initialAnim);
     }
 
-    this.registerChunkEntity(entity, x + 8);
+    if (!isSyntaxBoss) {
+      this.registerChunkEntity(entity, x + 8);
+    }
     return entity;
   }
 
@@ -842,6 +1012,74 @@ export class TestStageScene extends Phaser.Scene {
         }
         entity.destroy();
         continue;
+      }
+
+      // Chefão só aparece depois que o jogador ultrapassa a placa de entrada
+      if (enemyState.type === 'chefe-teste') {
+        const introPhase = entity.getData('bossIntroPhase') || 'active';
+        if (introPhase === 'waiting') {
+          continue;
+        }
+        if (introPhase === 'falling') {
+          const groundY = entity.getData('originY') ?? 160;
+          if (!entity.body.enable) {
+            entity.body.enable = true;
+          }
+          entity.body.setVelocityX(0);
+          if (entity.body.blocked.down || entity.body.touching.down || entity.y >= groundY) {
+            entity.y = groundY;
+            entity.body.setVelocityY(0);
+            entity.setData('bossIntroPhase', 'landing_wait');
+            entity.setData('bossWaitTimer', 2.0);
+            // Fumaça de poeira ao cair no chão
+            for (const dx of [-18, -6, 6, 18]) {
+              this.particles.emit(
+                'land',
+                { x: entity.x + dx, y: groundY - 2 },
+                { visualComfort: this.prefs.confortoVisual }
+              );
+            }
+            if (!this.prefs?.confortoVisual && this.cameras?.main) {
+              this.cameras.main.shake(180, 0.008);
+            }
+            // Retorna suavemente (com animação) ao enquadramento mantendo professor e chefão juntos na tela
+            if (this.bossIntroCutscene) {
+              this.time.delayedCall(600, () => {
+                const cam = this.cameras?.main;
+                const targetScrollX = this.getBossFightTargetScrollX();
+                const finishIntro = () => {
+                  this.bossIntroCutscene = false;
+                  this.bossDualCameraActive = Boolean(
+                    this.bossEntity && this.bossEntity.active
+                  );
+                };
+                if (cam && this.tweens && targetScrollX !== null) {
+                  this.tweens.add({
+                    targets: cam,
+                    scrollX: targetScrollX,
+                    duration: 500,
+                    ease: 'Sine.easeInOut',
+                    onComplete: finishIntro
+                  });
+                } else {
+                  finishIntro();
+                }
+              });
+            }
+          }
+          continue;
+        }
+        if (introPhase === 'landing_wait') {
+          const nextWait = (entity.getData('bossWaitTimer') ?? 0) - dt;
+          entity.body.setVelocityX(0);
+          if (nextWait <= 0) {
+            entity.setData('bossWaitTimer', 0);
+            entity.setData('bossIntroPhase', 'active');
+          } else {
+            entity.setData('bossWaitTimer', nextWait);
+          }
+          continue;
+        }
       }
 
       // Desliga a física de inimigos muito longe da câmera para poupar CPU/colisão
@@ -936,22 +1174,82 @@ export class TestStageScene extends Phaser.Scene {
       }
 
       const prevChasing = Boolean(entity.getData('chasing'));
+      const calmCooldown = Math.max(0, (entity.getData('calmCooldown') || 0) - dt);
+      entity.setData('calmCooldown', calmCooldown);
+
       const playerX = this.player?.sprite?.x ?? entity.x;
       const playerY = this.player?.sprite?.y ?? entity.y;
-      const ai = stepEnemyAi({
-        enemyType: enemyState.type,
-        enemyX: entity.x,
-        enemyY: entity.y,
-        originX,
-        patrolRange,
-        baseSpeed: speed,
-        dir,
-        chasing: prevChasing,
-        blockedLeft: Boolean(entity.body.blocked.left),
-        blockedRight: Boolean(entity.body.blocked.right),
-        playerX,
-        playerY
-      });
+      const blockedLeft = Boolean(entity.body.blocked.left);
+      const blockedRight = Boolean(entity.body.blocked.right);
+
+      const ai =
+        calmCooldown > 0
+          ? {
+              dir: blockedLeft ? 1 : blockedRight ? -1 : dir,
+              chasing: false,
+              speed,
+              velocityX: (blockedLeft ? 1 : blockedRight ? -1 : dir) * speed
+            }
+          : stepEnemyAi({
+              enemyType: enemyState.type,
+              enemyX: entity.x,
+              enemyY: entity.y,
+              originX,
+              patrolRange,
+              baseSpeed: speed,
+              dir,
+              chasing: prevChasing,
+              blockedLeft,
+              blockedRight,
+              playerX,
+              playerY
+            });
+
+      // Detecta inimigo preso em canto (indo e vindo ou travado sem progresso horizontal)
+      const lastProgressX = entity.getData('lastProgressX') ?? entity.x;
+      let stuckTimer = entity.getData('stuckTimer') || 0;
+      let flipCount = entity.getData('flipCount') || 0;
+
+      if (Math.abs(entity.x - lastProgressX) < 3) {
+        stuckTimer += dt;
+        if (ai.dir !== dir) {
+          flipCount += 1;
+        }
+      } else {
+        stuckTimer = 0;
+        flipCount = 0;
+        entity.setData('lastProgressX', entity.x);
+      }
+
+      if (stuckTimer >= 1.2 || ((blockedLeft || blockedRight) && flipCount >= 3)) {
+        // Desliga todos os estados e volta a andar calmamente no modo padrão
+        stuckTimer = 0;
+        flipCount = 0;
+        const escapeDir = blockedLeft ? 1 : blockedRight ? -1 : -dir;
+        entity.setData('lastProgressX', entity.x);
+        entity.setData('originX', entity.x);
+        entity.setData('calmCooldown', 3.0);
+        entity.setData('chasing', false);
+        entity.setData('guardTimer', 0);
+        entity.setData('enemyState', { ...enemyState, clawsRaised: false });
+        if (entity.anims) {
+          entity.anims.timeScale = 1;
+          const walkAnim = `${textureKey}-walk`;
+          if (this.anims.exists(walkAnim)) {
+            entity.play(walkAnim, true);
+          }
+        }
+        const stuckAlert = entity.getData('chaseAlert');
+        if (stuckAlert) {
+          stuckAlert.setVisible(false);
+        }
+        ai.dir = escapeDir;
+        ai.chasing = false;
+        ai.velocityX = escapeDir * speed;
+      }
+
+      entity.setData('stuckTimer', stuckTimer);
+      entity.setData('flipCount', flipCount);
 
       if (ai.chasing !== prevChasing) {
         entity.setData('chasing', ai.chasing);
@@ -1128,9 +1426,13 @@ export class TestStageScene extends Phaser.Scene {
 
         if (bossRes.outcome === 'defeated') {
           this.bossArenaActive = false;
+          this.bossDualCameraActive = false;
           this.bossArenaBounds = null;
           this.bossEntity = null;
-          this.clearBossLockVisuals();
+          if (this.cameras?.main && this.player?.sprite) {
+            this.cameras.main.startFollow(this.player.sprite, true, 0.16, 0.16);
+          }
+          this.retractBossLockVisuals();
           const bossTracked = recordBossDefeated(this.stageFlow);
           this.stageFlow = bossTracked.state;
           this.points += bossTracked.pointsAdded;
@@ -1393,7 +1695,123 @@ export class TestStageScene extends Phaser.Scene {
     });
   }
 
+  clearVictoryRays({ immediate = false } = {}) {
+    if (!this.victoryRays || this.victoryRays.length === 0) {
+      return;
+    }
+    const items = this.victoryRays;
+    this.victoryRays = [];
+    for (const obj of items) {
+      if (!obj || !obj.active) {
+        continue;
+      }
+      if (!immediate && this.tweens) {
+        this.tweens.killTweensOf(obj);
+        this.tweens.add({
+          targets: obj,
+          alpha: 0,
+          scaleY: 0.05,
+          scaleX: 0.3,
+          duration: 420,
+          ease: 'Cubic.easeIn',
+          onComplete: () => {
+            if (obj && typeof obj.destroy === 'function') {
+              obj.destroy();
+            }
+          }
+        });
+      } else {
+        obj.destroy();
+      }
+    }
+  }
+
   spawnVictoryStar(x, y) {
+    this.clearVictoryRays({ immediate: true });
+
+    const groundY = Math.max(y + 16, 160);
+    const rays = [];
+    const comfort = Boolean(this.prefs?.confortoVisual);
+
+    // Base luminosa surgindo suavemente no chão bem abaixo da estrela (fillAlpha=1 para o tween de alpha funcionar!)
+    const baseGlow = this.add
+      .ellipse(x, groundY + 1, 38, 9, 0xf6d06b, 1)
+      .setAlpha(comfort ? 0.42 : 0)
+      .setScale(comfort ? 1 : 0.2, 1)
+      .setDepth(17);
+    rays.push(baseGlow);
+    if (!comfort && this.tweens) {
+      this.tweens.add({
+        targets: baseGlow,
+        scaleX: 1,
+        alpha: 0.42,
+        duration: 420,
+        ease: 'Cubic.easeOut',
+        onComplete: () => {
+          if (!baseGlow.active) {
+            return;
+          }
+          this.tweens.add({
+            targets: baseGlow,
+            scaleX: 1.35,
+            alpha: 0.68,
+            duration: 750,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+          });
+        }
+      });
+    }
+
+    // Conjunto de 5 raios de brilho saindo fluidamente do chão atrás da estrela
+    const rayConfigs = [
+      { dx: -10, w: 6, h: 86, angle: -0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 920, delay: 90 },
+      { dx: -5, w: 8, h: 102, angle: -0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 760, delay: 45 },
+      { dx: 0, w: 12, h: 118, angle: 0, color: 0xfff4c2, baseAlpha: 0.46, dur: 680, delay: 0 },
+      { dx: 5, w: 8, h: 102, angle: 0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 820, delay: 45 },
+      { dx: 10, w: 6, h: 86, angle: 0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 980, delay: 90 }
+    ];
+
+    for (const cfg of rayConfigs) {
+      const ray = this.add
+        .rectangle(x + cfg.dx, groundY + 2, cfg.w, cfg.h, cfg.color, 1)
+        .setOrigin(0.5, 1)
+        .setRotation(cfg.angle)
+        .setAlpha(comfort ? cfg.baseAlpha : 0)
+        .setScale(1, comfort ? 1 : 0.05)
+        .setDepth(17);
+      rays.push(ray);
+
+      if (!comfort && this.tweens) {
+        this.tweens.add({
+          targets: ray,
+          alpha: cfg.baseAlpha,
+          scaleY: 1,
+          delay: cfg.delay,
+          duration: 480,
+          ease: 'Cubic.easeOut',
+          onComplete: () => {
+            if (!ray.active) {
+              return;
+            }
+            this.tweens.add({
+              targets: ray,
+              alpha: cfg.baseAlpha + 0.24,
+              scaleY: 1.16,
+              scaleX: 1.22,
+              duration: cfg.dur,
+              yoyo: true,
+              repeat: -1,
+              ease: 'Sine.easeInOut'
+            });
+          }
+        });
+      }
+    }
+
+    this.victoryRays = rays;
+
     const star = this.collectiblesGroup.create(x, y, 'item-estrela', 0);
     star.setData('kind', 'fim-fase');
     star.setDepth(18);
@@ -1656,6 +2074,36 @@ export class TestStageScene extends Phaser.Scene {
     this.bossLockVisuals = null;
   }
 
+  retractBossLockVisuals() {
+    if (!this.bossLockVisuals) {
+      return;
+    }
+    const items = this.bossLockVisuals;
+    this.bossLockVisuals = null;
+    for (const obj of items) {
+      if (!obj || !obj.active) {
+        continue;
+      }
+      // Atrás do chão (terreno está em depth 6) para deslizar para baixo e sumir naturalmente
+      obj.setDepth(5);
+      if (this.tweens) {
+        this.tweens.add({
+          targets: obj,
+          y: obj.y + 42,
+          duration: 750,
+          ease: 'Sine.easeIn',
+          onComplete: () => {
+            if (obj && typeof obj.destroy === 'function') {
+              obj.destroy();
+            }
+          }
+        });
+      } else {
+        obj.destroy();
+      }
+    }
+  }
+
   ensureBossLockVisuals() {
     if (this.bossLockVisuals || !this.bossArenaBounds) {
       return;
@@ -1664,18 +2112,28 @@ export class TestStageScene extends Phaser.Scene {
     const floorY = this.bossEntity?.getData('originY') ?? 160;
     const items = [];
 
-    // A placa tem ~31px de largura (scale 0.5): desloca para dentro do chão sólido para não flutuar sobre o abismo
+    // A placa tem ~31px de largura (scale 0.5): desloca para dentro do chão sólido e fica atrás do terreno (depth 5 < 6)
     const placements = [left + 14, right - 12];
     for (const signX of placements) {
       const sign = this.add
         .image(signX, floorY + 3, 'item-bloqueio')
         .setOrigin(0.5, 1)
         .setScale(0.5)
-        .setDepth(18);
+        .setDepth(5);
       items.push(sign);
     }
 
     this.bossLockVisuals = items;
+  }
+
+  getBossFightTargetScrollX() {
+    if (!this.player?.sprite || !this.bossEntity?.active) {
+      return null;
+    }
+    const camW = this.cameras?.main?.width ?? 320;
+    const maxScrollX = Math.max(0, (this.parsedMap?.widthPx ?? 320) - camW);
+    const midX = (this.player.sprite.x + this.bossEntity.x) / 2;
+    return Math.max(0, Math.min(maxScrollX, midX - camW / 2));
   }
 
   enforceBossArenaLock() {
@@ -1686,17 +2144,59 @@ export class TestStageScene extends Phaser.Scene {
       this.bossEntity.getData('enemyState')?.defeated ||
       !this.player?.sprite
     ) {
-      this.clearBossLockVisuals();
       return;
     }
 
     const { left, right } = this.bossArenaBounds;
     const px = this.player.sprite.x;
 
-    // Ativa os bloqueios invisíveis assim que o jogador entra na arena do chefão
-    if (!this.bossArenaActive && px >= left + 12 && px <= right - 12) {
+    // Só ativa quando o jogador ultrapassar completamente a placa de entrada (~right edge em left + 30)
+    if (!this.bossArenaActive && px >= left + 36 && px <= right - 12) {
       this.bossArenaActive = true;
       this.ensureBossLockVisuals();
+      if (this.bossEntity.getData('bossIntroPhase') === 'waiting') {
+        const cam = this.cameras?.main;
+        const camW = cam?.width ?? 320;
+        const maxScrollX = Math.max(0, (this.parsedMap?.widthPx ?? 320) - camW);
+        const targetScrollX = Math.max(0, Math.min(maxScrollX, px - 42));
+        const dropX = Math.max(left + 64, Math.min(targetScrollX + camW - 36, right - 28));
+
+        const launchBossDrop = () => {
+          if (!this.bossEntity || !this.bossEntity.active) {
+            this.bossIntroCutscene = false;
+            return;
+          }
+          this.bossEntity.setPosition(dropX, -48);
+          this.bossEntity.setVisible(true);
+          this.bossEntity.body.enable = true;
+          this.bossEntity.body.setAllowGravity(true);
+          this.bossEntity.body.setVelocity(0, 150);
+          this.bossEntity.setData('dir', -1);
+          this.bossEntity.setData('bossIntroPhase', 'falling');
+          if (this.anims.exists('chefe-erro-sintaxe-fechado')) {
+            this.bossEntity.play('chefe-erro-sintaxe-fechado', true);
+          }
+        };
+
+        this.bossIntroCutscene = true;
+        this.player.body.setVelocityX(0);
+        this.player.facingRight = true;
+        this.player.sprite.setFlipX(false);
+        this.player.playBaseAnim('professor-idle');
+
+        if (cam && this.tweens) {
+          cam.stopFollow();
+          this.tweens.add({
+            targets: cam,
+            scrollX: targetScrollX,
+            duration: 550,
+            ease: 'Sine.easeInOut',
+            onComplete: launchBossDrop
+          });
+        } else {
+          launchBossDrop();
+        }
+      }
     }
 
     if (!this.bossArenaActive) {
@@ -1733,6 +2233,174 @@ export class TestStageScene extends Phaser.Scene {
         this.bossEntity.body.setVelocityX(0);
       }
     }
+
+    // Mantém professor e chefão sempre enquadrados na mesma tela sem zoom
+    if (this.bossDualCameraActive && !this.bossIntroCutscene) {
+      const bossDx = this.player.sprite.x - this.bossEntity.x;
+      const maxSeparation = 236;
+      if (Math.abs(bossDx) > maxSeparation) {
+        const pullDir = bossDx > 0 ? 1 : -1;
+        this.bossEntity.x += pullDir * Math.min(Math.abs(bossDx) - maxSeparation, 2.2);
+      }
+      const targetScrollX = this.getBossFightTargetScrollX();
+      const cam = this.cameras?.main;
+      if (cam && targetScrollX !== null) {
+        cam.scrollX += (targetScrollX - cam.scrollX) * 0.12;
+      }
+    }
+  }
+
+  spawnGhostAscent(x, startY, { onComplete, delayMs = 0, emerging = false } = {}) {
+    const launch = () => {
+      if (!this.textures.exists('professor-fantasma')) {
+        if (typeof onComplete === 'function') {
+          onComplete();
+        }
+        return;
+      }
+      const ghost = this.add
+        .sprite(x, startY, 'professor-fantasma', 0)
+        .setOrigin(0.5, 1)
+        .setDepth(28)
+        .setAlpha(emerging ? 0 : 0.92)
+        .setScale(emerging ? 0.35 : 1);
+      if (this.player && !this.player.facingRight) {
+        ghost.setFlipX(true);
+      }
+      if (this.anims.exists('professor-fantasma-subir')) {
+        ghost.play('professor-fantasma-subir');
+      }
+
+      const topY = (this.cameras?.main?.scrollY ?? 0) - 52;
+      const done = () => {
+        if (ghost && ghost.active) {
+          ghost.destroy();
+        }
+        if (typeof onComplete === 'function') {
+          onComplete();
+        }
+      };
+
+      const startRise = () => {
+        if (!ghost || !ghost.active) {
+          done();
+          return;
+        }
+        if (this.tweens) {
+          this.tweens.add({
+            targets: ghost,
+            y: topY,
+            duration: 1400,
+            ease: 'Sine.easeIn',
+            onComplete: done
+          });
+          if (!this.prefs?.confortoVisual) {
+            this.tweens.add({
+              targets: ghost,
+              x: x + 6,
+              duration: 380,
+              yoyo: true,
+              repeat: 3,
+              ease: 'Sine.easeInOut'
+            });
+          }
+        } else {
+          done();
+        }
+      };
+
+      if (emerging && this.tweens) {
+        // Primeiro surge saindo do corpo deitado (escala e transparência suaves), depois sobe
+        this.tweens.add({
+          targets: ghost,
+          y: startY - 12,
+          scaleX: 1,
+          scaleY: 1,
+          alpha: 0.92,
+          duration: 380,
+          ease: 'Sine.easeOut',
+          onComplete: startRise
+        });
+      } else {
+        startRise();
+      }
+    };
+
+    if (delayMs > 0) {
+      this.time.delayedCall(delayMs, launch);
+    } else {
+      launch();
+    }
+  }
+
+  runBodyLieDownThenGhost(onComplete) {
+    let started = false;
+    const launchGhost = () => {
+      if (started) {
+        return;
+      }
+      started = true;
+      // Fica 1 segundo inteiro deitado no chão antes do fantasma sair do corpo
+      this.spawnGhostAscent(this.player.sprite.x, this.player.sprite.y - 2, {
+        delayMs: 1000,
+        emerging: true,
+        onComplete
+      });
+    };
+
+    if (this.player?.sprite?.once) {
+      this.player.sprite.once('animationcomplete-professor-die', launchGhost);
+    }
+    // Segurança caso o evento não dispare
+    this.time.delayedCall(1200, launchGhost);
+  }
+
+  resetBossEncounter() {
+    this.bossArenaActive = false;
+    this.bossIntroCutscene = false;
+    this.bossDualCameraActive = false;
+
+    if (this.bossEntity && this.bossEntity.active) {
+      const originX = this.bossEntity.getData('originX') ?? this.bossEntity.x;
+      const originY = this.bossEntity.getData('originY') ?? 160;
+      const prevEnemyState = this.bossEntity.getData('enemyState');
+      const freshBossState = createSyntaxBossState();
+
+      this.bossEntity.setData('bossState', freshBossState);
+      this.bossEntity.setData(
+        'enemyState',
+        createEnemyState({
+          id: prevEnemyState?.id,
+          type: 'chefe-teste',
+          clawsRaised: false,
+          vulnerable: false
+        })
+      );
+      this.bossEntity.setData('bossIntroPhase', 'waiting');
+      this.bossEntity.setData('bossWaitTimer', 0);
+      this.bossEntity.setData('dir', -1);
+      this.bossEntity.setData('chasing', false);
+      this.bossEntity.setPosition(originX, -48);
+      this.bossEntity.setVisible(false);
+      if (this.bossEntity.body) {
+        this.bossEntity.body.setVelocity(0, 0);
+        this.bossEntity.body.enable = false;
+      }
+      if (this.anims.exists('chefe-erro-sintaxe-fechado')) {
+        this.bossEntity.play('chefe-erro-sintaxe-fechado', true);
+      }
+
+      this.bossArenaBounds = computeBossArenaBounds(originX, {
+        hasSolidFloorAt: (probeX) => this.hasSolidFloorAt(probeX, originY + 6),
+        worldWidth: this.parsedMap?.widthPx ?? null
+      });
+    }
+
+    this.clearBossLockVisuals();
+    this.ensureBossLockVisuals();
+    if (this.cameras?.main && this.player?.sprite) {
+      this.cameras.main.startFollow(this.player.sprite, true, 0.16, 0.16);
+    }
   }
 
   triggerLifeLostAndRespawn() {
@@ -1750,16 +2418,16 @@ export class TestStageScene extends Phaser.Scene {
       });
     }
     this.showFloatingBanner('-1 VIDA!');
-    this.time.delayedCall(1250, () => {
+    this.runBodyLieDownThenGhost(() => {
       if (this.stageCompleted) {
         return;
       }
       this.stageFlow = respawnAtCheckpoint(this.stageFlow);
-      this.bossArenaActive = false;
-      this.clearBossLockVisuals();
+      this.resetBossEncounter();
       this.respawnMissingEnemies();
       const pos = getActiveRespawnPosition(this.stageFlow);
       this.syncChunksAroundX(pos.x);
+      this.player.body.setAllowGravity(true);
       this.player.isDying = false;
       this.player.respawn(pos.x, pos.y);
       this.isDying = false;
@@ -1773,7 +2441,7 @@ export class TestStageScene extends Phaser.Scene {
     this.isDying = true;
     this.player.triggerDie();
     this.showFloatingBanner('FIM DE TENTATIVA');
-    this.time.delayedCall(1350, () => {
+    this.runBodyLieDownThenGhost(() => {
       this.restartStage();
     });
   }
@@ -1855,9 +2523,7 @@ export class TestStageScene extends Phaser.Scene {
       return;
     }
     this.stageCompleted = true;
-    this.player.body.setVelocity(0, 0);
-    this.player.triggerCelebrate();
-    this.physics.world.pause();
+    this.clearVictoryRays();
     if (this.pauseOverlay) {
       this.pauseOverlay.update({ visible: false });
     }
@@ -1876,8 +2542,10 @@ export class TestStageScene extends Phaser.Scene {
     this.saveState = committed.save;
     const savedCount = getStageProgress(this.saveState, 'fase-teste').pendrives.length;
 
-    if (this.hud) {
-      this.hud.update({
+    if (this.healthHud) {
+      this.healthHud.update({
+        hp: this.combatState.hp,
+        maxHp: this.combatState.maxHp,
         lives: this.combatState.lives,
         codeLines: this.stageFlow.codeLines,
         pendrivesCount: savedCount,
@@ -1886,14 +2554,11 @@ export class TestStageScene extends Phaser.Scene {
         comboCount: this.combatState.comboCount,
         coffeeActive: this.player.coffeeActive,
         coffeeTimer: this.player.coffeeTimer,
-        hasBadge: this.itemState.hasBadge,
-        keyboardAmmo: this.itemState.keyboardAmmo,
-        visualComfort: this.prefs.confortoVisual
+        keyboardAmmo: this.itemState.keyboardAmmo
       });
     }
 
-    this.showFloatingBanner('FASE CONCLUÍDA!');
-    this.time.delayedCall(900, () => {
+    const showSummary = () => {
       if (this.stageCompleted && this.summaryOverlay) {
         this.summaryOverlay.show(score, {
           pendrivesSaved: savedCount,
@@ -1902,11 +2567,128 @@ export class TestStageScene extends Phaser.Scene {
           tip: getPythonTipForStage('fase-teste')
         });
       }
+    };
+
+    const startVictorySequence = () => {
+      this.player.facingRight = true;
+      this.player.sprite.setFlipX(false);
+      this.player.body.setVelocity(0, 0);
+      this.player.triggerCelebrate();
+      this.player.playExtraAnim('professor-celebrate');
+      this.physics.world.pause();
+
+      this.showFloatingBanner('FASE CONCLUÍDA!');
+
+      // Cumprimento vulcano (~0,57s) + 1s aguardando -> depois sai andando para fora do cenário
+      this.time.delayedCall(1550, () => {
+        if (!this.stageCompleted || !this.player?.sprite) {
+          return;
+        }
+        this.player.facingRight = true;
+        this.player.sprite.setFlipX(false);
+        this.player.playBaseAnim('professor-walk');
+
+        const camRight = (this.cameras?.main?.scrollX ?? 0) + (this.cameras?.main?.width ?? 320);
+        const exitX = Math.max(camRight + 40, (this.parsedMap?.widthPx ?? 0) + 40);
+        const dist = Math.max(64, exitX - this.player.sprite.x);
+        const durationMs = Math.max(1000, Math.min(2600, Math.round((dist / 78) * 1000)));
+
+        if (this.tweens) {
+          this.tweens.add({
+            targets: this.player.sprite,
+            x: exitX,
+            duration: durationMs,
+            ease: 'Linear',
+            onComplete: showSummary
+          });
+        } else {
+          showSummary();
+        }
+      });
+    };
+
+    const onGround = Boolean(
+      this.player.body.blocked.down || this.player.body.touching.down
+    );
+    if (onGround) {
+      startVictorySequence();
+    } else {
+      // Se pegou a estrela pulando, deixa o pulo terminar até o chão antes de comemorar
+      this.waitingForVictoryLanding = true;
+      this.pendingVictorySequence = startVictorySequence;
+    }
+  }
+
+  triggerFramboesaDrop() {
+    if (this.framboesaTriggered) {
+      return;
+    }
+    this.framboesaTriggered = true;
+
+    const firstTree = this.parsedMap?.scenery?.find(
+      (s) => s.sprite === 'arvore-grande' && s.x < 240
+    );
+    const dropX = firstTree ? firstTree.x - 18 : 108;
+    const dropY = 92;
+
+    if (this.textures.exists('item-framboesa')) {
+      const berry = this.droppedItemsGroup.create(dropX, dropY, 'item-framboesa', 0);
+      berry.setData('kind', 'framboesa');
+      // Cai por trás da árvore grande (enfeite está em depth 2)
+      berry.setDepth(1);
+      berry.setBounce(0.35);
+      berry.body.setSize(18, 18);
+      berry.body.setOffset(3, 3);
+      berry.body.setVelocity(0, 40);
+      if (this.anims.exists('item-framboesa-spin')) {
+        berry.play('item-framboesa-spin');
+      }
+      this.framboesaBerry = berry;
+    }
+
+    this.framboesaFreezeTimer = 2.0;
+
+    // Exclamação de surpresa acima da cabeça do professor, sumindo em 2 segundos
+    const excl = this.add
+      .text(this.player.sprite.x, this.player.sprite.y - 38, '!', {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: '10px',
+        color: '#f6b94e',
+        stroke: '#181b27',
+        strokeThickness: 3
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(30);
+    this.framboesaExclamation = excl;
+
+    this.time.delayedCall(2000, () => {
+      if (excl && excl.active) {
+        excl.destroy();
+      }
+      if (this.framboesaExclamation === excl) {
+        this.framboesaExclamation = null;
+      }
     });
   }
 
   handleCollectible(_playerSprite, itemSprite) {
     const kind = itemSprite.getData('kind');
+    if (kind === 'framboesa') {
+      const ix = itemSprite.x;
+      const iy = itemSprite.y;
+      itemSprite.destroy();
+      this.points += 1000;
+      if (this.retroAudio) {
+        this.retroAudio.playSfx('collect');
+      }
+      this.particles.emit(
+        'item-collect',
+        { x: ix, y: iy },
+        { visualComfort: this.prefs.confortoVisual }
+      );
+      this.showFloatingBanner('+1000 PTS!');
+      return;
+    }
     if (kind === 'ponto-retorno') {
       const cp = activateCheckpoint(this.stageFlow, {
         x: itemSprite.x,
@@ -2003,23 +2785,52 @@ export class TestStageScene extends Phaser.Scene {
   checkBoundsAndEnd() {
     const fellInPit = this.player.sprite.y > this.parsedMap.heightPx + 32;
     if (fellInPit) {
+      if (this.isDying) {
+        return;
+      }
+      this.isDying = true;
+      const fallX = this.player.sprite.x;
+      const bottomY =
+        (this.cameras?.main?.scrollY ?? 0) + (this.cameras?.main?.height ?? 180) + 16;
+
+      this.player.isDying = true;
+      this.player.body.setAllowGravity(false);
+      this.player.body.setVelocity(0, 0);
+
       const pitResult = resolvePitFall(this.combatState, this.itemState);
       this.combatState = pitResult.combatState;
       this.itemState = pitResult.itemState;
       this.stageFlow = { ...this.stageFlow, lives: this.combatState.lives };
 
-      if (pitResult.stageReset) {
-        this.triggerDeathAndRestart();
-        return;
+      if (this.healthHud) {
+        this.healthHud.update({
+          hp: 0,
+          maxHp: this.combatState.maxHp,
+          lives: this.combatState.lives,
+          codeLines: this.stageFlow.codeLines
+        });
       }
+      this.showFloatingBanner(pitResult.stageReset ? 'FIM DE TENTATIVA' : '-1 VIDA!');
 
-      this.stageFlow = respawnAtCheckpoint(this.stageFlow);
-      this.bossArenaActive = false;
-      this.clearBossLockVisuals();
-      this.respawnMissingEnemies();
-      const pos = getActiveRespawnPosition(this.stageFlow);
-      this.syncChunksAroundX(pos.x);
-      this.player.respawn(pos.x, pos.y);
+      // Ao cair no buraco, a cópia fantasma surge exatamente no ponto em que caiu e sobe até sumir da tela
+      this.spawnGhostAscent(fallX, bottomY, {
+        delayMs: 0,
+        onComplete: () => {
+          if (pitResult.stageReset) {
+            this.restartStage();
+            return;
+          }
+          this.stageFlow = respawnAtCheckpoint(this.stageFlow);
+          this.resetBossEncounter();
+          this.respawnMissingEnemies();
+          const pos = getActiveRespawnPosition(this.stageFlow);
+          this.syncChunksAroundX(pos.x);
+          this.player.body.setAllowGravity(true);
+          this.player.isDying = false;
+          this.player.respawn(pos.x, pos.y);
+          this.isDying = false;
+        }
+      });
       return;
     }
 
@@ -2073,9 +2884,6 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.player) {
       this.player.destroy();
-    }
-    if (this.hud) {
-      this.hud.destroy();
     }
     if (this.healthHud) {
       this.healthHud.destroy();

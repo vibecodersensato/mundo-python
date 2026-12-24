@@ -21,7 +21,7 @@ describe('enemy-ai', () => {
     expect(res.velocityX).toBe(36);
   });
 
-  it('entra em perseguição mais rápida e ignora o limite da patrulha perto do jogador', () => {
+  it('entra em perseguição mais rápida quando o jogador está no campo de visão frontal', () => {
     const res = stepEnemyAi({
       enemyType: 'comum',
       enemyX: 250,
@@ -29,7 +29,7 @@ describe('enemy-ai', () => {
       originX: 100,
       patrolRange: 48,
       baseSpeed: 36,
-      dir: -1,
+      dir: 1,
       chasing: false,
       playerX: 330,
       playerY: 160
@@ -39,6 +39,42 @@ describe('enemy-ai', () => {
     expect(res.dir).toBe(1);
     expect(res.speed).toBeGreaterThan(36);
     expect(res.velocityX).toBe(res.speed);
+  });
+
+  it('não inicia perseguição se o inimigo estiver de costas para o jogador', () => {
+    const res = stepEnemyAi({
+      enemyType: 'comum',
+      enemyX: 250,
+      enemyY: 160,
+      originX: 250,
+      patrolRange: 48,
+      baseSpeed: 36,
+      dir: -1,
+      chasing: false,
+      playerX: 330,
+      playerY: 160
+    });
+
+    expect(res.chasing).toBe(false);
+    expect(res.dir).toBe(-1);
+    expect(res.speed).toBe(36);
+  });
+
+  it('não detecta jogador em plataforma fora do campo vertical de visão', () => {
+    const res = stepEnemyAi({
+      enemyType: 'comum',
+      enemyX: 250,
+      enemyY: 160,
+      originX: 250,
+      patrolRange: 48,
+      baseSpeed: 36,
+      dir: 1,
+      chasing: false,
+      playerX: 310,
+      playerY: 112
+    });
+
+    expect(res.chasing).toBe(false);
   });
 
   it('não persegue chefe nem janela pop-up', () => {

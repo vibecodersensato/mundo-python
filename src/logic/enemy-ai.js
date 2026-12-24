@@ -1,13 +1,41 @@
 export const ENEMY_AI_CONFIG = Object.freeze({
   detectRangeX: 120,
   loseRangeX: 170,
-  detectRangeY: 48,
+  detectRangeY: 40,
   chaseSpeedMultiplier: 1.85,
-  chaseDeadzoneX: 6
+  chaseDeadzoneX: 6,
+  facingToleranceX: 4
 });
 
 export function canEnemyChase(enemyType) {
   return enemyType !== 'chefe-teste' && enemyType !== 'popup';
+}
+
+/**
+ * Confere se o jogador está dentro do campo de visão frontal do inimigo.
+ * Inimigos de costas ou com o jogador muito acima/abaixo (ex.: em plataforma) não iniciam ataque.
+ */
+export function isPlayerInEnemyFov({
+  enemyX = 0,
+  enemyY = 0,
+  dir = -1,
+  playerX = 0,
+  playerY = 0
+} = {}) {
+  const dx = playerX - enemyX;
+  const absDx = Math.abs(dx);
+  const dy = Math.abs(playerY - enemyY);
+  const facingRight = dir >= 0;
+
+  const isInFront = facingRight
+    ? dx >= -ENEMY_AI_CONFIG.facingToleranceX
+    : dx <= ENEMY_AI_CONFIG.facingToleranceX;
+
+  if (!isInFront) {
+    return false;
+  }
+
+  return absDx <= ENEMY_AI_CONFIG.detectRangeX && dy <= ENEMY_AI_CONFIG.detectRangeY;
 }
 
 /**
@@ -37,9 +65,16 @@ export function stepEnemyAi({
     const absDx = Math.abs(dx);
 
     if (chasing) {
-      nextChasing = absDx <= ENEMY_AI_CONFIG.loseRangeX && dy <= ENEMY_AI_CONFIG.detectRangeY * 1.5;
+      nextChasing =
+        absDx <= ENEMY_AI_CONFIG.loseRangeX && dy <= ENEMY_AI_CONFIG.detectRangeY * 1.35;
     } else {
-      nextChasing = absDx <= ENEMY_AI_CONFIG.detectRangeX && dy <= ENEMY_AI_CONFIG.detectRangeY;
+      nextChasing = isPlayerInEnemyFov({
+        enemyX,
+        enemyY,
+        dir: nextDir,
+        playerX,
+        playerY
+      });
     }
 
     if (nextChasing && absDx > ENEMY_AI_CONFIG.chaseDeadzoneX) {

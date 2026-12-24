@@ -115,8 +115,20 @@ export class Player {
   triggerDie() {
     this.isDying = true;
     this.activeIdleAnim = null;
-    this.body.setVelocity(0, 0);
-    this.playExtra2Anim('professor-die');
+    this.body.setVelocityX(0);
+    if (this.body.blocked.down || this.body.touching.down) {
+      this.body.setVelocityY(0);
+    }
+    this.sprite.setAlpha(1);
+    this.sprite.clearTint();
+    if (this.badgeMarker) {
+      this.badgeMarker.setVisible(false);
+    }
+    if (this.shieldHeart) {
+      this.shieldHeart.setVisible(false);
+    }
+    this.sprite.body.setOffset(10, 32 - PLAYER_HITBOX.height - CHARACTER_GROUND_SINK_PX);
+    this.sprite.play('professor-die', true);
   }
 
   startIdleAction(action) {
@@ -302,22 +314,24 @@ export class Player {
       }
     }
 
-    // Verifica chegada na borda pela primeira vez
-    const teeterCheck = evaluateEdgeTeeter(this.actionState, {
-      onGround,
-      moveDir,
-      hasFloorAhead: floorProbe.hasFloorAhead,
-      hasFloorUnder: floorProbe.hasFloorUnder,
-      isDangerousDrop: floorProbe.isDangerousDrop ?? true
-    });
-    this.actionState = teeterCheck.actionState;
+    // Verifica chegada na borda pela primeira vez (correndo, com ou sem café, não desequilibra)
+    if (!input.run) {
+      const teeterCheck = evaluateEdgeTeeter(this.actionState, {
+        onGround,
+        moveDir,
+        hasFloorAhead: floorProbe.hasFloorAhead,
+        hasFloorUnder: floorProbe.hasFloorUnder,
+        isDangerousDrop: floorProbe.isDangerousDrop ?? true
+      });
+      this.actionState = teeterCheck.actionState;
 
-    if (teeterCheck.triggered) {
-      this.body.setVelocityX(0);
-      this.facingRight = moveDir > 0;
-      this.sprite.setFlipX(!this.facingRight);
-      this.playExtraAnim('professor-teeter');
-      return { onGround, landedThisStep, isRunningOnGround: false };
+      if (teeterCheck.triggered) {
+        this.body.setVelocityX(0);
+        this.facingRight = moveDir > 0;
+        this.sprite.setFlipX(!this.facingRight);
+        this.playExtraAnim('professor-teeter');
+        return { onGround, landedThisStep, isRunningOnGround: false };
+      }
     }
 
     const hasCoffee = isCoffeeActive(this.state);

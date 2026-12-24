@@ -35,9 +35,10 @@ const CHARACTER_SHEETS = [
 
 const ITEM_SHEETS = [
   { key: 'item-caneca', frameWidth: 24, frameHeight: 24, frameRate: 10 },
-  { key: 'item-codigo', frameWidth: 24, frameHeight: 24, frameRate: 14 },
+  { key: 'item-codigo', frameWidth: 24, frameHeight: 24, frameRate: 14, endFrame: 11 },
   { key: 'item-cracha', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-estrela', frameWidth: 24, frameHeight: 24, frameRate: 10 },
+  { key: 'item-framboesa', frameWidth: 24, frameHeight: 24, frameRate: 12, endFrame: 11 },
   { key: 'item-pendrive', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-teclado', frameWidth: 24, frameHeight: 24, frameRate: 10 },
   { key: 'item-tecla-teclado', frameWidth: 16, frameHeight: 16, frameRate: 16 }
@@ -97,6 +98,15 @@ export class PreloadScene extends Phaser.Scene {
       {
         frameWidth: 32,
         frameHeight: 32
+      }
+    );
+
+    this.load.spritesheet(
+      'professor-fantasma',
+      'assets/images/professor-fantasma.png',
+      {
+        frameWidth: 32,
+        frameHeight: 48
       }
     );
 
@@ -327,12 +337,20 @@ export class PreloadScene extends Phaser.Scene {
     // Ações extras de derrota e ócio (professor-acoes-extra.png, 6x4 quadros 32x32)
     const professorExtra2Anims = [
       { key: 'professor-die', frames: [0, 1, 2, 3, 4, 5], frameRate: 6, repeat: 0 },
-      { key: 'professor-laptop-enter', frames: [6, 7, 8, 9], frameRate: 6, repeat: 0 },
-      { key: 'professor-laptop-loop', frames: [9, 10, 11, 10], frameRate: 3.5, repeat: -1 },
+      { key: 'professor-laptop-enter', frames: [6, 7, 8, 10], frameRate: 6, repeat: 0 },
+      { key: 'professor-laptop-loop', frames: [10, 9, 10, 11], frameRate: 5, repeat: -1 },
       { key: 'professor-dance', frames: [12, 13, 14, 15, 16, 17], frameRate: 8, repeat: -1 },
       { key: 'professor-sleep-enter', frames: [18, 19, 20], frameRate: 5, repeat: 0 },
       { key: 'professor-sleep-loop', frames: [21, 22, 23, 22], frameRate: 2.5, repeat: -1 }
     ];
+    if (!this.anims.exists('professor-fantasma-subir')) {
+      this.anims.create({
+        key: 'professor-fantasma-subir',
+        frames: this.anims.generateFrameNumbers('professor-fantasma', { start: 0, end: 5 }),
+        frameRate: 9,
+        repeat: -1
+      });
+    }
     for (const cfg of professorExtra2Anims) {
       if (!this.anims.exists(cfg.key)) {
         this.anims.create({
@@ -400,12 +418,12 @@ export class PreloadScene extends Phaser.Scene {
       }
     }
 
-    // Animações de rotação contínua dos itens e da tecla lançada (8 quadros)
-    for (const { key, frameRate } of ITEM_SHEETS) {
+    // Animações de rotação contínua dos itens e da tecla lançada
+    for (const { key, frameRate, endFrame = 7 } of ITEM_SHEETS) {
       if (!this.anims.exists(`${key}-spin`)) {
         this.anims.create({
           key: `${key}-spin`,
-          frames: this.anims.generateFrameNumbers(key, { start: 0, end: 7 }),
+          frames: this.anims.generateFrameNumbers(key, { start: 0, end: endFrame }),
           frameRate,
           repeat: -1
         });

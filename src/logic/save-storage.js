@@ -222,6 +222,31 @@ export function commitStageCompletion(
   }
 }
 
+export function clearStageProgress(storage, currentSave, stageId) {
+  const base = currentSave || createDefaultSave();
+  const nextCompleted = { ...(base.completedStages || {}) };
+  if (stageId && Object.prototype.hasOwnProperty.call(nextCompleted, stageId)) {
+    delete nextCompleted[stageId];
+  }
+  const nextSave = {
+    versaoEsquema: SAVE_SCHEMA_VERSION,
+    lives: base.lives ?? INITIAL_LIVES,
+    codeLines: base.codeLines ?? 0,
+    completedStages: nextCompleted
+  };
+
+  if (!isStorageAvailable(storage)) {
+    return { ok: false, save: nextSave };
+  }
+
+  try {
+    storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(nextSave));
+    return { ok: true, save: nextSave };
+  } catch {
+    return { ok: false, save: nextSave };
+  }
+}
+
 export function clearSaveProgress(storage) {
   if (!storage || typeof storage.removeItem !== 'function') {
     return false;

@@ -2,6 +2,7 @@ import { EXPECTED_TILE_SIZE, parseTestMap } from './map-parser.js';
 
 export const MAX_STEP_UP_TILES = 3;
 export const REQUIRED_PENDRIVES = 3;
+export const MIN_ITEM_BLOCK_CLEARANCE_PX = 26;
 
 export function getMaxGapTilesForWorld(world = 1) {
   return world <= 1 ? 3 : 5;
@@ -166,6 +167,48 @@ export function validateStageMap(rawMap, { mapName = 'fase-desconhecida', world 
         mapName,
         column: currentGapStart,
         message: `${mapName}: buraco de ${currentGapLen} casas na coluna ${currentGapStart} (x=${currentGapStart * EXPECTED_TILE_SIZE}) excede o limite de ${maxGapAllowed} casas para o Mundo ${world}.`
+      });
+    }
+  }
+
+  for (const block of parsed.blocks) {
+    if (block.type !== 'prompt') {
+      continue;
+    }
+    const bx0 = block.x;
+    const bx1 = block.x + (block.width || EXPECTED_TILE_SIZE);
+    const bBottom = block.y + (block.height || EXPECTED_TILE_SIZE);
+    let nearestSurface = parsed.heightPx;
+
+    const c0 = Math.max(0, Math.floor(bx0 / parsed.tileSize));
+    const c1 = Math.min(parsed.widthTiles - 1, Math.ceil(bx1 / parsed.tileSize) - 1);
+    for (let col = c0; col <= c1; col += 1) {
+      for (let row = 0; row < parsed.heightTiles; row += 1) {
+        const yTop = row * parsed.tileSize;
+        if (
+          yTop >= bBottom &&
+          parsed.terrainData[row * parsed.widthTiles + col] > 0 &&
+          yTop < nearestSurface
+        ) {
+          nearestSurface = yTop;
+        }
+      }
+    }
+
+    for (const plat of parsed.platforms) {
+      if (plat.x < bx1 && plat.x + plat.width > bx0 && plat.y >= bBottom && plat.y < nearestSurface) {
+        nearestSurface = plat.y;
+      }
+    }
+
+    const clearance = nearestSurface - bBottom;
+    if (clearance > 0 && clearance < MIN_ITEM_BLOCK_CLEARANCE_PX) {
+      const col = Math.floor(bx0 / parsed.tileSize);
+      addError(errors, {
+        code: 'LOW_ITEM_BLOCK_CLEARANCE',
+        mapName,
+        column: col,
+        message: `${mapName}: bloco com item na coluna ${col} tem apenas ${clearance}px livres abaixo (mínimo ${MIN_ITEM_BLOCK_CLEARANCE_PX}px).`
       });
     }
   }

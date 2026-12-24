@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clearSaveProgress,
+  clearStageProgress,
   commitStageCompletion,
   countTotalPendrives,
   createDefaultSave,
@@ -123,5 +124,28 @@ describe('save storage and pendrive collection logic', () => {
     expect(storage.getItem(SAVE_STORAGE_KEY)).toBeNull();
     // Preferências permanecem intactas
     expect(storage.getItem(PREFS_STORAGE_KEY)).toBe('{"confortoVisual":true}');
+  });
+
+  it('limpa o progresso de uma única fase sem apagar as demais', () => {
+    const storage = createMemoryStorage();
+    let res = commitStageCompletion(storage, null, {
+      stageId: '1-1',
+      score: 1200,
+      collectedSlots: [1, 2],
+      lives: 4,
+      codeLines: 3
+    });
+    res = commitStageCompletion(storage, res.save, {
+      stageId: '1-2',
+      score: 900,
+      collectedSlots: [3],
+      lives: 4,
+      codeLines: 3
+    });
+
+    const cleared = clearStageProgress(storage, res.save, '1-1');
+    expect(cleared.ok).toBe(true);
+    expect(getStageProgress(cleared.save, '1-1').completed).toBe(false);
+    expect(getStageProgress(cleared.save, '1-2').completed).toBe(true);
   });
 });

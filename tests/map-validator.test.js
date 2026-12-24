@@ -106,6 +106,22 @@ describe('map-validator — conferência automática de fases', () => {
     expect(result.errors[0].column).toBe(72);
   });
 
+  it('reprova bloco com item baixo demais para o jogador entrar embaixo', () => {
+    const lowBlock = makeSyntheticMap();
+    lowBlock.layers[1].objects.push({
+      id: 99,
+      type: 'bloco-entrada',
+      x: 160,
+      y: 128,
+      width: 16,
+      height: 16,
+      properties: [{ name: 'conteudo', type: 'string', value: 'cafe' }]
+    });
+    const result = validateStageMap(lowBlock, { mapName: '1-1.json', world: 1 });
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.code === 'LOW_ITEM_BLOCK_CLEARANCE')).toBe(true);
+  });
+
   it('valida todos os arquivos JSON reais em public/assets/maps/', () => {
     const files = readdirSync(MAPS_DIR).filter((name) => name.endsWith('.json'));
     expect(files.length).toBeGreaterThan(0);
