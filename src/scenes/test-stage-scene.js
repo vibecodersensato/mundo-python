@@ -542,10 +542,14 @@ export class TestStageScene extends Phaser.Scene {
           }
         }
       }
+      // A borda esquerda (início da fase) leva ao mapa e não é considerada abismo
+      const isLeftStageExit = moveDir < 0 && aheadX <= 8 && !this.bossArenaActive;
       const floorProbe = {
         hasFloorUnder: this.hasSolidFloorAt(this.player.sprite.x, footY),
-        hasFloorAhead,
-        isDangerousDrop: !hasBlockSoonAhead && !hasSafeLandingBelow
+        hasFloorAhead: isLeftStageExit ? true : hasFloorAhead,
+        isDangerousDrop: isLeftStageExit
+          ? false
+          : !hasBlockSoonAhead && !hasSafeLandingBelow
       };
 
       const stepInfo = this.player.step(input, dt, floorProbe);
