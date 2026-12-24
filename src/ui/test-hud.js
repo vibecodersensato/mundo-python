@@ -122,7 +122,7 @@ export class TestHud {
     visualComfort = false
   } = {}) {
     this.livesEl.textContent = `VIDAS ${lives}`;
-    this.linesEl.textContent = `LINHAS ${String(codeLines).padStart(2, '0')}/100`;
+    this.linesEl.textContent = `LINHAS ${String(codeLines).padStart(2, '0')}/10`;
     this.pendrivesEl.textContent = `PENDRIVES ${pendrivesCount}/3`;
     this.pointsEl.textContent = `PTS ${String(points).padStart(4, '0')}`;
     this.timerEl.textContent = `TEMPO ${Math.max(0, Math.ceil(remainingSeconds))}s`;

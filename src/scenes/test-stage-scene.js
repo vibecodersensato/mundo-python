@@ -82,6 +82,7 @@ import { ensureAuxTextures } from '../objects/placeholder-textures.js';
 import { Player } from '../objects/player.js';
 import { CreditsOverlay } from '../ui/credits-overlay.js';
 import { showLoadError } from '../ui/error-overlay.js';
+import { HealthHud } from '../ui/health-hud.js';
 import { NoticeBanner } from '../ui/notice-banner.js';
 import { OrientationWatcher } from '../ui/orientation-watcher.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
@@ -194,6 +195,7 @@ export class TestStageScene extends Phaser.Scene {
       onTogglePause: () => this.handlePauseToggle(),
       onOpenMap: () => this.openWorldMap()
     });
+    this.healthHud = new HealthHud(this);
     this.noticeBanner = new NoticeBanner();
     if (!this.storageAvailable) {
       this.noticeBanner.show(STORAGE_UNAVAILABLE_WARNING);
@@ -433,6 +435,14 @@ export class TestStageScene extends Phaser.Scene {
         keyboardAmmo: this.itemState.keyboardAmmo,
         visualComfort: this.prefs.confortoVisual
       });
+      if (this.healthHud) {
+        this.healthHud.update({
+          hp: this.combatState.hp,
+          maxHp: this.combatState.maxHp,
+          lives: this.combatState.lives,
+          codeLines: this.stageFlow.codeLines
+        });
+      }
     };
 
     this.physics.world.on('worldstep', this.onWorldStep);
@@ -1023,6 +1033,15 @@ export class TestStageScene extends Phaser.Scene {
 
     if (result.stageReset) {
       this.triggerDeathAndRestart();
+      return;
+    }
+
+    if (result.lifeLost) {
+      this.stageFlow = respawnAtCheckpoint(this.stageFlow);
+      this.respawnMissingEnemies();
+      const pos = getActiveRespawnPosition(this.stageFlow);
+      this.player.respawn(pos.x, pos.y);
+      this.showFloatingBanner('-1 VIDA!');
       return;
     }
 
@@ -1683,6 +1702,9 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.hud) {
       this.hud.destroy();
+    }
+    if (this.healthHud) {
+      this.healthHud.destroy();
     }
     if (this.pauseOverlay) {
       this.pauseOverlay.destroy();

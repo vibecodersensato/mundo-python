@@ -36,14 +36,14 @@ describe('save storage and pendrive collection logic', () => {
       score: 2100,
       collectedSlots: [1, 3],
       lives: 6,
-      codeLines: 25
+      codeLines: 5
     });
     expect(committed.ok).toBe(true);
     expect(committed.isNewBest).toBe(true);
 
     const reloaded = loadSave(storage);
     expect(reloaded.save.lives).toBe(6);
-    expect(reloaded.save.codeLines).toBe(25);
+    expect(reloaded.save.codeLines).toBe(5);
     expect(getStageProgress(reloaded.save, '1-1')).toEqual({
       completed: true,
       bestScore: 2100,
@@ -57,7 +57,7 @@ describe('save storage and pendrive collection logic', () => {
       score: 1200,
       collectedSlots: [2],
       lives: 7,
-      codeLines: 10
+      codeLines: 2
     });
     expect(secondRun.isNewBest).toBe(false);
     expect(getStageProgress(secondRun.save, '1-1')).toEqual({
