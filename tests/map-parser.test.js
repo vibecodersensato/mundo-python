@@ -23,6 +23,7 @@ describe('map-parser — validação e contrato do mapa da fase de teste', () =>
     expect(parsed.checkpoint).not.toBeNull();
     expect(parsed.end).not.toBeNull();
     expect(parsed.codeLines.length).toBeGreaterThan(0);
+    expect(parsed.pendrives.length).toBe(3);
     expect(parsed.blocks.some((b) => b.type === 'common')).toBe(true);
     expect(parsed.blocks.some((b) => b.type === 'prompt')).toBe(true);
     expect(parsed.blocks.some((b) => b.type === 'prompt' && b.content === 'cafe')).toBe(true);

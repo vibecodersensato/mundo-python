@@ -92,6 +92,19 @@ export function parseTestMap(rawMap) {
       y: o.y
     }));
 
+  const pendrives = objects
+    .filter((o) => o && o.type === 'pendrive')
+    .map((o, idx) => {
+      const rawSlot = Number(readProperty(o, 'slot', idx + 1));
+      const slot = Number.isInteger(rawSlot) && rawSlot >= 1 && rawSlot <= 3 ? rawSlot : idx + 1;
+      return {
+        id: o.id,
+        slot,
+        x: o.x,
+        y: o.y
+      };
+    });
+
   const blocks = objects
     .filter((o) => o && (o.type === 'bloco-comum' || o.type === 'bloco-entrada'))
     .map((o) => {
@@ -157,6 +170,7 @@ export function parseTestMap(rawMap) {
       : null,
     end: end ? { x: end.x, y: end.y } : null,
     codeLines,
+    pendrives,
     blocks,
     platforms,
     scenery,
