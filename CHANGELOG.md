@@ -4,6 +4,11 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+### Corrigido
+
+- Adicionado cooldown de 2 segundos após desequilibrar na borda: soltar o botão e tentar avançar de novo dentro desse tempo faz o professor cair direto sem repetir a animação.
+- Ampliada a checagem vertical de piso seguro abaixo de plataformas e blocos (até `56 px`, cobrindo quedas de até ~3,5 casas sobre o chão), evitando desequilíbrios em saltos baixos.
+
 ## [1.0.0] - 2026-12-24
 
 ### Adicionado
