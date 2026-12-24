@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "validate:maps": "vitest run tests/map-validator.test.js",
     "lint": "eslint ."
   },
   "dependencies": {
