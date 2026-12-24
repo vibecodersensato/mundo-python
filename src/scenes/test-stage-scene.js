@@ -59,7 +59,7 @@ import {
   stepStageTimer,
   toggleManualPause
 } from '../logic/pause-state.js';
-import { FIXED_STEP_S } from '../logic/physics.js';
+import { CHARACTER_GROUND_SINK_PX, FIXED_STEP_S } from '../logic/physics.js';
 import { computePopupWaveY } from '../logic/popup-enemy.js';
 import {
   activateCheckpoint,
@@ -752,10 +752,10 @@ export class TestStageScene extends Phaser.Scene {
 
     if (isSyntaxBoss) {
       entity.body.setSize(34, 38);
-      entity.body.setOffset(7, 10);
+      entity.body.setOffset(7, 10 - CHARACTER_GROUND_SINK_PX);
     } else {
       entity.body.setSize(16, 14);
-      entity.body.setOffset(8, 18);
+      entity.body.setOffset(8, 18 - CHARACTER_GROUND_SINK_PX);
     }
 
     const enemyState = createEnemyState({

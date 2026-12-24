@@ -1,5 +1,6 @@
 import { getBadgeIndicatorPositions } from '../logic/parallax.js';
 import {
+  CHARACTER_GROUND_SINK_PX,
   FIXED_STEP_S,
   MAX_FALL_SPEED,
   PLAYER_HITBOX,
@@ -28,9 +29,9 @@ export class Player {
     this.sprite.setOrigin(0.5, 1);
     this.sprite.setDepth(20);
 
-    // Quadro 24x32 com hitbox 12x26 ancorada nos pés (cobre corpo e cabeça)
+    // Quadro 24x32 com hitbox 12x26 ancorada nos pés e leve ajuste vertical para apoiar na faixa sólida do chão
     this.sprite.body.setSize(PLAYER_HITBOX.width, PLAYER_HITBOX.height);
-    this.sprite.body.setOffset(6, 32 - PLAYER_HITBOX.height);
+    this.sprite.body.setOffset(6, 32 - PLAYER_HITBOX.height - CHARACTER_GROUND_SINK_PX);
     this.sprite.body.setMaxVelocityY(MAX_FALL_SPEED);
 
     // Crachá pendurado no peito e pequeno coração acima da cabeça indicando proteção de 1 golpe
@@ -86,7 +87,7 @@ export class Player {
 
   playBaseAnim(key) {
     if (this.sprite.texture.key !== 'professor') {
-      this.sprite.body.setOffset(6, 32 - PLAYER_HITBOX.height);
+      this.sprite.body.setOffset(6, 32 - PLAYER_HITBOX.height - CHARACTER_GROUND_SINK_PX);
     }
     if (this.sprite.anims.currentAnim?.key !== key) {
       this.sprite.play(key, true);
@@ -95,7 +96,7 @@ export class Player {
 
   playExtraAnim(key) {
     if (this.sprite.texture.key !== 'professor-acoes') {
-      this.sprite.body.setOffset(10, 32 - PLAYER_HITBOX.height);
+      this.sprite.body.setOffset(10, 32 - PLAYER_HITBOX.height - CHARACTER_GROUND_SINK_PX);
     }
     if (this.sprite.anims.currentAnim?.key !== key) {
       this.sprite.play(key, true);
@@ -104,7 +105,7 @@ export class Player {
 
   playExtra2Anim(key) {
     if (this.sprite.texture.key !== 'professor-acoes-extra') {
-      this.sprite.body.setOffset(10, 32 - PLAYER_HITBOX.height);
+      this.sprite.body.setOffset(10, 32 - PLAYER_HITBOX.height - CHARACTER_GROUND_SINK_PX);
     }
     if (this.sprite.anims.currentAnim?.key !== key) {
       this.sprite.play(key, true);
