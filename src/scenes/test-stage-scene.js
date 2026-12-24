@@ -195,7 +195,7 @@ export class TestStageScene extends Phaser.Scene {
       onTogglePause: () => this.handlePauseToggle(),
       onOpenMap: () => this.openWorldMap()
     });
-    this.healthHud = new HealthHud();
+    this.healthHud = new HealthHud(this);
     this.noticeBanner = new NoticeBanner();
     if (!this.storageAvailable) {
       this.noticeBanner.show(STORAGE_UNAVAILABLE_WARNING);

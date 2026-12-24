@@ -1,78 +1,128 @@
+const HUD_X = 8;
+const HUD_Y = 8;
+const PORTRAIT_SIZE = 20;
+const HP_BAR_X = HUD_X + PORTRAIT_SIZE + 1;
+const HP_BAR_Y = HUD_Y + 2;
+const HP_BAR_W = 68;
+const HP_BAR_H = 9;
+const CODE_BAR_X = HP_BAR_X;
+const CODE_BAR_Y = HP_BAR_Y + HP_BAR_H + 2;
+const CODE_BAR_W = 48;
+const CODE_BAR_H = 5;
+
 export class HealthHud {
-  constructor() {
-    const existing = document.getElementById('health-hud');
-    if (existing) {
-      existing.remove();
+  constructor(scene) {
+    this.scene = scene;
+    this.elements = [];
+
+    // Fundo escuro + moldura dourada do retrato no canto superior esquerdo do jogo
+    this.frameGfx = scene.add.graphics().setScrollFactor(0).setDepth(60);
+    // Sombra escura
+    this.frameGfx.fillStyle(0x181b27, 0.9);
+    this.frameGfx.fillRect(HUD_X - 1, HUD_Y - 1, PORTRAIT_SIZE + 2, PORTRAIT_SIZE + 2);
+    // Borda dourada do retrato
+    this.frameGfx.fillStyle(0xf6b94e, 1);
+    this.frameGfx.fillRect(HUD_X, HUD_Y, PORTRAIT_SIZE, PORTRAIT_SIZE);
+    // Fundo interno do retrato
+    this.frameGfx.fillStyle(0x202331, 1);
+    this.frameGfx.fillRect(HUD_X + 2, HUD_Y + 2, PORTRAIT_SIZE - 4, PORTRAIT_SIZE - 4);
+
+    // Moldura dourada da barra vermelha de vida (HP)
+    this.frameGfx.fillStyle(0x181b27, 0.85);
+    this.frameGfx.fillRect(HP_BAR_X - 1, HP_BAR_Y - 1, HP_BAR_W + 2, HP_BAR_H + 2);
+    this.frameGfx.fillStyle(0xf6b94e, 1);
+    this.frameGfx.fillRect(HP_BAR_X, HP_BAR_Y, HP_BAR_W, HP_BAR_H);
+    this.frameGfx.fillStyle(0xeff0ff, 1);
+    this.frameGfx.fillRect(HP_BAR_X, HP_BAR_Y + 2, HP_BAR_W - 2, HP_BAR_H - 4);
+
+    // Moldura escura da barra azul fina de linhas de código (0-100)
+    this.frameGfx.fillStyle(0x181b27, 0.9);
+    this.frameGfx.fillRect(CODE_BAR_X - 1, CODE_BAR_Y - 1, CODE_BAR_W + 2, CODE_BAR_H + 2);
+    this.frameGfx.fillStyle(0x434654, 1);
+    this.frameGfx.fillRect(CODE_BAR_X, CODE_BAR_Y, CODE_BAR_W, CODE_BAR_H);
+    this.frameGfx.fillStyle(0x202331, 1);
+    this.frameGfx.fillRect(CODE_BAR_X, CODE_BAR_Y + 1, CODE_BAR_W - 1, CODE_BAR_H - 2);
+    this.elements.push(this.frameGfx);
+
+    // Retrato 8 bits do professor
+    if (scene.textures.exists('logo-portrait')) {
+      this.portrait = scene.add
+        .image(HUD_X + PORTRAIT_SIZE / 2, HUD_Y + PORTRAIT_SIZE / 2, 'logo-portrait')
+        .setDisplaySize(PORTRAIT_SIZE - 4, PORTRAIT_SIZE - 4)
+        .setScrollFactor(0)
+        .setDepth(61);
+      this.elements.push(this.portrait);
     }
 
-    this.el = document.createElement('div');
-    this.el.id = 'health-hud';
-    this.el.className = 'health-hud';
-    this.el.setAttribute('aria-label', 'Vida e progresso');
+    // Preenchimentos dinâmicos (vermelho HP + azul linhas)
+    this.fillGfx = scene.add.graphics().setScrollFactor(0).setDepth(61);
+    this.elements.push(this.fillGfx);
 
-    const portraitWrap = document.createElement('div');
-    portraitWrap.className = 'health-hud__portrait';
+    // Contador compacto de vidas no canto inferior direito do retrato
+    this.livesText = scene.add
+      .text(HUD_X + PORTRAIT_SIZE - 1, HUD_Y + PORTRAIT_SIZE, '×4', {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: '5px',
+        color: '#f6b94e',
+        backgroundColor: '#181b27',
+        padding: { x: 1, y: 1 }
+      })
+      .setOrigin(1, 1)
+      .setScrollFactor(0)
+      .setDepth(62);
+    this.elements.push(this.livesText);
 
-    const portraitImg = document.createElement('img');
-    portraitImg.src = 'assets/logo.png';
-    portraitImg.alt = 'Professor Guanabara';
-    portraitImg.className = 'health-hud__portrait-img';
-
-    this.livesBadge = document.createElement('span');
-    this.livesBadge.className = 'health-hud__lives';
-    this.livesBadge.textContent = '×4';
-
-    portraitWrap.append(portraitImg, this.livesBadge);
-
-    const bars = document.createElement('div');
-    bars.className = 'health-hud__bars';
-
-    this.hpTrack = document.createElement('div');
-    this.hpTrack.className = 'health-hud__hp-track';
-    this.hpTrack.setAttribute('role', 'progressbar');
-    this.hpTrack.setAttribute('aria-label', 'Barra de vida');
-    this.hpTrack.setAttribute('aria-valuemin', '0');
-    this.hpTrack.setAttribute('aria-valuemax', '100');
-
-    this.hpFill = document.createElement('div');
-    this.hpFill.className = 'health-hud__hp-fill';
-    this.hpTrack.appendChild(this.hpFill);
-
-    this.codeTrack = document.createElement('div');
-    this.codeTrack.className = 'health-hud__code-track';
-    this.codeTrack.setAttribute('role', 'progressbar');
-    this.codeTrack.setAttribute('aria-label', 'Progresso de linhas de código');
-    this.codeTrack.setAttribute('aria-valuemin', '0');
-    this.codeTrack.setAttribute('aria-valuemax', '100');
-
-    this.codeFill = document.createElement('div');
-    this.codeFill.className = 'health-hud__code-fill';
-    this.codeTrack.appendChild(this.codeFill);
-
-    bars.append(this.hpTrack, this.codeTrack);
-    this.el.append(portraitWrap, bars);
-
-    const root = document.getElementById('app') || document.body;
-    root.appendChild(this.el);
-
+    this.lastHp = -1;
+    this.lastCode = -1;
+    this.lastLives = -1;
     this.update({ hp: 100, maxHp: 100, lives: 4, codeLines: 0 });
   }
 
   update({ hp = 100, maxHp = 100, lives = 4, codeLines = 0 } = {}) {
     const safeMax = maxHp > 0 ? maxHp : 100;
-    const hpPct = Math.max(0, Math.min(100, Math.round((hp / safeMax) * 100)));
-    const codePct = Math.max(0, Math.min(100, Math.round(codeLines)));
+    const clampedHp = Math.max(0, Math.min(safeMax, hp));
+    const clampedCode = Math.max(0, Math.min(100, codeLines));
 
-    this.hpFill.style.width = `${hpPct}%`;
-    this.hpTrack.setAttribute('aria-valuenow', String(Math.round(hp)));
-    this.codeFill.style.width = `${codePct}%`;
-    this.codeTrack.setAttribute('aria-valuenow', String(Math.round(codeLines)));
-    this.livesBadge.textContent = `×${lives}`;
+    if (
+      clampedHp === this.lastHp &&
+      clampedCode === this.lastCode &&
+      lives === this.lastLives
+    ) {
+      return;
+    }
+
+    this.lastHp = clampedHp;
+    this.lastCode = clampedCode;
+    this.lastLives = lives;
+
+    const hpInnerW = HP_BAR_W - 2;
+    const hpW = Math.round((clampedHp / safeMax) * hpInnerW);
+    const codeInnerW = CODE_BAR_W - 1;
+    const codeW = Math.round((clampedCode / 100) * codeInnerW);
+
+    this.fillGfx.clear();
+    if (hpW > 0) {
+      this.fillGfx.fillStyle(0xff5449, 1);
+      this.fillGfx.fillRect(HP_BAR_X, HP_BAR_Y + 2, hpW, 2);
+      this.fillGfx.fillStyle(0xd9261c, 1);
+      this.fillGfx.fillRect(HP_BAR_X, HP_BAR_Y + 4, hpW, HP_BAR_H - 6);
+    }
+    if (codeW > 0) {
+      this.fillGfx.fillStyle(0x5e8bff, 1);
+      this.fillGfx.fillRect(CODE_BAR_X, CODE_BAR_Y + 1, codeW, 1);
+      this.fillGfx.fillStyle(0x2a5be0, 1);
+      this.fillGfx.fillRect(CODE_BAR_X, CODE_BAR_Y + 2, codeW, CODE_BAR_H - 3);
+    }
+
+    this.livesText.setText(`×${lives}`);
   }
 
   destroy() {
-    if (this.el) {
-      this.el.remove();
+    for (const el of this.elements) {
+      if (el && typeof el.destroy === 'function') {
+        el.destroy();
+      }
     }
+    this.elements = [];
   }
 }
