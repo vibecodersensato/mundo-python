@@ -1271,14 +1271,14 @@ export class TestStageScene extends Phaser.Scene {
     if (parsed.checkpoint) {
       const cp = this.collectiblesGroup.create(
         parsed.checkpoint.x + 8,
-        parsed.checkpoint.y + 16,
+        parsed.checkpoint.y + 20,
         'item-bandeira-checkpoint',
         0
       );
       cp.setOrigin(0.2, 1);
       cp.setData('kind', 'ponto-retorno');
-      cp.setDepth(14);
-      cp.body.setSize(16, 30);
+      cp.setDepth(5);
+      cp.body.setSize(16, 46);
       cp.body.setOffset(2, 2);
       cp.setFrame(0);
     }
@@ -1549,7 +1549,7 @@ export class TestStageScene extends Phaser.Scene {
     if (kind === 'ponto-retorno') {
       const cp = activateCheckpoint(this.stageFlow, {
         x: itemSprite.x,
-        y: itemSprite.y
+        y: itemSprite.y - 4
       });
       this.stageFlow = cp.state;
       if (cp.activated) {
@@ -1558,7 +1558,7 @@ export class TestStageScene extends Phaser.Scene {
         }
         this.particles.emit(
           'item-collect',
-          { x: itemSprite.x + 6, y: itemSprite.y - 16 },
+          { x: itemSprite.x + 6, y: itemSprite.y - 30 },
           { visualComfort: this.prefs.confortoVisual }
         );
         this.showFloatingBanner('PONTO DE RETORNO!');

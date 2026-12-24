@@ -130,7 +130,7 @@ export class PreloadScene extends Phaser.Scene {
       'assets/images/itens/item-bandeira-checkpoint.png',
       {
         frameWidth: 32,
-        frameHeight: 32
+        frameHeight: 48
       }
     );
 
