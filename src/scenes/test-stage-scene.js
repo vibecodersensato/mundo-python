@@ -1457,16 +1457,6 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   createStageMarkers(parsed) {
-    if (this.textures.exists('item-bloqueio')) {
-      const startBarrierY = (parsed.start?.y ?? 144) + 19;
-      const leftBarrier = this.add
-        .image(10, startBarrierY, 'item-bloqueio')
-        .setOrigin(0.5, 1)
-        .setScale(0.5)
-        .setDepth(18);
-      this.registerChunkEntity(leftBarrier, 10);
-    }
-
     if (parsed.checkpoint) {
       const cp = this.collectiblesGroup.create(
         parsed.checkpoint.x + 8,
@@ -1674,9 +1664,11 @@ export class TestStageScene extends Phaser.Scene {
     const floorY = this.bossEntity?.getData('originY') ?? 160;
     const items = [];
 
-    for (const edgeX of [left, right]) {
+    // A placa tem ~31px de largura (scale 0.5): desloca para dentro do chão sólido para não flutuar sobre o abismo
+    const placements = [left + 14, right - 12];
+    for (const signX of placements) {
       const sign = this.add
-        .image(edgeX, floorY + 3, 'item-bloqueio')
+        .image(signX, floorY + 3, 'item-bloqueio')
         .setOrigin(0.5, 1)
         .setScale(0.5)
         .setDepth(18);
@@ -2028,6 +2020,13 @@ export class TestStageScene extends Phaser.Scene {
       const pos = getActiveRespawnPosition(this.stageFlow);
       this.syncChunksAroundX(pos.x);
       this.player.respawn(pos.x, pos.y);
+      return;
+    }
+
+    if (this.player.sprite.x <= 10 && !this.bossArenaActive) {
+      this.player.sprite.x = 24;
+      this.player.body.setVelocityX(0);
+      this.openWorldMap();
       return;
     }
 
