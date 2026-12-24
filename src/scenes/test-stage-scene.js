@@ -692,8 +692,8 @@ export class TestStageScene extends Phaser.Scene {
       entity.body.setSize(34, 38);
       entity.body.setOffset(7, 10);
     } else {
-      entity.body.setSize(18, 18);
-      entity.body.setOffset(7, 14);
+      entity.body.setSize(16, 14);
+      entity.body.setOffset(8, 18);
     }
 
     const enemyState = createEnemyState({
