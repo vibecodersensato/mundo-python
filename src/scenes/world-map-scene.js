@@ -1,10 +1,17 @@
 import Phaser from 'phaser';
-import { loadSave } from '../logic/save-storage.js';
+import { loadPrefs, savePrefs } from '../logic/prefs.js';
+import {
+  clearSaveProgress,
+  clearStageProgress,
+  loadSave
+} from '../logic/save-storage.js';
+import { CreditsOverlay } from '../ui/credits-overlay.js';
 import {
   getElementViewportCenter,
   playIrisClose,
   playIrisOpen
 } from '../ui/iris-transition.js';
+import { PauseOverlay } from '../ui/pause-overlay.js';
 import {
   computePolylineLength,
   getNextNodeIndex,
@@ -65,9 +72,11 @@ export class WorldMapScene extends Phaser.Scene {
     this.touchDir = 0;
     this.touchActionPressed = false;
     this.prevPadAction = false;
+    this.prevPadPause = false;
     this.initialNode = 0;
     this.shouldOpenIris = false;
     this.isTransitioning = false;
+    this.menuOpen = false;
     this.animElapsed = 0;
     this.idleElapsed = 0;
     this.facingRight = true;
@@ -86,19 +95,23 @@ export class WorldMapScene extends Phaser.Scene {
     this.touchDir = 0;
     this.touchActionPressed = false;
     this.prevPadAction = false;
+    this.prevPadPause = false;
     this.isTransitioning = false;
+    this.menuOpen = false;
     this.animElapsed = 0;
     this.idleElapsed = 0;
     this.facingRight = true;
     this.lastNormPos = getTrailNodePosition(this.currentNode);
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    this.prefs = loadPrefs(storage);
     this.saveState = loadSave(storage).save;
 
     this.cameras.main.setBackgroundColor('#0d1117');
 
     this.setupKeyboard();
     this.createOverlayHud();
+    this.createMenuOverlays();
     this.placeMarker(getTrailNodePosition(this.currentNode));
     this.updateMarkerSprite({ frame: IDLE_FRAME, inWater: false, facingRight: this.facingRight });
     this.updateNodeLabel();
@@ -133,12 +146,133 @@ export class WorldMapScene extends Phaser.Scene {
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keyA = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.keyD = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+    this.keyEsc = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     this.actionKeys = [
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER),
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z),
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X)
     ];
+  }
+
+  createMenuOverlays() {
+    this.destroyMenuOverlays();
+
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    this.creditsOverlay = new CreditsOverlay({
+      onClose: () => {
+        if (this.menuOpen) {
+          this.syncPauseMenuUi();
+        }
+      }
+    });
+
+    this.pauseOverlay = new PauseOverlay({
+      onResume: () => this.closePauseMenu(),
+      onRestart: () => this.closePauseMenu(),
+      onResetStageProgress: () => {
+        const stageId = getStageIdForTrailNode(this.currentNode);
+        if (!stageId) {
+          this.closePauseMenu();
+          return;
+        }
+        const cleared = clearStageProgress(storage, this.saveState, stageId);
+        this.saveState = cleared.save;
+        this.refreshCompletedChecks();
+        this.updateNodeLabel();
+        this.closePauseMenu();
+      },
+      onResetAllProgress: () => {
+        clearSaveProgress(storage);
+        this.saveState = loadSave(storage).save;
+        this.currentNode = 0;
+        this.targetNode = 0;
+        this.lastNormPos = getTrailNodePosition(0);
+        this.refreshCompletedChecks();
+        this.placeMarker(this.lastNormPos);
+        this.updateNodeLabel();
+        this.closePauseMenu();
+      },
+      onToggleComfort: () => {
+        this.prefs = savePrefs(storage, {
+          ...this.prefs,
+          confortoVisual: !this.prefs.confortoVisual
+        });
+        this.syncPauseMenuUi();
+      },
+      onChangeTouchLayout: (partial) => {
+        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        this.syncPauseMenuUi();
+      },
+      onChangeVolumes: (partial) => {
+        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        this.syncPauseMenuUi();
+      },
+      onOpenMap: () => this.closePauseMenu(),
+      onOpenCredits: () => {
+        if (this.pauseOverlay) {
+          this.pauseOverlay.update({ visible: false });
+        }
+        if (this.creditsOverlay) {
+          this.creditsOverlay.show();
+        }
+      }
+    });
+  }
+
+  destroyMenuOverlays() {
+    if (this.pauseOverlay) {
+      this.pauseOverlay.destroy();
+      this.pauseOverlay = null;
+    }
+    if (this.creditsOverlay) {
+      this.creditsOverlay.destroy();
+      this.creditsOverlay = null;
+    }
+  }
+
+  syncPauseMenuUi() {
+    if (!this.pauseOverlay) {
+      return;
+    }
+    const hasTouch =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)')?.matches ||
+        (navigator?.maxTouchPoints || 0) > 0);
+    this.pauseOverlay.update({
+      visible: this.menuOpen,
+      reason: 'manual',
+      canResume: true,
+      prefs: this.prefs,
+      controlMode: hasTouch ? 'touch' : 'keyboard'
+    });
+  }
+
+  openPauseMenu() {
+    if (this.isTransitioning) {
+      return;
+    }
+    this.menuOpen = true;
+    this.touchDir = 0;
+    this.syncPauseMenuUi();
+  }
+
+  closePauseMenu() {
+    this.menuOpen = false;
+    if (this.creditsOverlay) {
+      this.creditsOverlay.hide();
+    }
+    if (this.pauseOverlay) {
+      this.pauseOverlay.update({ visible: false });
+    }
+  }
+
+  togglePauseMenu() {
+    if (this.menuOpen) {
+      this.closePauseMenu();
+    } else {
+      this.openPauseMenu();
+    }
   }
 
   createOverlayHud() {
@@ -188,42 +322,8 @@ export class WorldMapScene extends Phaser.Scene {
     marker.style.zIndex = '4';
 
     stage.append(mapImg);
-
-    // Checks verdes sobre as bolinhas das fases concluídas
-    const completed = this.saveState?.completedStages || {};
-    for (let nodeIdx = 1; nodeIdx < TRAIL_NODE_COUNT; nodeIdx += 1) {
-      const stageId = getStageIdForTrailNode(nodeIdx);
-      if (!stageId || !completed[stageId]) {
-        continue;
-      }
-      const pt = getTrailNodePosition(nodeIdx);
-      const check = document.createElement('div');
-      check.className = 'world-map-node-check';
-      check.dataset.stageId = stageId;
-      check.setAttribute('aria-label', `Fase ${stageId} concluída`);
-      check.textContent = '✓';
-      check.style.position = 'absolute';
-      check.style.left = `${pt.x * 100}%`;
-      check.style.top = `${pt.y * 100}%`;
-      check.style.transform = 'translate(10%, -110%)';
-      check.style.width = 'clamp(14px, 1.9%, 24px)';
-      check.style.aspectRatio = '1 / 1';
-      check.style.display = 'flex';
-      check.style.alignItems = 'center';
-      check.style.justifyContent = 'center';
-      check.style.fontSize = 'clamp(10px, 1.3vw, 15px)';
-      check.style.fontWeight = '900';
-      check.style.lineHeight = '1';
-      check.style.color = '#ffffff';
-      check.style.backgroundColor = '#16a34a';
-      check.style.border = '2px solid #0d1117';
-      check.style.borderRadius = '999px';
-      check.style.boxShadow = '0 2px 4px rgba(0, 0, 0, 0.5)';
-      check.style.pointerEvents = 'none';
-      check.style.zIndex = '3';
-      stage.appendChild(check);
-    }
-
+    this.stageEl = stage;
+    this.refreshCompletedChecks();
     stage.appendChild(marker);
 
     // Controles e rótulo sobrepostos na viewport
@@ -239,8 +339,11 @@ export class WorldMapScene extends Phaser.Scene {
     controls.style.boxSizing = 'border-box';
 
     const topRow = document.createElement('div');
-    topRow.style.display = 'flex';
-    topRow.style.justifyContent = 'center';
+    topRow.style.display = 'grid';
+    topRow.style.gridTemplateColumns = '1fr auto 1fr';
+    topRow.style.alignItems = 'center';
+
+    const topSpacer = document.createElement('div');
 
     const badge = document.createElement('div');
     badge.id = 'world-map-node-label';
@@ -253,7 +356,29 @@ export class WorldMapScene extends Phaser.Scene {
     badge.style.borderRadius = '6px';
     badge.style.padding = '8px 14px';
     badge.style.textShadow = '0 1px 0 #000';
-    topRow.appendChild(badge);
+
+    const menuBtn = document.createElement('button');
+    menuBtn.type = 'button';
+    menuBtn.id = 'world-map-menu-btn';
+    menuBtn.textContent = '⏸';
+    menuBtn.setAttribute('aria-label', 'Abrir menu de pausa');
+    menuBtn.style.justifySelf = 'end';
+    menuBtn.style.pointerEvents = 'auto';
+    menuBtn.style.minWidth = '44px';
+    menuBtn.style.minHeight = '44px';
+    menuBtn.style.fontSize = '16px';
+    menuBtn.style.color = '#ffffff';
+    menuBtn.style.backgroundColor = 'rgba(24, 27, 39, 0.82)';
+    menuBtn.style.border = '2px solid #f6b94e';
+    menuBtn.style.borderRadius = '8px';
+    menuBtn.style.cursor = 'pointer';
+    menuBtn.style.touchAction = 'manipulation';
+    menuBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      this.togglePauseMenu();
+    });
+
+    topRow.append(topSpacer, badge, menuBtn);
 
     const bottomRow = document.createElement('div');
     bottomRow.style.display = 'flex';
@@ -336,10 +461,54 @@ export class WorldMapScene extends Phaser.Scene {
     this.actionBtnEl = actionBtn;
   }
 
+  refreshCompletedChecks() {
+    if (!this.stageEl) {
+      return;
+    }
+    for (const old of this.stageEl.querySelectorAll('.world-map-node-check')) {
+      old.remove();
+    }
+    const completed = this.saveState?.completedStages || {};
+    for (let nodeIdx = 1; nodeIdx < TRAIL_NODE_COUNT; nodeIdx += 1) {
+      const stageId = getStageIdForTrailNode(nodeIdx);
+      if (!stageId || !completed[stageId]) {
+        continue;
+      }
+      const pt = getTrailNodePosition(nodeIdx);
+      const check = document.createElement('div');
+      check.className = 'world-map-node-check';
+      check.dataset.stageId = stageId;
+      check.setAttribute('aria-label', `Fase ${stageId} concluída`);
+      check.textContent = '✓';
+      check.style.position = 'absolute';
+      check.style.left = `${pt.x * 100}%`;
+      check.style.top = `${pt.y * 100}%`;
+      check.style.transform = 'translate(10%, -110%)';
+      check.style.width = 'clamp(14px, 1.9%, 24px)';
+      check.style.aspectRatio = '1 / 1';
+      check.style.display = 'flex';
+      check.style.alignItems = 'center';
+      check.style.justifyContent = 'center';
+      check.style.fontSize = 'clamp(10px, 1.3vw, 15px)';
+      check.style.fontWeight = '900';
+      check.style.lineHeight = '1';
+      check.style.color = '#ffffff';
+      check.style.backgroundColor = '#16a34a';
+      check.style.border = '2px solid #0d1117';
+      check.style.borderRadius = '999px';
+      check.style.boxShadow = '0 2px 4px rgba(0, 0, 0, 0.5)';
+      check.style.pointerEvents = 'none';
+      check.style.zIndex = '3';
+      this.stageEl.appendChild(check);
+    }
+  }
+
   destroyOverlayHud() {
+    this.destroyMenuOverlays();
     if (this.hudEl) {
       this.hudEl.remove();
       this.hudEl = null;
+      this.stageEl = null;
       this.markerEl = null;
       this.nodeLabelEl = null;
       this.actionBtnEl = null;
@@ -416,6 +585,24 @@ export class WorldMapScene extends Phaser.Scene {
     return 0;
   }
 
+  readPauseJustPressed() {
+    if (this.keyEsc && Phaser.Input.Keyboard.JustDown(this.keyEsc)) {
+      return true;
+    }
+    let padPauseNow = false;
+    const pads = this.input?.gamepad?.gamepads || [];
+    for (const pad of pads) {
+      if (!pad || !pad.connected) continue;
+      if (pad.buttons?.[9]?.pressed) {
+        padPauseNow = true;
+        break;
+      }
+    }
+    const padJustPressed = padPauseNow && !this.prevPadPause;
+    this.prevPadPause = padPauseNow;
+    return padJustPressed;
+  }
+
   readActionJustPressed() {
     if (this.touchActionPressed) {
       this.touchActionPressed = false;
@@ -430,11 +617,7 @@ export class WorldMapScene extends Phaser.Scene {
     const pads = this.input?.gamepad?.gamepads || [];
     for (const pad of pads) {
       if (!pad || !pad.connected) continue;
-      if (
-        pad.buttons?.[0]?.pressed ||
-        pad.buttons?.[1]?.pressed ||
-        pad.buttons?.[9]?.pressed
-      ) {
+      if (pad.buttons?.[0]?.pressed || pad.buttons?.[1]?.pressed) {
         padActionNow = true;
         break;
       }
@@ -485,6 +668,15 @@ export class WorldMapScene extends Phaser.Scene {
 
   update(_time, delta) {
     if (this.isTransitioning) {
+      this.readActionJustPressed();
+      this.readPauseJustPressed();
+      return;
+    }
+    if (this.readPauseJustPressed()) {
+      this.togglePauseMenu();
+      return;
+    }
+    if (this.menuOpen) {
       this.readActionJustPressed();
       return;
     }
