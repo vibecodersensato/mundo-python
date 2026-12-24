@@ -140,6 +140,8 @@ export class PreloadScene extends Phaser.Scene {
       }
     );
 
+    this.load.image('item-bloqueio', 'assets/images/itens/item-bloqueio.png');
+
     for (const name of SCENERY_SPRITES) {
       this.load.image(name, `assets/images/fase1/cenario/${name}.png`);
     }

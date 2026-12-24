@@ -1457,6 +1457,16 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   createStageMarkers(parsed) {
+    if (this.textures.exists('item-bloqueio')) {
+      const startBarrierY = (parsed.start?.y ?? 144) + 19;
+      const leftBarrier = this.add
+        .image(10, startBarrierY, 'item-bloqueio')
+        .setOrigin(0.5, 1)
+        .setScale(0.5)
+        .setDepth(18);
+      this.registerChunkEntity(leftBarrier, 10);
+    }
+
     if (parsed.checkpoint) {
       const cp = this.collectiblesGroup.create(
         parsed.checkpoint.x + 8,
@@ -1662,27 +1672,15 @@ export class TestStageScene extends Phaser.Scene {
     }
     const { left, right } = this.bossArenaBounds;
     const floorY = this.bossEntity?.getData('originY') ?? 160;
-    const graphics = this.add.graphics().setDepth(24);
-    const items = [graphics];
+    const items = [];
 
     for (const edgeX of [left, right]) {
-      graphics.lineStyle(2, 0xf6b94e, 0.75);
-      for (let segY = floorY - 88; segY < floorY; segY += 10) {
-        graphics.lineBetween(edgeX, segY, edgeX, Math.min(floorY, segY + 5));
-      }
-      const badge = this.add
-        .text(edgeX, floorY - 94, '!', {
-          fontFamily: '"Press Start 2P", monospace',
-          fontSize: '7px',
-          color: '#f6b94e',
-          stroke: '#181b27',
-          strokeThickness: 3,
-          backgroundColor: '#181b27'
-        })
+      const sign = this.add
+        .image(edgeX, floorY + 3, 'item-bloqueio')
         .setOrigin(0.5, 1)
-        .setPadding(2, 2, 2, 1)
-        .setDepth(25);
-      items.push(badge);
+        .setScale(0.5)
+        .setDepth(18);
+      items.push(sign);
     }
 
     this.bossLockVisuals = items;
@@ -1714,7 +1712,7 @@ export class TestStageScene extends Phaser.Scene {
     }
 
     if (this.bossLockVisuals && !this.prefs?.confortoVisual) {
-      const pulse = 0.55 + 0.35 * Math.sin(this.parallaxElapsedS * 6);
+      const pulse = 0.85 + 0.15 * Math.sin(this.parallaxElapsedS * 5);
       for (const obj of this.bossLockVisuals) {
         obj.setAlpha(pulse);
       }
