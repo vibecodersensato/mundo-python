@@ -124,9 +124,14 @@ const ENEMY_SPEED_BY_TYPE = Object.freeze({
 export class TestStageScene extends Phaser.Scene {
   constructor() {
     super('TestStageScene');
+    this.stageId = '1-1';
     this.points = 0;
     this.pendingHeadHits = new Set();
     this.parallaxSprites = [];
+  }
+
+  init(data) {
+    this.stageId = typeof data?.stageId === 'string' && data.stageId ? data.stageId : '1-1';
   }
 
   create() {
@@ -162,7 +167,7 @@ export class TestStageScene extends Phaser.Scene {
     this.saveState = saveLoaded.save;
     this.storageAvailable = saveLoaded.available;
     this.pendingPendriveSlots = new Set();
-    this.cachedPendriveCount = getStageProgress(this.saveState, 'fase-teste').pendrives.length;
+    this.cachedPendriveCount = getStageProgress(this.saveState, this.stageId).pendrives.length;
 
     this.combatState = createCombatState({ lives: this.saveState.lives });
     this.itemState = createItemState();
@@ -723,7 +728,7 @@ export class TestStageScene extends Phaser.Scene {
 
   resetCurrentStageProgress() {
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
-    const cleared = clearStageProgress(storage, this.saveState, 'fase-teste');
+    const cleared = clearStageProgress(storage, this.saveState, this.stageId);
     this.saveState = cleared.save;
     this.pendingPendriveSlots = new Set();
     this.cachedPendriveCount = 0;
@@ -1910,7 +1915,7 @@ export class TestStageScene extends Phaser.Scene {
     }
 
     if (Array.isArray(parsed.pendrives)) {
-      const savedSlots = new Set(getStageProgress(this.saveState, 'fase-teste').pendrives);
+      const savedSlots = new Set(getStageProgress(this.saveState, this.stageId).pendrives);
       for (const pdObj of parsed.pendrives) {
         const pd = this.collectiblesGroup.create(
           pdObj.x + 8,
@@ -2485,7 +2490,7 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   getDisplayedPendriveCount() {
-    const saved = getStageProgress(this.saveState, 'fase-teste').pendrives;
+    const saved = getStageProgress(this.saveState, this.stageId).pendrives;
     const union = new Set([...saved, ...this.pendingPendriveSlots]);
     return union.size;
   }
@@ -2533,14 +2538,14 @@ export class TestStageScene extends Phaser.Scene {
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     const committed = commitStageCompletion(storage, this.saveState, {
-      stageId: 'fase-teste',
+      stageId: this.stageId,
       score: score.total,
       collectedSlots: Array.from(this.pendingPendriveSlots),
       lives: this.combatState.lives,
       codeLines: this.stageFlow.codeLines
     });
     this.saveState = committed.save;
-    const savedCount = getStageProgress(this.saveState, 'fase-teste').pendrives.length;
+    const savedCount = getStageProgress(this.saveState, this.stageId).pendrives.length;
 
     if (this.healthHud) {
       this.healthHud.update({
@@ -2564,7 +2569,7 @@ export class TestStageScene extends Phaser.Scene {
           pendrivesSaved: savedCount,
           bestScore: committed.bestScore,
           isNewBest: committed.isNewBest,
-          tip: getPythonTipForStage('fase-teste')
+          tip: getPythonTipForStage(this.stageId)
         });
       }
     };
@@ -2577,7 +2582,7 @@ export class TestStageScene extends Phaser.Scene {
       this.player.playExtraAnim('professor-celebrate');
       this.physics.world.pause();
 
-      this.showFloatingBanner('FASE CONCLUÍDA!');
+      this.showFloatingBanner(`FASE ${this.stageId} CONCLUÍDA!`);
 
       // Cumprimento vulcano (~0,57s) + 1s aguardando -> depois sai andando para fora do cenário
       this.time.delayedCall(1550, () => {

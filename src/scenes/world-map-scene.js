@@ -15,6 +15,10 @@ const MIN_TRAVEL_SEC = 0.22;
 const STICK_DEADZONE = 0.5;
 const MARKER_SIZE = 8;
 
+const PLAYABLE_NODES = Object.freeze({
+  1: Object.freeze({ stageId: '1-1', label: 'JOGAR 1-1' })
+});
+
 export class WorldMapScene extends Phaser.Scene {
   constructor() {
     super('WorldMapScene');
@@ -25,14 +29,22 @@ export class WorldMapScene extends Phaser.Scene {
     this.moveDuration = MIN_TRAVEL_SEC;
     this.activeSegment = [];
     this.touchDir = 0;
+    this.touchActionPressed = false;
+    this.prevPadAction = false;
     this.mapRect = { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT };
   }
 
+  init(data) {
+    this.initialNode = Number.isInteger(data?.node) ? data.node : 0;
+  }
+
   create() {
-    this.currentNode = 0;
-    this.targetNode = 0;
+    this.currentNode = this.initialNode ?? 0;
+    this.targetNode = this.currentNode;
     this.isMoving = false;
     this.touchDir = 0;
+    this.touchActionPressed = false;
+    this.prevPadAction = false;
 
     this.cameras.main.setBackgroundColor('#0d1117');
 
@@ -77,11 +89,18 @@ export class WorldMapScene extends Phaser.Scene {
       this.cursors = null;
       this.keyA = null;
       this.keyD = null;
+      this.actionKeys = [];
       return;
     }
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keyA = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.keyD = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+    this.actionKeys = [
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X)
+    ];
   }
 
   createOverlayHud() {
@@ -164,12 +183,36 @@ export class WorldMapScene extends Phaser.Scene {
     const leftBtn = makeArrowButton('←', 'Ir para o ponto anterior', -1);
     const rightBtn = makeArrowButton('→', 'Ir para o próximo ponto', 1);
 
-    bottomRow.append(leftBtn, rightBtn);
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.id = 'world-map-action-btn';
+    actionBtn.textContent = 'JOGAR 1-1';
+    actionBtn.style.pointerEvents = 'auto';
+    actionBtn.style.minHeight = '50px';
+    actionBtn.style.padding = '0 18px';
+    actionBtn.style.fontFamily = '"Press Start 2P", monospace';
+    actionBtn.style.fontSize = '11px';
+    actionBtn.style.color = '#0d1117';
+    actionBtn.style.backgroundColor = '#f6b94e';
+    actionBtn.style.border = '2px solid #0d1117';
+    actionBtn.style.borderRadius = '10px';
+    actionBtn.style.cursor = 'pointer';
+    actionBtn.style.touchAction = 'manipulation';
+    actionBtn.style.userSelect = 'none';
+    actionBtn.style.boxShadow = '0 3px 0 #0d1117';
+    actionBtn.hidden = true;
+    actionBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      this.touchActionPressed = true;
+    });
+
+    bottomRow.append(leftBtn, actionBtn, rightBtn);
     hud.append(topRow, bottomRow);
     root.appendChild(hud);
 
     this.hudEl = hud;
     this.nodeLabelEl = badge;
+    this.actionBtnEl = actionBtn;
   }
 
   destroyOverlayHud() {
@@ -177,6 +220,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.hudEl.remove();
       this.hudEl = null;
       this.nodeLabelEl = null;
+      this.actionBtnEl = null;
     }
     const stale = document.getElementById('world-map-hud');
     if (stale) {
@@ -187,6 +231,13 @@ export class WorldMapScene extends Phaser.Scene {
   updateNodeLabel() {
     if (this.nodeLabelEl) {
       this.nodeLabelEl.textContent = getTrailNodeLabel(this.currentNode);
+    }
+    if (this.actionBtnEl) {
+      const playable = !this.isMoving ? PLAYABLE_NODES[this.currentNode] : null;
+      this.actionBtnEl.hidden = !playable;
+      if (playable) {
+        this.actionBtnEl.textContent = playable.label;
+      }
     }
   }
 
@@ -231,6 +282,34 @@ export class WorldMapScene extends Phaser.Scene {
     return 0;
   }
 
+  readActionJustPressed() {
+    if (this.touchActionPressed) {
+      this.touchActionPressed = false;
+      return true;
+    }
+
+    if (this.actionKeys?.some((key) => Phaser.Input.Keyboard.JustDown(key))) {
+      return true;
+    }
+
+    let padActionNow = false;
+    const pads = this.input?.gamepad?.gamepads || [];
+    for (const pad of pads) {
+      if (!pad || !pad.connected) continue;
+      if (
+        pad.buttons?.[0]?.pressed ||
+        pad.buttons?.[1]?.pressed ||
+        pad.buttons?.[9]?.pressed
+      ) {
+        padActionNow = true;
+        break;
+      }
+    }
+    const padJustPressed = padActionNow && !this.prevPadAction;
+    this.prevPadAction = padActionNow;
+    return padJustPressed;
+  }
+
   tryStartMove(direction) {
     const next = getNextNodeIndex(this.currentNode, direction);
     if (next === this.currentNode) {
@@ -243,16 +322,33 @@ export class WorldMapScene extends Phaser.Scene {
     this.moveElapsed = 0;
     this.moveDuration = Math.max(MIN_TRAVEL_SEC, length / TRAIL_SPEED_NORM_PER_SEC);
     this.isMoving = true;
+    this.updateNodeLabel();
+  }
+
+  tryEnterCurrentNodeStage() {
+    const playable = PLAYABLE_NODES[this.currentNode];
+    if (!playable) {
+      return;
+    }
+    this.destroyOverlayHud();
+    this.scene.start('TestStageScene', { stageId: playable.stageId });
   }
 
   update(_time, delta) {
     if (!this.isMoving) {
+      if (this.readActionJustPressed()) {
+        this.tryEnterCurrentNodeStage();
+        return;
+      }
       const dir = this.readDirectionInput();
       if (dir !== 0) {
         this.tryStartMove(dir);
       }
       return;
     }
+
+    // Consome borda de ação durante deslocamento para não disparar ao chegar
+    this.readActionJustPressed();
 
     this.moveElapsed += Math.max(0, delta || 0) / 1000;
     const t = Math.min(1, this.moveElapsed / this.moveDuration);
