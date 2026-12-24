@@ -7,6 +7,7 @@ import {
   clampNodeIndex,
   computePolylineLength,
   getNextNodeIndex,
+  getTrailNodeIndexForStage,
   getTrailNodeLabel,
   getTrailNodePosition,
   getTrailSegmentPoints,
@@ -29,6 +30,9 @@ describe('world map trail navigation logic', () => {
     expect(getTrailNodeLabel(0)).toBe('0 · Casa');
     expect(getTrailNodeLabel(1)).toBe('1 · Fase 1-1');
     expect(getTrailNodeLabel(8)).toBe('8 · Fase 4-2');
+    expect(getTrailNodeIndexForStage('1-1')).toBe(1);
+    expect(getTrailNodeIndexForStage('4-2')).toBe(8);
+    expect(getTrailNodeIndexForStage('desconhecida')).toBe(0);
     expect(clampNodeIndex(-5)).toBe(0);
     expect(clampNodeIndex(99)).toBe(8);
   });

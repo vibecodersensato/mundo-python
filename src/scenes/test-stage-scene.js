@@ -92,6 +92,7 @@ import {
   STORAGE_UNAVAILABLE_WARNING
 } from '../logic/save-storage.js';
 import { getPythonTipForStage } from '../logic/world-catalog.js';
+import { getTrailNodeIndexForStage } from '../logic/world-map-trail.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
@@ -2502,16 +2503,11 @@ export class TestStageScene extends Phaser.Scene {
     if (this.pauseOverlay) {
       this.pauseOverlay.update({ visible: false });
     }
-    if (!this.stageCompleted) {
-      this.pauseState = addPauseReason(this.pauseState, 'manual');
-      this.syncPauseUi();
-      if (this.pauseOverlay) {
-        this.pauseOverlay.update({ visible: false });
-      }
-    }
     if (this.worldMapOverlay) {
-      this.worldMapOverlay.show({ save: this.saveState });
+      this.worldMapOverlay.hide();
     }
+    const returnNode = getTrailNodeIndexForStage(this.stageId);
+    this.scene.start('WorldMapScene', { node: returnNode });
   }
 
   closeWorldMap() {
