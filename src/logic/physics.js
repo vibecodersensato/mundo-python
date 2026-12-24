@@ -17,7 +17,7 @@ export const JUMP_BUFFER_S = 0.1;
 
 export const PLAYER_HITBOX = Object.freeze({
   width: 12,
-  height: 16
+  height: 26
 });
 
 export function createMovementState() {
