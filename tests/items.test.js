@@ -109,7 +109,7 @@ describe('special items logic', () => {
     expect(res.defeated).toBe(false);
     expect(res.enemyState.hp).toBe(boss.hp);
 
-    const combat = createCombatState({ lives: 5 });
+    const combat = createCombatState({ lives: 5, hp: 25 });
     const items = { ...createItemState(), keyboardAmmo: 7 };
     const died = resolvePlayerHit(combat, items);
     expect(died.lifeLost).toBe(true);

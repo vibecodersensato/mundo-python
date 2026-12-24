@@ -4,11 +4,15 @@ export const COMBO_POINTS = Object.freeze([100, 200, 400, 800]);
 export const INVINCIBILITY_DURATION_S = 2;
 export const BLINK_HALF_PERIOD_S = 0.2; // 2.5 Hz (<= 3 Hz)
 export const STOMP_BOUNCE_VELOCITY = 220;
-export const INITIAL_TEST_LIVES = 5;
+export const INITIAL_TEST_LIVES = 4;
+export const MAX_HP = 100;
+export const ENEMY_HIT_DAMAGE = 25;
 
-export function createCombatState({ lives = INITIAL_TEST_LIVES } = {}) {
+export function createCombatState({ lives = INITIAL_TEST_LIVES, hp = MAX_HP } = {}) {
   return {
     lives,
+    hp,
+    maxHp: MAX_HP,
     comboCount: 0,
     invincibilityTimer: 0,
     blinkElapsed: 0
@@ -108,13 +112,14 @@ export function resetCombo(combatState) {
   };
 }
 
-export function resolvePlayerHit(combatState, itemState) {
+export function resolvePlayerHit(combatState, itemState, damage = ENEMY_HIT_DAMAGE) {
   if (combatState.invincibilityTimer > 0) {
     return {
       ignored: true,
       badgeAbsorbed: false,
       lifeLost: false,
       stageReset: false,
+      damageDealt: 0,
       combatState,
       itemState
     };
@@ -126,6 +131,7 @@ export function resolvePlayerHit(combatState, itemState) {
       badgeAbsorbed: true,
       lifeLost: false,
       stageReset: false,
+      damageDealt: 0,
       combatState: {
         ...combatState,
         invincibilityTimer: INVINCIBILITY_DURATION_S,
@@ -138,15 +144,38 @@ export function resolvePlayerHit(combatState, itemState) {
     };
   }
 
+  const currentHp = typeof combatState.hp === 'number' ? combatState.hp : MAX_HP;
+  const nextHp = Math.max(0, currentHp - damage);
+
+  if (nextHp > 0) {
+    return {
+      ignored: false,
+      badgeAbsorbed: false,
+      lifeLost: false,
+      stageReset: false,
+      damageDealt: damage,
+      combatState: {
+        ...combatState,
+        hp: nextHp,
+        comboCount: 0,
+        invincibilityTimer: INVINCIBILITY_DURATION_S,
+        blinkElapsed: 0
+      },
+      itemState
+    };
+  }
+
   const nextLives = Math.max(0, combatState.lives - 1);
   return {
     ignored: false,
     badgeAbsorbed: false,
     lifeLost: true,
     stageReset: nextLives <= 0,
+    damageDealt: damage,
     combatState: {
       ...combatState,
       lives: nextLives,
+      hp: nextLives > 0 ? MAX_HP : 0,
       comboCount: 0,
       invincibilityTimer: INVINCIBILITY_DURATION_S,
       blinkElapsed: 0
@@ -169,6 +198,7 @@ export function resolvePitFall(combatState, itemState) {
     combatState: {
       ...combatState,
       lives: nextLives,
+      hp: nextLives > 0 ? MAX_HP : 0,
       comboCount: 0,
       invincibilityTimer: 0,
       blinkElapsed: 0

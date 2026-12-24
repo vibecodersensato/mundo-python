@@ -1,4 +1,4 @@
-export const INITIAL_LIVES = 5;
+export const INITIAL_LIVES = 4;
 export const MAX_LIVES = 9;
 export const LINES_PER_LIFE = 100;
 export const STAGE_DURATION_S = 300;

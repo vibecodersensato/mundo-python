@@ -497,3 +497,94 @@ body {
   color: var(--color-on-surface);
   font-size: 16px;
 }
+
+.health-hud {
+  position: fixed;
+  top: max(var(--space-sm), env(safe-area-inset-top));
+  left: max(var(--space-md), env(safe-area-inset-left));
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.health-hud__portrait {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  background-color: #202331;
+  border: 3px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 2px #181b27, 3px 3px 0 rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.health-hud__portrait-img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.health-hud__lives {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  padding: 1px 3px;
+  background-color: rgba(24, 27, 39, 0.92);
+  color: var(--color-primary);
+  font-family: var(--font-arcade);
+  font-size: 8px;
+  line-height: 1;
+  border-radius: 2px;
+}
+
+.health-hud__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: -2px;
+}
+
+.health-hud__hp-track {
+  width: 152px;
+  height: 20px;
+  background-color: #eff0ff;
+  border: 3px solid var(--color-primary);
+  border-left: none;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.health-hud__hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(180deg, #ff5449 0%, #d9261c 100%);
+  transition: width 140ms ease-out;
+}
+
+.health-hud__code-track {
+  width: 108px;
+  height: 11px;
+  background-color: #202331;
+  border: 2px solid #434654;
+  border-left: none;
+  border-radius: 0 var(--radius-sm) 6px 0;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+.health-hud__code-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(180deg, #5e8bff 0%, #2a5be0 100%);
+  transition: width 140ms ease-out;
+}

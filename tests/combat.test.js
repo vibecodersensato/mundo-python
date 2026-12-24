@@ -99,12 +99,23 @@ describe('combat logic', () => {
     expect(combat.invincibilityTimer).toBe(0);
     expect(transitions / 2 / 2).toBeLessThanOrEqual(3);
 
-    // Sem crachá, perde 1 vida e perde o teclado
+    // Sem crachá, primeiro golpe tira 25 HP (100 -> 75) sem perder vida ainda
     const hitWithoutBadge = resolvePlayerHit(combat, items);
-    expect(hitWithoutBadge.lifeLost).toBe(true);
-    expect(hitWithoutBadge.combatState.lives).toBe(4);
-    expect(hitWithoutBadge.itemState.keyboardAmmo).toBe(0);
+    expect(hitWithoutBadge.lifeLost).toBe(false);
+    expect(hitWithoutBadge.combatState.hp).toBe(75);
+    expect(hitWithoutBadge.combatState.lives).toBe(5);
     expect(hitWithoutBadge.combatState.invincibilityTimer).toBe(INVINCIBILITY_DURATION_S);
+
+    // Quando HP chega a 0 (ex.: 25 HP -> 0), perde 1 vida, perde teclado e restaura 100 HP
+    const lethalHit = resolvePlayerHit(
+      { ...hitWithoutBadge.combatState, hp: 25, invincibilityTimer: 0 },
+      items
+    );
+    expect(lethalHit.lifeLost).toBe(true);
+    expect(lethalHit.combatState.lives).toBe(4);
+    expect(lethalHit.combatState.hp).toBe(100);
+    expect(lethalHit.itemState.keyboardAmmo).toBe(0);
+    expect(lethalHit.combatState.invincibilityTimer).toBe(INVINCIBILITY_DURATION_S);
   });
 
   it('tira 1 vida imediatamente ao cair no buraco mesmo com crachá ou invencibilidade', () => {
