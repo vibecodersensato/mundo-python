@@ -24,6 +24,8 @@ const MAP_IMAGE_SRC = 'assets/images/mapa/mapa-mundo.webp';
 const PLAYER_SPRITE_SRC = 'assets/images/mapa/professor-pequeno.png';
 const SPRITE_FRAME_COUNT = 6;
 const SPRITE_FPS = 10;
+const IDLE_FRAME = 1;
+const BREATH_SPEED_RAD_PER_SEC = 3.2;
 
 // Mantém a imagem já decodificada em memória para retorno instantâneo ao mapa
 let cachedMapImageEl = null;
@@ -67,6 +69,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.shouldOpenIris = false;
     this.isTransitioning = false;
     this.animElapsed = 0;
+    this.idleElapsed = 0;
     this.facingRight = true;
     this.lastNormPos = null;
   }
@@ -85,6 +88,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.prevPadAction = false;
     this.isTransitioning = false;
     this.animElapsed = 0;
+    this.idleElapsed = 0;
     this.facingRight = true;
     this.lastNormPos = getTrailNodePosition(this.currentNode);
 
@@ -96,6 +100,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.setupKeyboard();
     this.createOverlayHud();
     this.placeMarker(getTrailNodePosition(this.currentNode));
+    this.updateMarkerSprite({ frame: IDLE_FRAME, inWater: false, facingRight: this.facingRight });
     this.updateNodeLabel();
 
     if (this.shouldOpenIris) {
@@ -369,15 +374,22 @@ export class WorldMapScene extends Phaser.Scene {
     this.markerEl.style.top = `${normPos.y * 100}%`;
   }
 
-  updateMarkerSprite({ frame = 0, inWater = false, facingRight = true } = {}) {
+  updateMarkerSprite({
+    frame = IDLE_FRAME,
+    inWater = false,
+    facingRight = true,
+    scaleX = 1,
+    scaleY = 1
+  } = {}) {
     if (!this.markerEl) {
       return;
     }
     const safeFrame = Math.max(0, Math.min(SPRITE_FRAME_COUNT - 1, frame));
     const posX = (safeFrame / (SPRITE_FRAME_COUNT - 1)) * 100;
     const posY = inWater ? 100 : 0;
+    const flipX = facingRight ? 1 : -1;
     this.markerEl.style.backgroundPosition = `${posX}% ${posY}%`;
-    this.markerEl.style.transform = `translate(-50%, -88%) scaleX(${facingRight ? 1 : -1})`;
+    this.markerEl.style.transform = `translate(-50%, -88%) scale(${flipX * scaleX}, ${scaleY})`;
   }
 
   readDirectionInput() {
@@ -477,6 +489,16 @@ export class WorldMapScene extends Phaser.Scene {
       return;
     }
     if (!this.isMoving) {
+      this.idleElapsed += Math.max(0, delta || 0) / 1000;
+      const breath = Math.sin(this.idleElapsed * BREATH_SPEED_RAD_PER_SEC);
+      this.updateMarkerSprite({
+        frame: IDLE_FRAME,
+        inWater: false,
+        facingRight: this.facingRight,
+        scaleX: 1 - breath * 0.02,
+        scaleY: 1 + breath * 0.045
+      });
+
       if (this.readActionJustPressed()) {
         this.tryEnterCurrentNodeStage();
         return;
@@ -518,11 +540,12 @@ export class WorldMapScene extends Phaser.Scene {
       this.isMoving = false;
       this.activeSegment = [];
       this.animElapsed = 0;
+      this.idleElapsed = 0;
       const finalPos = getTrailNodePosition(this.currentNode);
       this.lastNormPos = finalPos;
       this.placeMarker(finalPos);
       this.updateMarkerSprite({
-        frame: 0,
+        frame: IDLE_FRAME,
         inWater: false,
         facingRight: this.facingRight
       });
