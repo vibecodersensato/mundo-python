@@ -98,6 +98,12 @@ import { ParticleRenderer } from '../objects/particle-renderer.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
 import { Player } from '../objects/player.js';
 import { CreditsOverlay } from '../ui/credits-overlay.js';
+import {
+  getPhaserPointViewportCenter,
+  holdIrisClosed,
+  playIrisClose,
+  playIrisOpen
+} from '../ui/iris-transition.js';
 import { showLoadError } from '../ui/error-overlay.js';
 import { HealthHud } from '../ui/health-hud.js';
 import { NoticeBanner } from '../ui/notice-banner.js';
@@ -126,6 +132,8 @@ export class TestStageScene extends Phaser.Scene {
   constructor() {
     super('TestStageScene');
     this.stageId = '1-1';
+    this.shouldOpenIris = false;
+    this.isTransitioningToMap = false;
     this.points = 0;
     this.pendingHeadHits = new Set();
     this.parallaxSprites = [];
@@ -133,6 +141,8 @@ export class TestStageScene extends Phaser.Scene {
 
   init(data) {
     this.stageId = typeof data?.stageId === 'string' && data.stageId ? data.stageId : '1-1';
+    this.shouldOpenIris = Boolean(data?.irisOpen);
+    this.isTransitioningToMap = false;
   }
 
   create() {
@@ -620,6 +630,20 @@ export class TestStageScene extends Phaser.Scene {
     this.physics.world.on('worldstep', this.onWorldStep);
     this.events.once('shutdown', this.cleanup, this);
     this.events.once('destroy', this.cleanup, this);
+
+    if (this.shouldOpenIris) {
+      holdIrisClosed();
+      requestAnimationFrame(() => {
+        const px = this.player?.sprite?.x ?? 0;
+        const py = (this.player?.sprite?.y ?? 0) - 12;
+        const center = getPhaserPointViewportCenter(this, px, py);
+        playIrisOpen({
+          x: center.x,
+          y: center.y,
+          durationMs: 420
+        });
+      });
+    }
   }
 
   update(_time, delta) {
@@ -2497,6 +2521,10 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   openWorldMap() {
+    if (this.isTransitioningToMap) {
+      return;
+    }
+    this.isTransitioningToMap = true;
     if (this.summaryOverlay) {
       this.summaryOverlay.hide();
     }
@@ -2506,8 +2534,18 @@ export class TestStageScene extends Phaser.Scene {
     if (this.worldMapOverlay) {
       this.worldMapOverlay.hide();
     }
+    const px = this.player?.sprite?.x ?? 0;
+    const py = (this.player?.sprite?.y ?? 0) - 12;
+    const center = getPhaserPointViewportCenter(this, px, py);
     const returnNode = getTrailNodeIndexForStage(this.stageId);
-    this.scene.start('WorldMapScene', { node: returnNode });
+    playIrisClose({
+      x: center.x,
+      y: center.y,
+      durationMs: 420,
+      onComplete: () => {
+        this.scene.start('WorldMapScene', { node: returnNode, irisOpen: true });
+      }
+    });
   }
 
   closeWorldMap() {

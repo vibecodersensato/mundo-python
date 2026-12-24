@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
 import {
+  getElementViewportCenter,
+  playIrisClose,
+  playIrisOpen
+} from '../ui/iris-transition.js';
+import {
   computePolylineLength,
   getNextNodeIndex,
   getTrailNodeLabel,
@@ -52,10 +57,13 @@ export class WorldMapScene extends Phaser.Scene {
     this.touchActionPressed = false;
     this.prevPadAction = false;
     this.initialNode = 0;
+    this.shouldOpenIris = false;
+    this.isTransitioning = false;
   }
 
   init(data) {
     this.initialNode = Number.isInteger(data?.node) ? data.node : 0;
+    this.shouldOpenIris = Boolean(data?.irisOpen);
   }
 
   create() {
@@ -65,6 +73,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.touchDir = 0;
     this.touchActionPressed = false;
     this.prevPadAction = false;
+    this.isTransitioning = false;
 
     this.cameras.main.setBackgroundColor('#0d1117');
 
@@ -72,6 +81,21 @@ export class WorldMapScene extends Phaser.Scene {
     this.createOverlayHud();
     this.placeMarker(getTrailNodePosition(this.currentNode));
     this.updateNodeLabel();
+
+    if (this.shouldOpenIris) {
+      this.isTransitioning = true;
+      requestAnimationFrame(() => {
+        const center = getElementViewportCenter(this.markerEl);
+        playIrisOpen({
+          x: center.x,
+          y: center.y,
+          durationMs: 420,
+          onComplete: () => {
+            this.isTransitioning = false;
+          }
+        });
+      });
+    }
 
     this.events.once('shutdown', () => this.destroyOverlayHud());
     this.events.once('destroy', () => this.destroyOverlayHud());
@@ -354,15 +378,34 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   tryEnterCurrentNodeStage() {
+    if (this.isTransitioning) {
+      return;
+    }
     const playable = PLAYABLE_NODES[this.currentNode];
     if (!playable) {
       return;
     }
-    this.destroyOverlayHud();
-    this.scene.start('TestStageScene', { stageId: playable.stageId });
+    this.isTransitioning = true;
+    const center = getElementViewportCenter(this.markerEl);
+    playIrisClose({
+      x: center.x,
+      y: center.y,
+      durationMs: 420,
+      onComplete: () => {
+        this.destroyOverlayHud();
+        this.scene.start('TestStageScene', {
+          stageId: playable.stageId,
+          irisOpen: true
+        });
+      }
+    });
   }
 
   update(_time, delta) {
+    if (this.isTransitioning) {
+      this.readActionJustPressed();
+      return;
+    }
     if (!this.isMoving) {
       if (this.readActionJustPressed()) {
         this.tryEnterCurrentNodeStage();
