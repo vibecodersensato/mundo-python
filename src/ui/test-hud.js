@@ -16,6 +16,9 @@ export class TestHud {
     this.linesEl = document.createElement('span');
     this.linesEl.className = 'hud-bar__accent';
 
+    this.pendrivesEl = document.createElement('span');
+    this.pendrivesEl.className = 'hud-bar__accent';
+
     this.pointsEl = document.createElement('span');
     this.pointsEl.className = 'hud-bar__accent';
 
@@ -63,6 +66,7 @@ export class TestHud {
     this.el.append(
       this.livesEl,
       this.linesEl,
+      this.pendrivesEl,
       this.pointsEl,
       this.timerEl,
       this.comboEl,
@@ -80,6 +84,7 @@ export class TestHud {
     this.update({
       lives: 5,
       codeLines: 0,
+      pendrivesCount: 0,
       points: 0,
       remainingSeconds: 300,
       comboCount: 0,
@@ -94,6 +99,7 @@ export class TestHud {
   update({
     lives = 5,
     codeLines = 0,
+    pendrivesCount = 0,
     points = 0,
     remainingSeconds = 300,
     comboCount = 0,
@@ -105,6 +111,7 @@ export class TestHud {
   } = {}) {
     this.livesEl.textContent = `VIDAS ${lives}`;
     this.linesEl.textContent = `LINHAS ${String(codeLines).padStart(2, '0')}/100`;
+    this.pendrivesEl.textContent = `PENDRIVES ${pendrivesCount}/3`;
     this.pointsEl.textContent = `PTS ${String(points).padStart(4, '0')}`;
     this.timerEl.textContent = `TEMPO ${Math.max(0, Math.ceil(remainingSeconds))}s`;
 

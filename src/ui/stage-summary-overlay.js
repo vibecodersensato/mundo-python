@@ -67,15 +67,18 @@ export class StageSummaryOverlay {
     this.listEl.append(dt, dd);
   }
 
-  show(score) {
+  show(score, { pendrivesSaved = 0, bestScore = null, isNewBest = false } = {}) {
     this.listEl.innerHTML = '';
     this.addRow('Linhas de código', `${score.codeLinesPoints}`);
     this.addRow('Blocos quebrados', `${score.blocksPoints}`);
     this.addRow('Inimigos', `${score.enemiesPoints}`);
-    this.addRow('Pendrives', `${score.pendrivesPoints}`);
+    this.addRow(`Pendrives (${pendrivesSaved}/3)`, `${score.pendrivesPoints}`);
     this.addRow('Chefe', `${score.bossPoints}`);
     this.addRow(`Bônus de tempo (${score.remainingSeconds}s)`, `${score.timeBonusPoints}`);
     this.addRow('TOTAL', `${score.total} PTS`, true);
+    if (bestScore !== null) {
+      this.addRow(isNewBest ? 'NOVO RECORDE!' : 'Melhor pontuação', `${bestScore} PTS`, isNewBest);
+    }
     this.backdrop.hidden = false;
     this.playAgainBtn.focus();
   }
