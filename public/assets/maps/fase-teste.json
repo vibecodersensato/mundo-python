@@ -3506,12 +3506,51 @@
           "height": 16,
           "visible": true,
           "properties": []
+        },
+        {
+          "id": 74,
+          "name": "pendrive-1",
+          "type": "pendrive",
+          "x": 848,
+          "y": 40,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "slot", "type": "int", "value": 1 }
+          ]
+        },
+        {
+          "id": 75,
+          "name": "pendrive-2",
+          "type": "pendrive",
+          "x": 2096,
+          "y": 72,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "slot", "type": "int", "value": 2 }
+          ]
+        },
+        {
+          "id": 76,
+          "name": "pendrive-3",
+          "type": "pendrive",
+          "x": 2752,
+          "y": 52,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            { "name": "slot", "type": "int", "value": 3 }
+          ]
         }
       ]
     }
   ],
   "nextlayerid": 3,
-  "nextobjectid": 74,
+  "nextobjectid": 77,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.11.0",
