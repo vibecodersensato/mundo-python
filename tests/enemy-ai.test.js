@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { canEnemyChase, stepEnemyAi } from '../src/logic/enemy-ai.js';
+
+describe('enemy-ai', () => {
+  it('patrulha dentro do alcance quando o jogador está longe', () => {
+    const res = stepEnemyAi({
+      enemyType: 'comum',
+      enemyX: 100,
+      enemyY: 160,
+      originX: 150,
+      patrolRange: 48,
+      baseSpeed: 36,
+      dir: -1,
+      chasing: false,
+      playerX: 400,
+      playerY: 160
+    });
+
+    expect(res.chasing).toBe(false);
+    expect(res.dir).toBe(1);
+    expect(res.velocityX).toBe(36);
+  });
+
+  it('entra em perseguição mais rápida e ignora o limite da patrulha perto do jogador', () => {
+    const res = stepEnemyAi({
+      enemyType: 'comum',
+      enemyX: 250,
+      enemyY: 160,
+      originX: 100,
+      patrolRange: 48,
+      baseSpeed: 36,
+      dir: -1,
+      chasing: false,
+      playerX: 330,
+      playerY: 160
+    });
+
+    expect(res.chasing).toBe(true);
+    expect(res.dir).toBe(1);
+    expect(res.speed).toBeGreaterThan(36);
+    expect(res.velocityX).toBe(res.speed);
+  });
+
+  it('não persegue chefe nem janela pop-up', () => {
+    expect(canEnemyChase('chefe-teste')).toBe(false);
+    expect(canEnemyChase('popup')).toBe(false);
+    expect(canEnemyChase('comum')).toBe(true);
+    expect(canEnemyChase('bug-mae')).toBe(true);
+  });
+
+  it('mantém perseguição até o jogador sair da distância de perda de foco', () => {
+    const res = stepEnemyAi({
+      enemyType: 'elefante',
+      enemyX: 100,
+      enemyY: 160,
+      originX: 100,
+      patrolRange: 48,
+      baseSpeed: 28,
+      dir: 1,
+      chasing: true,
+      playerX: 250,
+      playerY: 160
+    });
+
+    expect(res.chasing).toBe(true);
+    expect(res.dir).toBe(1);
+  });
+});

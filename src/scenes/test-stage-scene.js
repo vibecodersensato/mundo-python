@@ -29,6 +29,7 @@ import {
   stepInvincibility,
   STOMP_BOUNCE_VELOCITY
 } from '../logic/combat.js';
+import { stepEnemyAi } from '../logic/enemy-ai.js';
 import { createIdleState, stepIdleState } from '../logic/idle-actions.js';
 import {
   hasSampleActivity
@@ -777,6 +778,7 @@ export class TestStageScene extends Phaser.Scene {
     entity.setData('originY', y);
     entity.setData('patrolRange', patrolRange);
     entity.setData('dir', -1);
+    entity.setData('chasing', false);
     entity.setData('speed', ENEMY_SPEED_BY_TYPE[type] || 34);
     entity.setData('guardTimer', 0);
 
@@ -800,6 +802,11 @@ export class TestStageScene extends Phaser.Scene {
       }
       const enemyState = entity.getData('enemyState');
       if (!enemyState || enemyState.defeated) {
+        continue;
+      }
+
+      if (entity.y > this.parsedMap.heightPx + 32) {
+        entity.destroy();
         continue;
       }
 
@@ -877,18 +884,41 @@ export class TestStageScene extends Phaser.Scene {
         entity.setY(nextY);
       }
 
-      if (entity.body.blocked.left) {
-        dir = 1;
-      } else if (entity.body.blocked.right) {
-        dir = -1;
-      } else if (entity.x <= originX - patrolRange) {
-        dir = 1;
-      } else if (entity.x >= originX + patrolRange) {
-        dir = -1;
+      const prevChasing = Boolean(entity.getData('chasing'));
+      const playerX = this.player?.sprite?.x ?? entity.x;
+      const playerY = this.player?.sprite?.y ?? entity.y;
+      const ai = stepEnemyAi({
+        enemyType: enemyState.type,
+        enemyX: entity.x,
+        enemyY: entity.y,
+        originX,
+        patrolRange,
+        baseSpeed: speed,
+        dir,
+        chasing: prevChasing,
+        blockedLeft: Boolean(entity.body.blocked.left),
+        blockedRight: Boolean(entity.body.blocked.right),
+        playerX,
+        playerY
+      });
+
+      if (ai.chasing !== prevChasing) {
+        entity.setData('chasing', ai.chasing);
+        if (entity.anims) {
+          entity.anims.timeScale = ai.chasing ? 1.4 : 1;
+        }
+        if (ai.chasing) {
+          entity.setTint(enemyState.type === 'bug-mae' ? 0xff7088 : 0xffb0a0);
+        } else if (enemyState.type === 'bug-mae') {
+          entity.setTint(0xffb3c6);
+        } else {
+          entity.clearTint();
+        }
       }
 
+      dir = ai.dir;
       entity.setData('dir', dir);
-      entity.body.setVelocityX(dir * speed);
+      entity.body.setVelocityX(ai.velocityX);
       if (textureKey !== 'mundo-1-chefe-erro-sintaxe') {
         entity.setFlipX(dir < 0);
       }
