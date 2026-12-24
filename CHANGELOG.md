@@ -20,6 +20,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - Coleção de 3 pendrives dourados por fase (+500 pontos cada, gravados somente ao concluir a fase; 48 desbloqueiam a roupa dourada), contador `PENDRIVES X/3` no topo e no placar final e persistência local de vidas, linhas de código, fases concluídas e melhor pontuação com aviso quando o armazenamento está indisponível.
 - Conferência automática de mapas (`npm run validate:maps` e suíte de testes) validando começo, ponto de retorno, fim, 3 pendrives com slots únicos e limites de buracos/degraus em todos os arquivos de `public/assets/maps/`.
 - Mapa dos mundos acessível pela barra superior e pelo resumo final (exibindo pendrives `0–48`, roupa dourada e recordes por fase) e dica curta de Python pulável ao concluir cada fase.
+- Efeitos sonoros 8 bits via Web Audio API com controles separados de volume (música e efeitos) salvos localmente na pausa e tela de créditos com autores, licenças e aviso de não afiliação à Python Software Foundation.
 
 ### Corrigido
 
