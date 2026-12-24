@@ -57,6 +57,13 @@ describe('syntax error boss logic', () => {
     expect(bounds.left).toBe(2968 - BOSS_ARENA_HALF_WIDTH);
     expect(bounds.right).toBe(2968 + BOSS_ARENA_HALF_WIDTH);
 
+    const cliffBounds = computeBossArenaBounds(2968, {
+      hasSolidFloorAt: (x) => x >= 2688,
+      worldWidth: 3200
+    });
+    expect(cliffBounds.left).toBe(2696);
+    expect(cliffBounds.right).toBe(3188);
+
     const chaseRight = stepBossChase({
       bossX: 2960,
       originX: 2968,

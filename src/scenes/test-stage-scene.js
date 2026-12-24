@@ -170,6 +170,7 @@ export class TestStageScene extends Phaser.Scene {
     this.bossEntity = null;
     this.bossArenaBounds = null;
     this.bossArenaActive = false;
+    this.bossLockVisuals = null;
     this.idleState = createIdleState();
     this.isDying = false;
     this.stageCompleted = false;
@@ -795,8 +796,12 @@ export class TestStageScene extends Phaser.Scene {
     if (isSyntaxBoss) {
       entity.setData('bossState', createSyntaxBossState());
       this.bossEntity = entity;
-      this.bossArenaBounds = computeBossArenaBounds(x + 8);
+      this.bossArenaBounds = computeBossArenaBounds(x + 8, {
+        hasSolidFloorAt: (probeX) => this.hasSolidFloorAt(probeX, y + 6),
+        worldWidth: this.parsedMap?.widthPx ?? null
+      });
       this.bossArenaActive = false;
+      this.clearBossLockVisuals();
     }
     entity.setData('textureKey', textureKey);
     entity.setData('originX', x + 8);
@@ -1125,6 +1130,7 @@ export class TestStageScene extends Phaser.Scene {
           this.bossArenaActive = false;
           this.bossArenaBounds = null;
           this.bossEntity = null;
+          this.clearBossLockVisuals();
           const bossTracked = recordBossDefeated(this.stageFlow);
           this.stageFlow = bossTracked.state;
           this.points += bossTracked.pointsAdded;
@@ -1638,6 +1644,50 @@ export class TestStageScene extends Phaser.Scene {
     }
   }
 
+  clearBossLockVisuals() {
+    if (!this.bossLockVisuals) {
+      return;
+    }
+    for (const obj of this.bossLockVisuals) {
+      if (obj && typeof obj.destroy === 'function') {
+        obj.destroy();
+      }
+    }
+    this.bossLockVisuals = null;
+  }
+
+  ensureBossLockVisuals() {
+    if (this.bossLockVisuals || !this.bossArenaBounds) {
+      return;
+    }
+    const { left, right } = this.bossArenaBounds;
+    const floorY = this.bossEntity?.getData('originY') ?? 160;
+    const graphics = this.add.graphics().setDepth(24);
+    const items = [graphics];
+
+    for (const edgeX of [left, right]) {
+      graphics.lineStyle(2, 0xf6b94e, 0.75);
+      for (let segY = floorY - 88; segY < floorY; segY += 10) {
+        graphics.lineBetween(edgeX, segY, edgeX, Math.min(floorY, segY + 5));
+      }
+      const badge = this.add
+        .text(edgeX, floorY - 94, '!', {
+          fontFamily: '"Press Start 2P", monospace',
+          fontSize: '7px',
+          color: '#f6b94e',
+          stroke: '#181b27',
+          strokeThickness: 3,
+          backgroundColor: '#181b27'
+        })
+        .setOrigin(0.5, 1)
+        .setPadding(2, 2, 2, 1)
+        .setDepth(25);
+      items.push(badge);
+    }
+
+    this.bossLockVisuals = items;
+  }
+
   enforceBossArenaLock() {
     if (
       !this.bossArenaBounds ||
@@ -1646,6 +1696,7 @@ export class TestStageScene extends Phaser.Scene {
       this.bossEntity.getData('enemyState')?.defeated ||
       !this.player?.sprite
     ) {
+      this.clearBossLockVisuals();
       return;
     }
 
@@ -1655,10 +1706,18 @@ export class TestStageScene extends Phaser.Scene {
     // Ativa os bloqueios invisíveis assim que o jogador entra na arena do chefão
     if (!this.bossArenaActive && px >= left + 12 && px <= right - 12) {
       this.bossArenaActive = true;
+      this.ensureBossLockVisuals();
     }
 
     if (!this.bossArenaActive) {
       return;
+    }
+
+    if (this.bossLockVisuals && !this.prefs?.confortoVisual) {
+      const pulse = 0.55 + 0.35 * Math.sin(this.parallaxElapsedS * 6);
+      for (const obj of this.bossLockVisuals) {
+        obj.setAlpha(pulse);
+      }
     }
 
     if (px < left) {
@@ -1707,6 +1766,7 @@ export class TestStageScene extends Phaser.Scene {
       }
       this.stageFlow = respawnAtCheckpoint(this.stageFlow);
       this.bossArenaActive = false;
+      this.clearBossLockVisuals();
       this.respawnMissingEnemies();
       const pos = getActiveRespawnPosition(this.stageFlow);
       this.syncChunksAroundX(pos.x);
@@ -1965,6 +2025,7 @@ export class TestStageScene extends Phaser.Scene {
 
       this.stageFlow = respawnAtCheckpoint(this.stageFlow);
       this.bossArenaActive = false;
+      this.clearBossLockVisuals();
       this.respawnMissingEnemies();
       const pos = getActiveRespawnPosition(this.stageFlow);
       this.syncChunksAroundX(pos.x);
@@ -1988,6 +2049,7 @@ export class TestStageScene extends Phaser.Scene {
     if (typeof window !== 'undefined' && this.onWindowBlur) {
       window.removeEventListener('blur', this.onWindowBlur);
     }
+    this.clearBossLockVisuals();
     if (this.orientationWatcher) {
       this.orientationWatcher.destroy();
     }

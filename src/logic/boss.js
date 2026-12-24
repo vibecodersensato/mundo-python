@@ -21,11 +21,41 @@ export const BOSS_ARENA_HALF_WIDTH = 152;
 export const BOSS_DETECT_RANGE_X = 160;
 export const BOSS_CHASE_SPEED = 48;
 
-export function computeBossArenaBounds(originX) {
-  return {
-    left: originX - BOSS_ARENA_HALF_WIDTH,
-    right: originX + BOSS_ARENA_HALF_WIDTH
-  };
+export function computeBossArenaBounds(originX, { hasSolidFloorAt = null, worldWidth = null } = {}) {
+  let left = originX - BOSS_ARENA_HALF_WIDTH;
+  let right = originX + BOSS_ARENA_HALF_WIDTH;
+
+  if (typeof hasSolidFloorAt === 'function') {
+    const scanStep = 16;
+    const minLeft = 16;
+    const maxScanLeft = Math.max(minLeft, originX - 480);
+    let foundCliffLeft = false;
+    for (let x = Math.floor(originX / scanStep) * scanStep; x >= maxScanLeft; x -= scanStep) {
+      if (!hasSolidFloorAt(x)) {
+        left = x + scanStep + 8;
+        foundCliffLeft = true;
+        break;
+      }
+    }
+    if (!foundCliffLeft) {
+      left = Math.max(minLeft, originX - BOSS_ARENA_HALF_WIDTH);
+    }
+
+    const maxRight = worldWidth ? worldWidth - 12 : originX + 480;
+    let foundCliffRight = false;
+    for (let x = Math.ceil(originX / scanStep) * scanStep; x <= maxRight; x += scanStep) {
+      if (!hasSolidFloorAt(x)) {
+        right = x - 8;
+        foundCliffRight = true;
+        break;
+      }
+    }
+    if (!foundCliffRight) {
+      right = maxRight;
+    }
+  }
+
+  return { left, right };
 }
 
 export function stepBossChase({
