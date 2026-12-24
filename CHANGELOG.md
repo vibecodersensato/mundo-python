@@ -14,6 +14,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 ### Adicionado
 
 - Nova barra de vida (`HealthHud`) no canto superior esquerdo com retrato 8 bits do professor em moldura dourada, barra vermelha de vida (`100 HP`, `25` de dano por golpe sem crachá), barra azul de progresso de linhas de código (`0–100`) e indicador de vidas iniciando em **4 vidas**.
+- Bandeira de checkpoint animada (`item-bandeira-checkpoint.png`) substituindo o pendrive de meio de fase: começa abaixada no primeiro quadro, sobe ao encostar e fica balançando discretamente em loop.
 
 ## [1.0.0] - 2026-12-24
 

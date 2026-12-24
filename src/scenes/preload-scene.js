@@ -125,6 +125,15 @@ export class PreloadScene extends Phaser.Scene {
       }
     );
 
+    this.load.spritesheet(
+      'item-bandeira-checkpoint',
+      'assets/images/itens/item-bandeira-checkpoint.png',
+      {
+        frameWidth: 32,
+        frameHeight: 32
+      }
+    );
+
     for (const name of SCENERY_SPRITES) {
       this.load.image(name, `assets/images/fase1/cenario/${name}.png`);
     }
@@ -295,6 +304,30 @@ export class PreloadScene extends Phaser.Scene {
           repeat: -1
         });
       }
+    }
+
+    // Bandeira de checkpoint (6x3 quadros 32x32): sobe (0..5) e balança em loop (6..17)
+    if (!this.anims.exists('bandeira-checkpoint-subir')) {
+      this.anims.create({
+        key: 'bandeira-checkpoint-subir',
+        frames: this.anims.generateFrameNumbers('item-bandeira-checkpoint', {
+          start: 0,
+          end: 5
+        }),
+        frameRate: 10,
+        repeat: 0
+      });
+    }
+    if (!this.anims.exists('bandeira-checkpoint-balancar')) {
+      this.anims.create({
+        key: 'bandeira-checkpoint-balancar',
+        frames: this.anims.generateFrameNumbers('item-bandeira-checkpoint', {
+          start: 6,
+          end: 17
+        }),
+        frameRate: 8,
+        repeat: -1
+      });
     }
   }
 }
