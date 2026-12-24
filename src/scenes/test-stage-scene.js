@@ -63,9 +63,16 @@ import {
   recordBlockBroken,
   recordBossDefeated,
   recordDefeatedEnemy,
+  recordPendriveCollected,
   respawnAtCheckpoint,
   stepCountdown
 } from '../logic/stage-flow.js';
+import {
+  commitStageCompletion,
+  getStageProgress,
+  loadSave,
+  STORAGE_UNAVAILABLE_WARNING
+} from '../logic/save-storage.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
@@ -120,14 +127,24 @@ export class TestStageScene extends Phaser.Scene {
     this.parallaxElapsedS = 0;
     this.celebrating = false;
 
-    this.prefs = loadPrefs(typeof window !== 'undefined' ? window.localStorage : null);
-    this.combatState = createCombatState();
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    this.prefs = loadPrefs(storage);
+    const saveLoaded = loadSave(storage);
+    this.saveState = saveLoaded.save;
+    this.storageAvailable = saveLoaded.available;
+    this.pendingPendriveSlots = new Set();
+
+    this.combatState = createCombatState({ lives: this.saveState.lives });
     this.itemState = createItemState();
     this.pauseState = createPauseState();
-    this.stageFlow = createStageFlowState({
-      x: parsed.start.x + 8,
-      y: parsed.start.y + 16
-    });
+    this.stageFlow = {
+      ...createStageFlowState({
+        x: parsed.start.x + 8,
+        y: parsed.start.y + 16
+      }),
+      lives: this.saveState.lives,
+      codeLines: this.saveState.codeLines
+    };
     this.hasBossInStage =
       Array.isArray(parsed.enemies) &&
       parsed.enemies.some((enemy) => enemy.type === 'chefe-teste');
@@ -171,6 +188,9 @@ export class TestStageScene extends Phaser.Scene {
       onTogglePause: () => this.handlePauseToggle()
     });
     this.noticeBanner = new NoticeBanner();
+    if (!this.storageAvailable) {
+      this.noticeBanner.show(STORAGE_UNAVAILABLE_WARNING);
+    }
     this.pauseOverlay = new PauseOverlay({
       onResume: () => this.handleResume(),
       onRestart: () => this.restartStage(),
@@ -359,6 +379,7 @@ export class TestStageScene extends Phaser.Scene {
       this.hud.update({
         lives: this.combatState.lives,
         codeLines: this.stageFlow.codeLines,
+        pendrivesCount: this.getDisplayedPendriveCount(),
         points: this.points,
         remainingSeconds: this.stageFlow.remainingSeconds,
         comboCount: this.combatState.comboCount,
@@ -1189,6 +1210,36 @@ export class TestStageScene extends Phaser.Scene {
       }
     }
 
+    if (Array.isArray(parsed.pendrives)) {
+      const savedSlots = new Set(getStageProgress(this.saveState, 'fase-teste').pendrives);
+      for (const pdObj of parsed.pendrives) {
+        const pd = this.collectiblesGroup.create(
+          pdObj.x + 8,
+          pdObj.y,
+          'item-pendrive',
+          0
+        );
+        pd.setData('kind', 'pendrive-colecionavel');
+        pd.setData('slot', pdObj.slot);
+        pd.setTint(0xffe066);
+        pd.setAlpha(savedSlots.has(pdObj.slot) ? 0.55 : 1);
+        pd.setDepth(15);
+        pd.body.setSize(18, 22);
+        pd.body.setOffset(3, 1);
+        if (this.anims.exists('item-pendrive-spin')) {
+          pd.play('item-pendrive-spin');
+        }
+        this.tweens.add({
+          targets: pd,
+          y: pd.y - 4,
+          duration: 500,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+      }
+    }
+
     if (parsed.end && !this.hasBossInStage) {
       const star = this.collectiblesGroup.create(
         parsed.end.x + 8,
@@ -1312,6 +1363,12 @@ export class TestStageScene extends Phaser.Scene {
     }
   }
 
+  getDisplayedPendriveCount() {
+    const saved = getStageProgress(this.saveState, 'fase-teste').pendrives;
+    const union = new Set([...saved, ...this.pendingPendriveSlots]);
+    return union.size;
+  }
+
   completeStage() {
     if (this.stageCompleted) {
       return;
@@ -1326,10 +1383,23 @@ export class TestStageScene extends Phaser.Scene {
 
     const score = calculateStageScore(this.stageFlow.stats);
     this.points = score.total;
+
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    const committed = commitStageCompletion(storage, this.saveState, {
+      stageId: 'fase-teste',
+      score: score.total,
+      collectedSlots: Array.from(this.pendingPendriveSlots),
+      lives: this.combatState.lives,
+      codeLines: this.stageFlow.codeLines
+    });
+    this.saveState = committed.save;
+    const savedCount = getStageProgress(this.saveState, 'fase-teste').pendrives.length;
+
     if (this.hud) {
       this.hud.update({
         lives: this.combatState.lives,
         codeLines: this.stageFlow.codeLines,
+        pendrivesCount: savedCount,
         points: this.points,
         remainingSeconds: this.stageFlow.remainingSeconds,
         comboCount: this.combatState.comboCount,
@@ -1344,7 +1414,11 @@ export class TestStageScene extends Phaser.Scene {
     this.showFloatingBanner('FASE CONCLUÍDA!');
     this.time.delayedCall(900, () => {
       if (this.stageCompleted && this.summaryOverlay) {
-        this.summaryOverlay.show(score);
+        this.summaryOverlay.show(score, {
+          pendrivesSaved: savedCount,
+          bestScore: committed.bestScore,
+          isNewBest: committed.isNewBest
+        });
       }
     });
   }
@@ -1366,6 +1440,24 @@ export class TestStageScene extends Phaser.Scene {
         this.showFloatingBanner('PONTO DE RETORNO!');
         itemSprite.destroy();
       }
+      return;
+    }
+
+    if (kind === 'pendrive-colecionavel') {
+      const slot = itemSprite.getData('slot');
+      if (Number.isInteger(slot)) {
+        this.pendingPendriveSlots.add(slot);
+      }
+      const pdRes = recordPendriveCollected(this.stageFlow);
+      this.stageFlow = pdRes.state;
+      this.points += pdRes.pointsAdded;
+      this.particles.emit(
+        'item-collect',
+        { x: itemSprite.x, y: itemSprite.y },
+        { visualComfort: this.prefs.confortoVisual }
+      );
+      this.showFloatingBanner(`PENDRIVE ${this.getDisplayedPendriveCount()}/3!`);
+      itemSprite.destroy();
       return;
     }
 
