@@ -85,25 +85,45 @@ export function getPhaserPointViewportCenter(scene, worldX, worldY) {
   };
 }
 
-export function playIrisClose({ x, y, durationMs = DEFAULT_DURATION_MS, onComplete } = {}) {
+export function playIrisClose({
+  x,
+  y,
+  getCenter,
+  durationMs = DEFAULT_DURATION_MS,
+  onComplete
+} = {}) {
   cancelActiveAnimation();
   const el = ensureOverlay();
-  const cx = Number.isFinite(x) ? x : (window.innerWidth || 1280) / 2;
-  const cy = Number.isFinite(y) ? y : (window.innerHeight || 720) / 2;
-  const maxR = getMaxRadius(cx, cy);
+  const resolveCenter = () => {
+    if (typeof getCenter === 'function') {
+      const pt = getCenter();
+      if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+        return pt;
+      }
+    }
+    return {
+      x: Number.isFinite(x) ? x : (window.innerWidth || 1280) / 2,
+      y: Number.isFinite(y) ? y : (window.innerHeight || 720) / 2
+    };
+  };
+
+  const initial = resolveCenter();
+  const maxR = getMaxRadius(initial.x, initial.y);
 
   el.hidden = false;
   el.style.pointerEvents = 'auto';
-  applyCircleMask(el, cx, cy, maxR);
+  applyCircleMask(el, initial.x, initial.y, maxR);
 
   const startTime = performance.now();
 
   const step = (now) => {
     const progress = Math.min(1, (now - startTime) / durationMs);
-    // Ease-in suave para fechar no personagem
+    // Ease-in suave para fechar acompanhando o personagem
     const eased = progress * progress;
-    const radius = maxR * (1 - eased);
-    applyCircleMask(el, cx, cy, radius);
+    const center = resolveCenter();
+    const curMaxR = getMaxRadius(center.x, center.y);
+    const radius = curMaxR * (1 - eased);
+    applyCircleMask(el, center.x, center.y, radius);
 
     if (progress < 1) {
       activeRafId = requestAnimationFrame(step);
@@ -111,7 +131,7 @@ export function playIrisClose({ x, y, durationMs = DEFAULT_DURATION_MS, onComple
     }
 
     activeRafId = null;
-    applyCircleMask(el, cx, cy, 0);
+    applyCircleMask(el, center.x, center.y, 0);
     if (typeof onComplete === 'function') {
       onComplete();
     }
@@ -120,25 +140,43 @@ export function playIrisClose({ x, y, durationMs = DEFAULT_DURATION_MS, onComple
   activeRafId = requestAnimationFrame(step);
 }
 
-export function playIrisOpen({ x, y, durationMs = DEFAULT_DURATION_MS, onComplete } = {}) {
+export function playIrisOpen({
+  x,
+  y,
+  getCenter,
+  durationMs = DEFAULT_DURATION_MS,
+  onComplete
+} = {}) {
   cancelActiveAnimation();
   const el = ensureOverlay();
-  const cx = Number.isFinite(x) ? x : (window.innerWidth || 1280) / 2;
-  const cy = Number.isFinite(y) ? y : (window.innerHeight || 720) / 2;
-  const maxR = getMaxRadius(cx, cy);
+  const resolveCenter = () => {
+    if (typeof getCenter === 'function') {
+      const pt = getCenter();
+      if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+        return pt;
+      }
+    }
+    return {
+      x: Number.isFinite(x) ? x : (window.innerWidth || 1280) / 2,
+      y: Number.isFinite(y) ? y : (window.innerHeight || 720) / 2
+    };
+  };
 
+  const initial = resolveCenter();
   el.hidden = false;
   el.style.pointerEvents = 'none';
-  applyCircleMask(el, cx, cy, 0);
+  applyCircleMask(el, initial.x, initial.y, 0);
 
   const startTime = performance.now();
 
   const step = (now) => {
     const progress = Math.min(1, (now - startTime) / durationMs);
-    // Ease-out suave para abrir a partir do personagem
+    // Ease-out suave para abrir acompanhando o personagem em movimento
     const eased = 1 - (1 - progress) * (1 - progress);
-    const radius = maxR * eased;
-    applyCircleMask(el, cx, cy, radius);
+    const center = resolveCenter();
+    const curMaxR = getMaxRadius(center.x, center.y);
+    const radius = curMaxR * eased;
+    applyCircleMask(el, center.x, center.y, radius);
 
     if (progress < 1) {
       activeRafId = requestAnimationFrame(step);
@@ -147,7 +185,7 @@ export function playIrisOpen({ x, y, durationMs = DEFAULT_DURATION_MS, onComplet
 
     activeRafId = null;
     el.hidden = true;
-    applyCircleMask(el, cx, cy, maxR);
+    applyCircleMask(el, center.x, center.y, curMaxR);
     if (typeof onComplete === 'function') {
       onComplete();
     }

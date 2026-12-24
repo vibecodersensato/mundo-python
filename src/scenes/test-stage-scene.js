@@ -636,15 +636,10 @@ export class TestStageScene extends Phaser.Scene {
 
     if (this.shouldOpenIris) {
       holdIrisClosed();
-      requestAnimationFrame(() => {
-        const px = this.player?.sprite?.x ?? 0;
-        const py = (this.player?.sprite?.y ?? 0) - 12;
-        const center = getPhaserPointViewportCenter(this, px, py);
-        playIrisOpen({
-          x: center.x,
-          y: center.y,
-          durationMs: 420
-        });
+      // Abre a íris imediatamente acompanhando o professor já em movimento na entrada
+      playIrisOpen({
+        getCenter: () => this.getPlayerViewportCenter(),
+        durationMs: 520
       });
     }
   }
@@ -2523,6 +2518,16 @@ export class TestStageScene extends Phaser.Scene {
     return union.size;
   }
 
+  getPlayerViewportCenter() {
+    const cam = this.cameras?.main;
+    const rawX = this.player?.sprite?.x ?? 0;
+    const minX = cam?.worldView?.x ?? 0;
+    const maxX = minX + (cam?.worldView?.width ?? 320);
+    const px = Math.max(minX, Math.min(maxX, rawX));
+    const py = (this.player?.sprite?.y ?? 0) - 12;
+    return getPhaserPointViewportCenter(this, px, py);
+  }
+
   openWorldMap() {
     if (this.isTransitioningToMap) {
       return;
@@ -2537,17 +2542,9 @@ export class TestStageScene extends Phaser.Scene {
     if (this.worldMapOverlay) {
       this.worldMapOverlay.hide();
     }
-    const cam = this.cameras?.main;
-    const rawX = this.player?.sprite?.x ?? 0;
-    const minX = cam?.worldView?.x ?? 0;
-    const maxX = minX + (cam?.worldView?.width ?? 320);
-    const px = Math.max(minX, Math.min(maxX, rawX));
-    const py = (this.player?.sprite?.y ?? 0) - 12;
-    const center = getPhaserPointViewportCenter(this, px, py);
     const returnNode = getTrailNodeIndexForStage(this.stageId);
     playIrisClose({
-      x: center.x,
-      y: center.y,
+      getCenter: () => this.getPlayerViewportCenter(),
       durationMs: 420,
       onComplete: () => {
         this.scene.start('WorldMapScene', { node: returnNode, irisOpen: true });
@@ -2639,9 +2636,11 @@ export class TestStageScene extends Phaser.Scene {
             targets: this.player.sprite,
             x: exitX,
             duration: durationMs,
-            ease: 'Linear',
-            onComplete: returnToMap
+            ease: 'Linear'
           });
+          // Começa a fechar a íris enquanto o professor ainda está saindo da tela
+          const irisLeadMs = Math.max(0, Math.round(durationMs * 0.52));
+          this.time.delayedCall(irisLeadMs, returnToMap);
         } else {
           returnToMap();
         }
