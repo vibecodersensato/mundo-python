@@ -129,6 +129,20 @@ export function getStageIdForTrailNode(nodeIndex) {
   return NODE_INDEX_TO_STAGE[nodeIndex] ?? null;
 }
 
+/**
+ * Indica se o deslocamento entre dois nós adjacentes está sobre água
+ * (travessia de rio/mar entre a bolinha 4 e a bolinha 5).
+ */
+export function isTrailSegmentInWater(fromIndex, toIndex, t = 0.5) {
+  const a = clampNodeIndex(fromIndex);
+  const b = clampNodeIndex(toIndex);
+  const isCrossing = (a === 4 && b === 5) || (a === 5 && b === 4);
+  if (!isCrossing) {
+    return false;
+  }
+  return t >= 0.04 && t <= 0.96;
+}
+
 export function getTrailSegmentPoints(fromIndex, toIndex) {
   const startNode = clampNodeIndex(fromIndex);
   const endNode = clampNodeIndex(toIndex);

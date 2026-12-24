@@ -12,6 +12,7 @@ import {
   getTrailNodeLabel,
   getTrailNodePosition,
   getTrailSegmentPoints,
+  isTrailSegmentInWater,
   samplePolyline,
   TRAIL_NODE_COUNT,
   TRAIL_NODE_INDICES,
@@ -37,6 +38,11 @@ describe('world map trail navigation logic', () => {
     expect(getStageIdForTrailNode(0)).toBeNull();
     expect(getStageIdForTrailNode(1)).toBe('1-1');
     expect(getStageIdForTrailNode(8)).toBe('4-2');
+    expect(isTrailSegmentInWater(0, 1, 0.5)).toBe(false);
+    expect(isTrailSegmentInWater(4, 5, 0.0)).toBe(false);
+    expect(isTrailSegmentInWater(4, 5, 0.5)).toBe(true);
+    expect(isTrailSegmentInWater(5, 4, 0.5)).toBe(true);
+    expect(isTrailSegmentInWater(4, 5, 1.0)).toBe(false);
     expect(clampNodeIndex(-5)).toBe(0);
     expect(clampNodeIndex(99)).toBe(8);
   });

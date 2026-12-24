@@ -12,6 +12,7 @@ import {
   getTrailNodeLabel,
   getTrailNodePosition,
   getTrailSegmentPoints,
+  isTrailSegmentInWater,
   samplePolyline,
   TRAIL_NODE_COUNT
 } from '../logic/world-map-trail.js';
@@ -20,6 +21,9 @@ const TRAIL_SPEED_NORM_PER_SEC = 0.38;
 const MIN_TRAVEL_SEC = 0.22;
 const STICK_DEADZONE = 0.5;
 const MAP_IMAGE_SRC = 'assets/images/mapa/mapa-mundo.webp';
+const PLAYER_SPRITE_SRC = 'assets/images/mapa/professor-pequeno.png';
+const SPRITE_FRAME_COUNT = 6;
+const SPRITE_FPS = 10;
 
 // Mantém a imagem já decodificada em memória para retorno instantâneo ao mapa
 let cachedMapImageEl = null;
@@ -62,6 +66,9 @@ export class WorldMapScene extends Phaser.Scene {
     this.initialNode = 0;
     this.shouldOpenIris = false;
     this.isTransitioning = false;
+    this.animElapsed = 0;
+    this.facingRight = true;
+    this.lastNormPos = null;
   }
 
   init(data) {
@@ -77,6 +84,9 @@ export class WorldMapScene extends Phaser.Scene {
     this.touchActionPressed = false;
     this.prevPadAction = false;
     this.isTransitioning = false;
+    this.animElapsed = 0;
+    this.facingRight = true;
+    this.lastNormPos = getTrailNodePosition(this.currentNode);
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     this.saveState = loadSave(storage).save;
@@ -154,20 +164,23 @@ export class WorldMapScene extends Phaser.Scene {
 
     const mapImg = getOrCreateMapImage();
 
-    // Marcador provisório em forma de quadrado em alta nitidez
+    // Sprite animado do professor-pequeno (6×2 quadros: linha 0 chão, linha 1 água)
     const marker = document.createElement('div');
     marker.id = 'world-map-marker';
+    marker.setAttribute('aria-label', 'Professor Guanabara no mapa');
     marker.style.position = 'absolute';
-    marker.style.width = 'clamp(14px, 2.2%, 28px)';
+    marker.style.width = 'clamp(28px, 4.2%, 52px)';
     marker.style.aspectRatio = '1 / 1';
-    marker.style.backgroundColor = '#facc15';
-    marker.style.border = '3px solid #0d1117';
-    marker.style.borderRadius = '3px';
-    marker.style.boxShadow = '0 3px 6px rgba(0, 0, 0, 0.55)';
-    marker.style.transform = 'translate(-50%, -50%)';
+    marker.style.backgroundImage = `url("${PLAYER_SPRITE_SRC}")`;
+    marker.style.backgroundSize = '600% 200%';
+    marker.style.backgroundPosition = '0% 0%';
+    marker.style.backgroundRepeat = 'no-repeat';
+    marker.style.imageRendering = 'pixelated';
+    marker.style.filter = 'drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55))';
+    marker.style.transform = 'translate(-50%, -88%) scaleX(1)';
+    marker.style.transformOrigin = '50% 88%';
     marker.style.pointerEvents = 'none';
-    marker.style.boxSizing = 'border-box';
-    marker.style.zIndex = '2';
+    marker.style.zIndex = '4';
 
     stage.append(mapImg);
 
@@ -356,6 +369,17 @@ export class WorldMapScene extends Phaser.Scene {
     this.markerEl.style.top = `${normPos.y * 100}%`;
   }
 
+  updateMarkerSprite({ frame = 0, inWater = false, facingRight = true } = {}) {
+    if (!this.markerEl) {
+      return;
+    }
+    const safeFrame = Math.max(0, Math.min(SPRITE_FRAME_COUNT - 1, frame));
+    const posX = (safeFrame / (SPRITE_FRAME_COUNT - 1)) * 100;
+    const posY = inWater ? 100 : 0;
+    this.markerEl.style.backgroundPosition = `${posX}% ${posY}%`;
+    this.markerEl.style.transform = `translate(-50%, -88%) scaleX(${facingRight ? 1 : -1})`;
+  }
+
   readDirectionInput() {
     // 1. Botões de toque na tela
     if (this.touchDir !== 0) {
@@ -468,15 +492,40 @@ export class WorldMapScene extends Phaser.Scene {
     this.readActionJustPressed();
 
     this.moveElapsed += Math.max(0, delta || 0) / 1000;
+    this.animElapsed += Math.max(0, delta || 0) / 1000;
     const t = Math.min(1, this.moveElapsed / this.moveDuration);
     const pos = samplePolyline(this.activeSegment, t);
+
+    if (this.lastNormPos) {
+      const dx = pos.x - this.lastNormPos.x;
+      if (Math.abs(dx) > 0.0002) {
+        this.facingRight = dx >= 0;
+      }
+    }
+    this.lastNormPos = pos;
+
+    const frame = Math.floor(this.animElapsed * SPRITE_FPS) % SPRITE_FRAME_COUNT;
+    const inWater = isTrailSegmentInWater(this.currentNode, this.targetNode, t);
     this.placeMarker(pos);
+    this.updateMarkerSprite({
+      frame,
+      inWater,
+      facingRight: this.facingRight
+    });
 
     if (t >= 1) {
       this.currentNode = this.targetNode;
       this.isMoving = false;
       this.activeSegment = [];
-      this.placeMarker(getTrailNodePosition(this.currentNode));
+      this.animElapsed = 0;
+      const finalPos = getTrailNodePosition(this.currentNode);
+      this.lastNormPos = finalPos;
+      this.placeMarker(finalPos);
+      this.updateMarkerSprite({
+        frame: 0,
+        inWater: false,
+        facingRight: this.facingRight
+      });
       this.updateNodeLabel();
     }
   }
