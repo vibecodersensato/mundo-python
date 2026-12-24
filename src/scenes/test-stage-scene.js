@@ -2912,7 +2912,7 @@ export class TestStageScene extends Phaser.Scene {
     if (this.anims) {
       this.anims.resumeAll();
     }
-    if (this.onWorldStep) {
+    if (this.onWorldStep && this.physics?.world) {
       this.physics.world.off('worldstep', this.onWorldStep);
     }
     if (this.inputManager) {
