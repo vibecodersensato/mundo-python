@@ -18,13 +18,15 @@ export const ACTION_DURATIONS = Object.freeze({
 export const KNOCKBACK_VX = 115;
 export const KNOCKBACK_VY = -145;
 export const TRIP_SLIDE_VX = 82;
+export const TEETER_COOLDOWN_S = 2;
 
 export function createPlayerActionState() {
   return {
     action: PLAYER_ACTION_STATES.NORMAL,
     timer: 0,
     pushDir: 0,
-    teeterUsedForEdge: false
+    teeterUsedForEdge: false,
+    teeterCooldownTimer: 0
   };
 }
 
@@ -105,13 +107,14 @@ export function evaluateEdgeTeeter(
     return { triggered: false, actionState };
   }
 
-  // Chegou na ponta andando em direção ao vazio perigoso pela primeira vez nesta borda
+  // Chegou na ponta andando em direção ao vazio perigoso pela primeira vez nesta borda e fora do cooldown de 2s
   if (
     actionState.action === PLAYER_ACTION_STATES.NORMAL &&
     moveDir !== 0 &&
     hasFloorUnder &&
     !hasFloorAhead &&
-    !actionState.teeterUsedForEdge
+    !actionState.teeterUsedForEdge &&
+    (actionState.teeterCooldownTimer || 0) <= 0
   ) {
     return {
       triggered: true,
@@ -120,7 +123,8 @@ export function evaluateEdgeTeeter(
         action: PLAYER_ACTION_STATES.TEETER,
         timer: ACTION_DURATIONS.teeter,
         pushDir: moveDir,
-        teeterUsedForEdge: true
+        teeterUsedForEdge: true,
+        teeterCooldownTimer: TEETER_COOLDOWN_S
       }
     };
   }
@@ -129,8 +133,17 @@ export function evaluateEdgeTeeter(
 }
 
 export function stepPlayerAction(actionState, dt = FIXED_STEP_S) {
+  const prevCooldown = actionState.teeterCooldownTimer || 0;
+  const nextCooldown = Math.max(0, prevCooldown - dt);
+
   if (actionState.action === PLAYER_ACTION_STATES.NORMAL) {
-    return actionState;
+    if (nextCooldown === prevCooldown) {
+      return actionState;
+    }
+    return {
+      ...actionState,
+      teeterCooldownTimer: nextCooldown
+    };
   }
 
   const nextTimer = actionState.timer - dt;
@@ -139,12 +152,14 @@ export function stepPlayerAction(actionState, dt = FIXED_STEP_S) {
       ...actionState,
       action: PLAYER_ACTION_STATES.NORMAL,
       timer: 0,
-      pushDir: 0
+      pushDir: 0,
+      teeterCooldownTimer: nextCooldown
     };
   }
 
   return {
     ...actionState,
-    timer: nextTimer
+    timer: nextTimer,
+    teeterCooldownTimer: nextCooldown
   };
 }

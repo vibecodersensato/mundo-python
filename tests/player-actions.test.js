@@ -62,7 +62,7 @@ describe('player special actions (trip, knockback, edge teeter, celebrate)', () 
     });
     expect(second.triggered).toBe(false);
 
-    // Ao recuar para piso seguro, reseta e pode desequilibrar de novo numa próxima borda
+    // Ao recuar para piso seguro dentro do cooldown de 2s, ainda não desequilibra de novo
     const reset = evaluateEdgeTeeter(state, {
       onGround: true,
       moveDir: -1,
@@ -70,6 +70,26 @@ describe('player special actions (trip, knockback, edge teeter, celebrate)', () 
       hasFloorAhead: true
     });
     expect(reset.actionState.teeterUsedForEdge).toBe(false);
+
+    // Tentando cair de novo dentro de 2 segundos -> cai direto sem desequilibrar
+    const withinCooldown = evaluateEdgeTeeter(reset.actionState, {
+      onGround: true,
+      moveDir: 1,
+      hasFloorUnder: true,
+      hasFloorAhead: false
+    });
+    expect(withinCooldown.triggered).toBe(false);
+
+    // Passados mais de 2 segundos no total -> pode desequilibrar normalmente
+    const afterCooldownState = stepPlayerAction(reset.actionState, 1.5);
+    expect(afterCooldownState.teeterCooldownTimer).toBe(0);
+    const afterCooldown = evaluateEdgeTeeter(afterCooldownState, {
+      onGround: true,
+      moveDir: 1,
+      hasFloorUnder: true,
+      hasFloorAhead: false
+    });
+    expect(afterCooldown.triggered).toBe(true);
   });
 
   it('inicia e encerra a comemoração de cumprimento vulcano após o tempo previsto', () => {
