@@ -46,10 +46,23 @@ export class HealthHud {
     this.frameGfx.fillRect(CODE_BAR_X, CODE_BAR_Y + 1, CODE_BAR_W - 1, CODE_BAR_H - 2);
     this.elements.push(this.frameGfx);
 
-    // Retrato 8 bits do professor
+    // Retrato 8 bits do professor em textura leve 32x32 (evita redimensionar 512x512 no primeiro quadro)
     if (scene.textures.exists('logo-portrait')) {
+      const smallKey = 'logo-portrait-32';
+      if (!scene.textures.exists(smallKey)) {
+        const src = scene.textures.get('logo-portrait').getSourceImage();
+        const canvas = document.createElement('canvas');
+        canvas.width = 32;
+        canvas.height = 32;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(src, 0, 0, 32, 32);
+        }
+        scene.textures.addCanvas(smallKey, canvas);
+      }
       this.portrait = scene.add
-        .image(HUD_X + PORTRAIT_SIZE / 2, HUD_Y + PORTRAIT_SIZE / 2, 'logo-portrait')
+        .image(HUD_X + PORTRAIT_SIZE / 2, HUD_Y + PORTRAIT_SIZE / 2, smallKey)
         .setDisplaySize(PORTRAIT_SIZE - 4, PORTRAIT_SIZE - 4)
         .setScrollFactor(0)
         .setDepth(61);

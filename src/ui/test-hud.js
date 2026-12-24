@@ -8,7 +8,6 @@ export class TestHud {
     this.el = document.createElement('header');
     this.el.id = 'test-hud';
     this.el.className = 'hud-bar';
-    this.el.setAttribute('aria-live', 'polite');
 
     this.livesEl = document.createElement('span');
     this.livesEl.className = 'hud-bar__lives';
@@ -93,8 +92,9 @@ export class TestHud {
     const root = document.getElementById('app') || document.body;
     root.appendChild(this.el);
 
+    this.lastSignature = '';
     this.update({
-      lives: 5,
+      lives: 4,
       codeLines: 0,
       pendrivesCount: 0,
       points: 0,
@@ -109,7 +109,7 @@ export class TestHud {
   }
 
   update({
-    lives = 5,
+    lives = 4,
     codeLines = 0,
     pendrivesCount = 0,
     points = 0,
@@ -121,11 +121,20 @@ export class TestHud {
     keyboardAmmo = 0,
     visualComfort = false
   } = {}) {
+    const wholeSeconds = Math.max(0, Math.ceil(remainingSeconds));
+    const wholeCoffee = coffeeTimer > 0 ? Math.ceil(coffeeTimer) : 0;
+    const comfortOn = Boolean(visualComfort);
+    const sig = `${lives}|${codeLines}|${pendrivesCount}|${points}|${wholeSeconds}|${comboCount}|${coffeeActive}|${wholeCoffee}|${hasBadge}|${keyboardAmmo}|${comfortOn}`;
+    if (sig === this.lastSignature) {
+      return;
+    }
+    this.lastSignature = sig;
+
     this.livesEl.textContent = `VIDAS ${lives}`;
     this.linesEl.textContent = `LINHAS ${String(codeLines).padStart(2, '0')}/10`;
     this.pendrivesEl.textContent = `PENDRIVES ${pendrivesCount}/3`;
     this.pointsEl.textContent = `PTS ${String(points).padStart(4, '0')}`;
-    this.timerEl.textContent = `TEMPO ${Math.max(0, Math.ceil(remainingSeconds))}s`;
+    this.timerEl.textContent = `TEMPO ${wholeSeconds}s`;
 
     if (comboCount >= 2) {
       this.comboEl.textContent = `COMBO x${comboCount}`;
@@ -136,7 +145,7 @@ export class TestHud {
     }
 
     if (coffeeActive) {
-      const suffix = coffeeTimer > 0 ? `${Math.ceil(coffeeTimer)}s` : 'ON';
+      const suffix = wholeCoffee > 0 ? `${wholeCoffee}s` : 'ON';
       this.coffeeEl.textContent = `CAFÉ ${suffix}`;
       this.coffeeEl.hidden = false;
     } else {
@@ -160,7 +169,6 @@ export class TestHud {
       this.keyboardEl.hidden = true;
     }
 
-    const comfortOn = Boolean(visualComfort);
     this.comfortBtn.setAttribute('aria-pressed', String(comfortOn));
     this.comfortBtn.textContent = comfortOn ? 'Conforto: ON (V)' : 'Conforto: OFF (V)';
   }

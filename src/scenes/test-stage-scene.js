@@ -129,6 +129,7 @@ export class TestStageScene extends Phaser.Scene {
     this.parsedMap = parsed;
     this.points = 0;
     this.pendingHeadHits = new Set();
+    this.cachedPendriveCount = 0;
     this.nextDynamicEnemyId = 1000;
     this.runParticleCooldown = 0;
     this.parallaxElapsedS = 0;
@@ -140,6 +141,7 @@ export class TestStageScene extends Phaser.Scene {
     this.saveState = saveLoaded.save;
     this.storageAvailable = saveLoaded.available;
     this.pendingPendriveSlots = new Set();
+    this.cachedPendriveCount = getStageProgress(this.saveState, 'fase-teste').pendrives.length;
 
     this.combatState = createCombatState({ lives: this.saveState.lives });
     this.itemState = createItemState();
@@ -425,7 +427,7 @@ export class TestStageScene extends Phaser.Scene {
       this.hud.update({
         lives: this.combatState.lives,
         codeLines: this.stageFlow.codeLines,
-        pendrivesCount: this.getDisplayedPendriveCount(),
+        pendrivesCount: this.cachedPendriveCount,
         points: this.points,
         remainingSeconds: this.stageFlow.remainingSeconds,
         comboCount: this.combatState.comboCount,
@@ -1578,6 +1580,7 @@ export class TestStageScene extends Phaser.Scene {
       const slot = itemSprite.getData('slot');
       if (Number.isInteger(slot)) {
         this.pendingPendriveSlots.add(slot);
+        this.cachedPendriveCount = this.getDisplayedPendriveCount();
       }
       const pdRes = recordPendriveCollected(this.stageFlow);
       this.stageFlow = pdRes.state;
