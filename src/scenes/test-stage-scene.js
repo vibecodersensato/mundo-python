@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { RetroAudio } from '../audio/retro-audio.js';
 import { InputManager } from '../input/input-manager.js';
 import {
   BLOCK_TYPES,
@@ -78,6 +79,7 @@ import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
 import { Player } from '../objects/player.js';
+import { CreditsOverlay } from '../ui/credits-overlay.js';
 import { showLoadError } from '../ui/error-overlay.js';
 import { NoticeBanner } from '../ui/notice-banner.js';
 import { OrientationWatcher } from '../ui/orientation-watcher.js';
@@ -194,11 +196,27 @@ export class TestStageScene extends Phaser.Scene {
     if (!this.storageAvailable) {
       this.noticeBanner.show(STORAGE_UNAVAILABLE_WARNING);
     }
+    this.retroAudio = new RetroAudio({
+      musicVolume: this.prefs.volumeMusica,
+      sfxVolume: this.prefs.volumeEfeitos
+    });
+    this.creditsOverlay = new CreditsOverlay({
+      onClose: () => this.syncPauseUi()
+    });
     this.pauseOverlay = new PauseOverlay({
       onResume: () => this.handleResume(),
       onRestart: () => this.restartStage(),
       onToggleComfort: () => this.toggleVisualComfort(),
-      onChangeTouchLayout: (partial) => this.updateTouchLayout(partial)
+      onChangeTouchLayout: (partial) => this.updateTouchLayout(partial),
+      onChangeVolumes: (partial) => this.updateAudioVolumes(partial),
+      onOpenCredits: () => {
+        if (this.pauseOverlay) {
+          this.pauseOverlay.update({ visible: false });
+        }
+        if (this.creditsOverlay) {
+          this.creditsOverlay.show();
+        }
+      }
     });
     this.summaryOverlay = new StageSummaryOverlay({
       onPlayAgain: () => this.restartStage(),
@@ -480,6 +498,9 @@ export class TestStageScene extends Phaser.Scene {
     if (this.sound) {
       this.sound.mute = Boolean(this.pauseState.mutedByFocus);
     }
+    if (this.retroAudio) {
+      this.retroAudio.setMuted(Boolean(this.pauseState.mutedByFocus));
+    }
 
     if (this.pauseOverlay) {
       this.pauseOverlay.update({
@@ -489,6 +510,21 @@ export class TestStageScene extends Phaser.Scene {
         prefs: this.prefs
       });
     }
+  }
+
+  updateAudioVolumes(partial) {
+    const result = savePrefs(
+      typeof window !== 'undefined' ? window.localStorage : null,
+      partial
+    );
+    this.prefs = result.prefs;
+    if (this.retroAudio) {
+      this.retroAudio.setVolumes({
+        musicVolume: this.prefs.volumeMusica,
+        sfxVolume: this.prefs.volumeEfeitos
+      });
+    }
+    this.syncPauseUi();
   }
 
   updateTouchLayout(partial) {
@@ -1041,6 +1077,9 @@ export class TestStageScene extends Phaser.Scene {
       const broken = recordBlockBroken(this.stageFlow);
       this.stageFlow = broken.state;
       this.points += broken.pointsAdded;
+      if (this.retroAudio) {
+        this.retroAudio.playSfx('block');
+      }
       this.particles.emit(
         'block-break',
         { x: chosenEntry.sprite.x, y: chosenEntry.sprite.y },
@@ -1095,6 +1134,9 @@ export class TestStageScene extends Phaser.Scene {
 
     // Linha de código girando ao sair do bloco
     this.addCollectedCodeLines(1);
+    if (this.retroAudio) {
+      this.retroAudio.playSfx('collect');
+    }
     this.particles.emit(
       'item-collect',
       { x, y },
@@ -1141,6 +1183,9 @@ export class TestStageScene extends Phaser.Scene {
     }
     this.celebrating = true;
 
+    if (this.retroAudio) {
+      this.retroAudio.playSfx('collect');
+    }
     this.particles.emit(
       'item-collect',
       { x, y },
@@ -1618,6 +1663,12 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.worldMapOverlay) {
       this.worldMapOverlay.destroy();
+    }
+    if (this.creditsOverlay) {
+      this.creditsOverlay.destroy();
+    }
+    if (this.retroAudio) {
+      this.retroAudio.destroy();
     }
     if (this.noticeBanner) {
       this.noticeBanner.destroy();

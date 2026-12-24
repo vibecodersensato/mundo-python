@@ -8,7 +8,9 @@ export const DEFAULT_PREFS = Object.freeze({
   versaoEsquema: PREFS_SCHEMA_VERSION,
   confortoVisual: false,
   toqueTamanho: 'medio',
-  toquePosicao: 'media'
+  toquePosicao: 'media',
+  volumeMusica: 0.5,
+  volumeEfeitos: 0.7
 });
 
 function parseRawPrefs(raw) {
@@ -34,6 +36,13 @@ function normalizeTouchPosition(value, fallback = DEFAULT_PREFS.toquePosicao) {
   return TOUCH_POSITIONS.includes(value) ? value : fallback;
 }
 
+function normalizeVolume(value, fallback) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(1, Math.max(0, Number(value.toFixed(2))));
+}
+
 export function loadPrefs(storage) {
   if (!storage || typeof storage.getItem !== 'function') {
     return { ...DEFAULT_PREFS };
@@ -55,7 +64,9 @@ export function loadPrefs(storage) {
     versaoEsquema: PREFS_SCHEMA_VERSION,
     confortoVisual: typeof parsed.confortoVisual === 'boolean' ? parsed.confortoVisual : false,
     toqueTamanho: normalizeTouchSize(parsed.toqueTamanho),
-    toquePosicao: normalizeTouchPosition(parsed.toquePosicao)
+    toquePosicao: normalizeTouchPosition(parsed.toquePosicao),
+    volumeMusica: normalizeVolume(parsed.volumeMusica, DEFAULT_PREFS.volumeMusica),
+    volumeEfeitos: normalizeVolume(parsed.volumeEfeitos, DEFAULT_PREFS.volumeEfeitos)
   };
 }
 
@@ -85,6 +96,14 @@ export function savePrefs(storage, partialPrefs = {}) {
     toquePosicao: normalizeTouchPosition(
       partialPrefs.toquePosicao,
       normalizeTouchPosition(existing.toquePosicao)
+    ),
+    volumeMusica: normalizeVolume(
+      partialPrefs.volumeMusica,
+      normalizeVolume(existing.volumeMusica, DEFAULT_PREFS.volumeMusica)
+    ),
+    volumeEfeitos: normalizeVolume(
+      partialPrefs.volumeEfeitos,
+      normalizeVolume(existing.volumeEfeitos, DEFAULT_PREFS.volumeEfeitos)
     )
   };
 

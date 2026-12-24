@@ -36,7 +36,9 @@ export class PauseOverlay {
     onResume,
     onRestart,
     onToggleComfort,
-    onChangeTouchLayout
+    onChangeTouchLayout,
+    onChangeVolumes,
+    onOpenCredits
   } = {}) {
     const existing = document.getElementById('pause-overlay');
     if (existing) {
@@ -45,6 +47,8 @@ export class PauseOverlay {
 
     this.onToggleComfort = onToggleComfort;
     this.onChangeTouchLayout = onChangeTouchLayout;
+    this.onChangeVolumes = onChangeVolumes;
+    this.onOpenCredits = onOpenCredits;
     this.sizeButtons = [];
     this.posButtons = [];
 
@@ -125,13 +129,47 @@ export class PauseOverlay {
       posRow.appendChild(btn);
     }
 
+    const musicLabel = document.createElement('label');
+    musicLabel.className = 'modal-dialog__label';
+    musicLabel.textContent = 'Volume da música';
+    this.musicSlider = document.createElement('input');
+    this.musicSlider.type = 'range';
+    this.musicSlider.min = '0';
+    this.musicSlider.max = '1';
+    this.musicSlider.step = '0.1';
+    this.musicSlider.style.width = '100%';
+    this.musicSlider.addEventListener('input', () => {
+      if (typeof this.onChangeVolumes === 'function') {
+        this.onChangeVolumes({ volumeMusica: Number(this.musicSlider.value) });
+      }
+    });
+
+    const sfxLabel = document.createElement('label');
+    sfxLabel.className = 'modal-dialog__label';
+    sfxLabel.textContent = 'Volume dos efeitos';
+    this.sfxSlider = document.createElement('input');
+    this.sfxSlider.type = 'range';
+    this.sfxSlider.min = '0';
+    this.sfxSlider.max = '1';
+    this.sfxSlider.step = '0.1';
+    this.sfxSlider.style.width = '100%';
+    this.sfxSlider.addEventListener('input', () => {
+      if (typeof this.onChangeVolumes === 'function') {
+        this.onChangeVolumes({ volumeEfeitos: Number(this.sfxSlider.value) });
+      }
+    });
+
     prefsSection.append(
       comfortLabel,
       this.comfortBtn,
       sizeLabel,
       sizeRow,
       posLabel,
-      posRow
+      posRow,
+      musicLabel,
+      this.musicSlider,
+      sfxLabel,
+      this.sfxSlider
     );
 
     const actions = document.createElement('div');
@@ -157,7 +195,17 @@ export class PauseOverlay {
       }
     });
 
-    actions.append(this.resumeBtn, this.restartBtn);
+    this.creditsBtn = document.createElement('button');
+    this.creditsBtn.type = 'button';
+    this.creditsBtn.className = 'button-secondary';
+    this.creditsBtn.textContent = 'Créditos';
+    this.creditsBtn.addEventListener('click', () => {
+      if (typeof this.onOpenCredits === 'function') {
+        this.onOpenCredits();
+      }
+    });
+
+    actions.append(this.resumeBtn, this.restartBtn, this.creditsBtn);
     this.dialog.append(this.titleEl, this.messageEl, prefsSection, actions);
     this.backdrop.appendChild(this.dialog);
 
@@ -195,6 +243,13 @@ export class PauseOverlay {
     const posicao = prefs.toquePosicao || 'media';
     for (const btn of this.posButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.value === posicao));
+    }
+
+    if (this.musicSlider && typeof prefs.volumeMusica === 'number') {
+      this.musicSlider.value = String(prefs.volumeMusica);
+    }
+    if (this.sfxSlider && typeof prefs.volumeEfeitos === 'number') {
+      this.sfxSlider.value = String(prefs.volumeEfeitos);
     }
   }
 
