@@ -292,6 +292,12 @@ body {
   display: none;
 }
 
+.modal-backdrop button:focus,
+.modal-backdrop input[type='range']:focus {
+  outline: 3px solid var(--color-primary, #f6b94e);
+  outline-offset: 2px;
+}
+
 .modal-dialog {
   width: min(460px, 100%);
   background-color: var(--color-surface-container-low);

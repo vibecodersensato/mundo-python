@@ -48,6 +48,7 @@ export class PauseOverlay {
       existing.remove();
     }
 
+    this.onResume = onResume;
     this.onResetStageProgress = onResetStageProgress;
     this.onResetAllProgress = onResetAllProgress;
     this.onToggleComfort = onToggleComfort;
@@ -58,6 +59,10 @@ export class PauseOverlay {
     this.sizeButtons = [];
     this.posButtons = [];
     this.pendingConfirm = null;
+    this.isMenuVisible = false;
+    this.navRafId = null;
+    this.prevPadNav = { up: false, down: false, left: false, right: false, a: false, b: false };
+    this.onKeyNav = (event) => this.handleKeyNav(event);
 
     this.backdrop = document.createElement('div');
     this.backdrop.id = 'pause-overlay';
@@ -414,10 +419,16 @@ export class PauseOverlay {
   } = {}) {
     this.backdrop.hidden = !visible;
     if (!visible) {
+      this.isMenuVisible = false;
+      this.stopNavListeners();
       this.hideConfirm();
       this.hideHelp();
       return;
     }
+
+    const wasVisible = this.isMenuVisible;
+    this.isMenuVisible = true;
+    this.startNavListeners();
 
     const copy = REASON_COPY[reason] || REASON_COPY.manual;
     this.titleEl.textContent = copy.title;
@@ -461,9 +472,198 @@ export class PauseOverlay {
     if (this.sfxSlider && typeof prefs.volumeEfeitos === 'number') {
       this.sfxSlider.value = String(prefs.volumeEfeitos);
     }
+
+    if (!wasVisible && !this.resumeBtn.disabled) {
+      this.resumeBtn.focus();
+    } else if (!wasVisible) {
+      const items = this.getFocusableItems();
+      if (items[0]) {
+        items[0].focus();
+      }
+    }
+  }
+
+  getActiveRoot() {
+    if (this.confirmBackdrop && !this.confirmBackdrop.hidden) {
+      return this.confirmBackdrop;
+    }
+    return this.backdrop;
+  }
+
+  getFocusableItems() {
+    const root = this.getActiveRoot();
+    if (!root) {
+      return [];
+    }
+    return Array.from(root.querySelectorAll('button, input[type="range"]')).filter((el) => {
+      if (el.disabled || el.hidden) {
+        return false;
+      }
+      if (el.closest('[hidden]')) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  moveFocus(delta) {
+    const items = this.getFocusableItems();
+    if (items.length === 0) {
+      return;
+    }
+    const active = document.activeElement;
+    const idx = items.indexOf(active);
+    const nextIdx =
+      idx === -1 ? (delta > 0 ? 0 : items.length - 1) : (idx + delta + items.length) % items.length;
+    items[nextIdx].focus();
+  }
+
+  adjustFocusedSlider(step) {
+    const active = document.activeElement;
+    if (!active || active.tagName !== 'INPUT' || active.type !== 'range') {
+      return false;
+    }
+    const cur = Number(active.value) || 0;
+    const min = Number(active.min) || 0;
+    const max = active.max !== '' ? Number(active.max) : 1;
+    const next = Math.max(min, Math.min(max, Number((cur + step).toFixed(2))));
+    if (next !== cur) {
+      active.value = String(next);
+      active.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    return true;
+  }
+
+  activateFocused() {
+    const active = document.activeElement;
+    if (active && this.getFocusableItems().includes(active) && active.tagName === 'BUTTON') {
+      active.click();
+    }
+  }
+
+  handleCancelOrBack() {
+    if (this.confirmBackdrop && !this.confirmBackdrop.hidden) {
+      this.hideConfirm();
+      this.resumeBtn?.focus();
+      return;
+    }
+    if (this.helpSection && !this.helpSection.hidden) {
+      this.hideHelp();
+      this.helpBtn?.focus();
+      return;
+    }
+    if (typeof this.onResume === 'function' && !this.resumeBtn?.disabled) {
+      this.onResume();
+    }
+  }
+
+  handleKeyNav(event) {
+    if (!this.isMenuVisible) {
+      return;
+    }
+    const code = event.code || event.key;
+    if (code === 'ArrowDown' || code === 'KeyS') {
+      event.preventDefault();
+      this.moveFocus(1);
+    } else if (code === 'ArrowUp' || code === 'KeyW') {
+      event.preventDefault();
+      this.moveFocus(-1);
+    } else if (code === 'ArrowRight' || code === 'KeyD') {
+      event.preventDefault();
+      if (!this.adjustFocusedSlider(0.1)) {
+        this.moveFocus(1);
+      }
+    } else if (code === 'ArrowLeft' || code === 'KeyA') {
+      event.preventDefault();
+      if (!this.adjustFocusedSlider(-0.1)) {
+        this.moveFocus(-1);
+      }
+    } else if (code === 'Enter' || code === 'Space') {
+      const active = document.activeElement;
+      if (active && active.tagName === 'BUTTON' && this.getFocusableItems().includes(active)) {
+        event.preventDefault();
+        active.click();
+      }
+    }
+  }
+
+  pollGamepadNav() {
+    if (!this.isMenuVisible) {
+      this.navRafId = null;
+      return;
+    }
+
+    const pads =
+      typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function'
+        ? navigator.getGamepads() || []
+        : [];
+    let up = false;
+    let down = false;
+    let left = false;
+    let right = false;
+    let a = false;
+    let b = false;
+
+    for (const pad of pads) {
+      if (!pad || !pad.connected) continue;
+      const ax = typeof pad.axes?.[0] === 'number' ? pad.axes[0] : 0;
+      const ay = typeof pad.axes?.[1] === 'number' ? pad.axes[1] : 0;
+      if (pad.buttons?.[12]?.pressed || ay < -0.55) up = true;
+      if (pad.buttons?.[13]?.pressed || ay > 0.55) down = true;
+      if (pad.buttons?.[14]?.pressed || ax < -0.55) left = true;
+      if (pad.buttons?.[15]?.pressed || ax > 0.55) right = true;
+      if (pad.buttons?.[0]?.pressed) a = true;
+      if (pad.buttons?.[1]?.pressed) b = true;
+    }
+
+    if (down && !this.prevPadNav.down) this.moveFocus(1);
+    if (up && !this.prevPadNav.up) this.moveFocus(-1);
+    if (right && !this.prevPadNav.right && !this.adjustFocusedSlider(0.1)) this.moveFocus(1);
+    if (left && !this.prevPadNav.left && !this.adjustFocusedSlider(-0.1)) this.moveFocus(-1);
+    if (a && !this.prevPadNav.a) this.activateFocused();
+    if (b && !this.prevPadNav.b) this.handleCancelOrBack();
+
+    this.prevPadNav = { up, down, left, right, a, b };
+    this.navRafId = requestAnimationFrame(() => this.pollGamepadNav());
+  }
+
+  startNavListeners() {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    window.removeEventListener('keydown', this.onKeyNav);
+    window.addEventListener('keydown', this.onKeyNav);
+    if (this.navRafId === null && typeof requestAnimationFrame === 'function') {
+      // Captura estado inicial para não disparar o mesmo botão que abriu o menu
+      const pads =
+        typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function'
+          ? navigator.getGamepads() || []
+          : [];
+      let a = false;
+      let b = false;
+      for (const pad of pads) {
+        if (!pad || !pad.connected) continue;
+        if (pad.buttons?.[0]?.pressed) a = true;
+        if (pad.buttons?.[1]?.pressed) b = true;
+      }
+      this.prevPadNav = { up: false, down: false, left: false, right: false, a, b };
+      this.navRafId = requestAnimationFrame(() => this.pollGamepadNav());
+    }
+  }
+
+  stopNavListeners() {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.onKeyNav);
+    }
+    if (this.navRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.navRafId);
+      this.navRafId = null;
+    }
   }
 
   destroy() {
+    this.isMenuVisible = false;
+    this.stopNavListeners();
     if (this.confirmBackdrop) {
       this.confirmBackdrop.remove();
     }
