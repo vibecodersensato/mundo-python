@@ -28,9 +28,9 @@ export class Player {
     this.sprite.setOrigin(0.5, 1);
     this.sprite.setDepth(20);
 
-    // Quadro 24x32 com hitbox 12x16 ancorada nos pés
+    // Quadro 24x32 com hitbox 12x26 ancorada nos pés (cobre corpo e cabeça)
     this.sprite.body.setSize(PLAYER_HITBOX.width, PLAYER_HITBOX.height);
-    this.sprite.body.setOffset(6, 16);
+    this.sprite.body.setOffset(6, 32 - PLAYER_HITBOX.height);
     this.sprite.body.setMaxVelocityY(MAX_FALL_SPEED);
 
     // Crachá pendurado no peito e pequeno coração acima da cabeça indicando proteção de 1 golpe
@@ -86,7 +86,7 @@ export class Player {
 
   playBaseAnim(key) {
     if (this.sprite.texture.key !== 'professor') {
-      this.sprite.body.setOffset(6, 16);
+      this.sprite.body.setOffset(6, 32 - PLAYER_HITBOX.height);
     }
     if (this.sprite.anims.currentAnim?.key !== key) {
       this.sprite.play(key, true);
@@ -95,7 +95,7 @@ export class Player {
 
   playExtraAnim(key) {
     if (this.sprite.texture.key !== 'professor-acoes') {
-      this.sprite.body.setOffset(10, 16);
+      this.sprite.body.setOffset(10, 32 - PLAYER_HITBOX.height);
     }
     if (this.sprite.anims.currentAnim?.key !== key) {
       this.sprite.play(key, true);
@@ -104,7 +104,7 @@ export class Player {
 
   playExtra2Anim(key) {
     if (this.sprite.texture.key !== 'professor-acoes-extra') {
-      this.sprite.body.setOffset(10, 16);
+      this.sprite.body.setOffset(10, 32 - PLAYER_HITBOX.height);
     }
     if (this.sprite.anims.currentAnim?.key !== key) {
       this.sprite.play(key, true);

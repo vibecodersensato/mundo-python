@@ -6,6 +6,7 @@ import {
   FIXED_STEP_S,
   JUMP_BUFFER_S,
   JUMP_VELOCITY,
+  PLAYER_HITBOX,
   RUN_SPEED,
   WALK_SPEED,
   activateCoffee,
@@ -141,5 +142,13 @@ describe('physics — movimentação, pulo variável e perdão de atraso', () =>
 
     state = toggleManualCoffee(state);
     expect(isCoffeeActive(state)).toBe(false);
+  });
+
+  it('hitbox do professor cobre corpo e cabeça para impedir atravessar blocos baixos', () => {
+    expect(PLAYER_HITBOX.width).toBe(12);
+    // Vãos de 16 px abaixo de blocos baixos não podem deixar a cabeça atravessar
+    expect(PLAYER_HITBOX.height).toBeGreaterThan(16);
+    // Vãos de 32 px (2 casas) continuam permitindo passar andando por baixo
+    expect(PLAYER_HITBOX.height).toBeLessThan(32);
   });
 });
