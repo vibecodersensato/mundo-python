@@ -1,15 +1,15 @@
 export const TRAIL_NODE_COUNT = 9;
 
 export const TRAIL_NODE_LABELS = Object.freeze([
-  '0 · Início',
-  '1 · 1-1',
-  '2 · 1-2',
-  '3 · 2-1',
-  '4 · 2-2',
-  '5 · 3-1',
-  '6 · 3-2',
-  '7 · 4-1',
-  '8 · 4-2'
+  '0 · Casa',
+  '1 · Fase 1-1',
+  '2 · Fase 1-2',
+  '3 · Fase 2-1',
+  '4 · Fase 2-2',
+  '5 · Fase 3-1',
+  '6 · Fase 3-2',
+  '7 · Fase 4-1',
+  '8 · Fase 4-2'
 ]);
 
 /**

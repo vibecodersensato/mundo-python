@@ -26,8 +26,9 @@ describe('world map trail navigation logic', () => {
       expect(pt.y).toBeGreaterThanOrEqual(0);
       expect(pt.y).toBeLessThanOrEqual(1);
     }
-    expect(getTrailNodeLabel(0)).toBe('0 · Início');
-    expect(getTrailNodeLabel(8)).toBe('8 · 4-2');
+    expect(getTrailNodeLabel(0)).toBe('0 · Casa');
+    expect(getTrailNodeLabel(1)).toBe('1 · Fase 1-1');
+    expect(getTrailNodeLabel(8)).toBe('8 · Fase 4-2');
     expect(clampNodeIndex(-5)).toBe(0);
     expect(clampNodeIndex(99)).toBe(8);
   });
