@@ -2534,7 +2534,7 @@ export class TestStageScene extends Phaser.Scene {
     if (this.worldMapOverlay) {
       this.worldMapOverlay.hide();
     }
-    const px = this.player?.sprite?.x ?? 0;
+    const px = Math.max(0, this.player?.sprite?.x ?? 0);
     const py = (this.player?.sprite?.y ?? 0) - 12;
     const center = getPhaserPointViewportCenter(this, px, py);
     const returnNode = getTrailNodeIndexForStage(this.stageId);
@@ -2873,9 +2873,7 @@ export class TestStageScene extends Phaser.Scene {
       return;
     }
 
-    if (this.player.sprite.x <= 10 && !this.bossArenaActive) {
-      this.player.sprite.x = 24;
-      this.player.body.setVelocityX(0);
+    if (this.player.sprite.x <= -12 && !this.bossArenaActive) {
       this.openWorldMap();
       return;
     }
