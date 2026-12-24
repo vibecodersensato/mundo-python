@@ -2,7 +2,7 @@ export const ENEMY_AI_CONFIG = Object.freeze({
   detectRangeX: 120,
   loseRangeX: 170,
   detectRangeY: 48,
-  chaseSpeedMultiplier: 1.45,
+  chaseSpeedMultiplier: 1.85,
   chaseDeadzoneX: 6
 });
 

@@ -806,6 +806,10 @@ export class TestStageScene extends Phaser.Scene {
       }
 
       if (entity.y > this.parsedMap.heightPx + 32) {
+        const alertIcon = entity.getData('chaseAlert');
+        if (alertIcon) {
+          alertIcon.destroy();
+        }
         entity.destroy();
         continue;
       }
@@ -905,15 +909,33 @@ export class TestStageScene extends Phaser.Scene {
       if (ai.chasing !== prevChasing) {
         entity.setData('chasing', ai.chasing);
         if (entity.anims) {
-          entity.anims.timeScale = ai.chasing ? 1.4 : 1;
+          entity.anims.timeScale = ai.chasing ? 1.65 : 1;
         }
+        let alertIcon = entity.getData('chaseAlert');
         if (ai.chasing) {
-          entity.setTint(enemyState.type === 'bug-mae' ? 0xff7088 : 0xffb0a0);
-        } else if (enemyState.type === 'bug-mae') {
-          entity.setTint(0xffb3c6);
-        } else {
-          entity.clearTint();
+          if (!alertIcon) {
+            alertIcon = this.add
+              .text(entity.x, entity.y - 24, '!', {
+                fontFamily: '"Press Start 2P", monospace',
+                fontSize: '6px',
+                color: '#f6d06b',
+                stroke: '#181b27',
+                strokeThickness: 2
+              })
+              .setOrigin(0.5, 1)
+              .setDepth(17);
+            entity.setData('chaseAlert', alertIcon);
+          }
+          alertIcon.setVisible(true);
+        } else if (alertIcon) {
+          alertIcon.setVisible(false);
         }
+      }
+
+      const activeAlert = entity.getData('chaseAlert');
+      if (activeAlert && activeAlert.visible) {
+        const bob = Math.sin(this.parallaxElapsedS * 10) * 1;
+        activeAlert.setPosition(entity.x, entity.y - 22 + bob);
       }
 
       dir = ai.dir;
@@ -1117,6 +1139,10 @@ export class TestStageScene extends Phaser.Scene {
       { visualComfort: this.prefs.confortoVisual }
     );
 
+    const alertIcon = enemySprite.getData('chaseAlert');
+    if (alertIcon) {
+      alertIcon.destroy();
+    }
     enemySprite.destroy();
 
     if (spawnSmallBugs > 0) {
