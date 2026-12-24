@@ -14,6 +14,7 @@ export const ALLOWED_ENEMY_TYPES = Object.freeze([
   'elefante',
   'caranguejo',
   'bug-mae',
+  'popup',
   'chefe-teste'
 ]);
 

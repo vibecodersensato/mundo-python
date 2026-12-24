@@ -55,6 +55,7 @@ import {
   toggleManualPause
 } from '../logic/pause-state.js';
 import { FIXED_STEP_S } from '../logic/physics.js';
+import { computePopupWaveY } from '../logic/popup-enemy.js';
 import {
   activateCheckpoint,
   calculateStageScore,
@@ -85,6 +86,7 @@ import { NoticeBanner } from '../ui/notice-banner.js';
 import { OrientationWatcher } from '../ui/orientation-watcher.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { StageSummaryOverlay } from '../ui/stage-summary-overlay.js';
+import { StoryIntroOverlay } from '../ui/story-intro-overlay.js';
 import { TestHud } from '../ui/test-hud.js';
 import { WorldMapOverlay } from '../ui/world-map-overlay.js';
 
@@ -221,6 +223,13 @@ export class TestStageScene extends Phaser.Scene {
     this.summaryOverlay = new StageSummaryOverlay({
       onPlayAgain: () => this.restartStage(),
       onOpenMap: () => this.openWorldMap()
+    });
+    this.storyIntroOverlay = new StoryIntroOverlay({
+      onStart: () => {
+        if (this.storyIntroOverlay) {
+          this.storyIntroOverlay.hide();
+        }
+      }
     });
     this.worldMapOverlay = new WorldMapOverlay({
       onSelectStage: () => this.restartStage(),
@@ -675,6 +684,7 @@ export class TestStageScene extends Phaser.Scene {
     }
     entity.setData('textureKey', textureKey);
     entity.setData('originX', x + 8);
+    entity.setData('originY', y);
     entity.setData('patrolRange', patrolRange);
     entity.setData('dir', -1);
     entity.setData('speed', ENEMY_SPEED_BY_TYPE[type] || 34);
@@ -750,6 +760,16 @@ export class TestStageScene extends Phaser.Scene {
           entity.body.setVelocityX(0);
           continue;
         }
+      }
+
+      if (enemyState.type === 'popup') {
+        const baseY = entity.getData('originY') ?? entity.y;
+        const nextY = computePopupWaveY({
+          baseY,
+          elapsedS: this.parallaxElapsedS + (enemyState.id || 0) * 0.35
+        });
+        entity.body.setAllowGravity(false);
+        entity.setY(nextY);
       }
 
       if (entity.body.blocked.left) {
@@ -1669,6 +1689,9 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.retroAudio) {
       this.retroAudio.destroy();
+    }
+    if (this.storyIntroOverlay) {
+      this.storyIntroOverlay.destroy();
     }
     if (this.noticeBanner) {
       this.noticeBanner.destroy();

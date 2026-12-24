@@ -31,6 +31,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 - **Conferência automática de mapas:** script `npm run validate:maps` (e execução automática em `npx vitest run`) verifica começo, ponto de retorno, fim, exatamente 3 pendrives e limites de buracos e degraus em todos os arquivos JSON de `public/assets/maps/` antes da publicação.
 - **Mapa dos mundos e dica curta de Python:** botão **Mapa** no topo e no resumo final exibindo os 4 mundos, total de pendrives (`0–48`), status da roupa dourada, melhor pontuação e pendrives de cada fase, além de 1 dica curta de Python pulável ao concluir cada fase.
 - **Áudio 8 bits e créditos:** sintetizador Web Audio próprio para efeitos sonoros (com volumes separados de música e efeitos salvos no aparelho na pausa) e tela de **Créditos** com autores, licenças e aviso de não afiliação à Python Software Foundation.
+- **Mundo 1 — Fundamentos:** história inicial do estúdio, 4 fases sequenciais validadas automaticamente (`1-1` a `1-4`), suporte ao movimento em onda da Janela Pop-up e confronto final contra o chefe Erro de Sintaxe na `1-4`.
 - **Fase de teste jogável:** percurso completo com degraus, buracos, plataformas suspensas, blocos interativos, personagens animados, itens giratórios, chefe animado no final e barra superior com vidas, linhas (`00/100`), pendrives (`0/3`), pontos, tempo restante, combo, itens ativos, conforto visual e pausa.
 
 ## Tecnologias

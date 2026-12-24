@@ -12,8 +12,9 @@ export const WORLDS = Object.freeze([
     available: true,
     stages: [
       {
-        id: 'fase-teste',
-        label: '1-1 · Fase de teste',
+        id: '1-1',
+        mapKey: 'mundo-1-fase-1',
+        label: '1-1 · Primeiros passos',
         available: true,
         requires: null,
         tip: {
@@ -24,9 +25,10 @@ export const WORLDS = Object.freeze([
       },
       {
         id: '1-2',
+        mapKey: 'mundo-1-fase-2',
         label: '1-2 · Variáveis e tipos',
-        available: false,
-        requires: 'fase-teste',
+        available: true,
+        requires: '1-1',
         tip: {
           title: 'Guardando valores',
           snippet: 'vidas = 5',
@@ -35,8 +37,9 @@ export const WORLDS = Object.freeze([
       },
       {
         id: '1-3',
+        mapKey: 'mundo-1-fase-3',
         label: '1-3 · Operadores',
-        available: false,
+        available: true,
         requires: '1-2',
         tip: {
           title: 'Potência rápida',
@@ -46,8 +49,9 @@ export const WORLDS = Object.freeze([
       },
       {
         id: '1-4',
+        mapKey: 'mundo-1-fase-4',
         label: '1-4 · Chefe Erro de Sintaxe',
-        available: false,
+        available: true,
         requires: '1-3',
         tip: {
           title: 'Feche os parênteses',
