@@ -17,6 +17,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - Pausa manual (`Esc` ou botão no topo) e automática (perda de foco com som silenciado, desconexão do joystick e orientação retrato em dispositivos de toque pedindo modo paisagem), congelando a ação e o contador de segundos até retomar ou reiniciar a fase.
 - Ciclo completo de fase: cronômetro regressivo de 300 segundos, pendrive giratório como ponto de retorno no meio da fase (sem pontuar novamente inimigos já derrotados), linhas de código colecionáveis (+10 pontos; 100 viram 1 vida extra até o máximo de 9), estrela giratória liberada após derrotar o chefe com comemoração parada no cumprimento vulcano e tela de placar detalhado com bônus de tempo e reinício limpo por **Jogar novamente**.
 - Novas animações do professor Guanabara: animação de derrota ao zerar as vidas e 3 ações aleatórias após 20 segundos sem comandos (sentar e abrir o notebook com movimento sutil, dancinha em loop e deitar para dormir com Zzz).
+- Coleção de 3 pendrives dourados por fase (+500 pontos cada, gravados somente ao concluir a fase; 48 desbloqueiam a roupa dourada), contador `PENDRIVES X/3` no topo e no placar final e persistência local de vidas, linhas de código, fases concluídas e melhor pontuação com aviso quando o armazenamento está indisponível.
 
 ### Corrigido
 
