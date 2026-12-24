@@ -81,7 +81,6 @@ export class PreloadScene extends Phaser.Scene {
     });
 
     this.load.image('logo-portrait', 'assets/logo.png');
-    this.load.image('mapa-mundo', 'assets/images/mapa/mapa-mundo.jpeg');
 
     this.load.spritesheet('professor', 'assets/images/professor.png', {
       frameWidth: 24,

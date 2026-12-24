@@ -13,6 +13,28 @@ const MIN_TRAVEL_SEC = 0.22;
 const STICK_DEADZONE = 0.5;
 const MAP_IMAGE_SRC = 'assets/images/mapa/mapa-mundo.jpeg';
 
+// Mantém a imagem já decodificada em memória para retorno instantâneo ao mapa
+let cachedMapImageEl = null;
+
+function getOrCreateMapImage() {
+  if (cachedMapImageEl) {
+    return cachedMapImageEl;
+  }
+  const img = document.createElement('img');
+  img.src = MAP_IMAGE_SRC;
+  img.alt = 'Mapa dos 4 mundos do Mundo Python';
+  img.draggable = false;
+  img.decoding = 'async';
+  img.style.width = '100%';
+  img.style.height = '100%';
+  img.style.display = 'block';
+  img.style.objectFit = 'contain';
+  img.style.imageRendering = 'auto';
+  img.style.userSelect = 'none';
+  cachedMapImageEl = img;
+  return img;
+}
+
 const PLAYABLE_NODES = Object.freeze({
   1: Object.freeze({ stageId: '1-1', label: 'JOGAR 1-1' })
 });
@@ -100,16 +122,7 @@ export class WorldMapScene extends Phaser.Scene {
     stage.style.aspectRatio = '16 / 9';
     stage.style.flexShrink = '0';
 
-    const mapImg = document.createElement('img');
-    mapImg.src = MAP_IMAGE_SRC;
-    mapImg.alt = 'Mapa dos 4 mundos do Mundo Python';
-    mapImg.draggable = false;
-    mapImg.style.width = '100%';
-    mapImg.style.height = '100%';
-    mapImg.style.display = 'block';
-    mapImg.style.objectFit = 'contain';
-    mapImg.style.imageRendering = 'auto';
-    mapImg.style.userSelect = 'none';
+    const mapImg = getOrCreateMapImage();
 
     // Marcador provisório em forma de quadrado em alta nitidez
     const marker = document.createElement('div');
