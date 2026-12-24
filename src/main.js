@@ -13,6 +13,13 @@ const config = {
   backgroundColor: '#181b27',
   pixelArt: true,
   roundPixels: true,
+  fps: {
+    limit: 60,
+    smoothStep: true
+  },
+  render: {
+    powerPreference: 'high-performance'
+  },
   input: {
     gamepad: true
   },

@@ -316,7 +316,7 @@ export class TestStageScene extends Phaser.Scene {
     this.cameras.main.setDeadzone(24, 16);
 
     this.onWorldStep = (delta) => {
-      const dt = typeof delta === 'number' && delta > 0 ? delta : FIXED_STEP_S;
+      const dt = Math.min(0.05, typeof delta === 'number' && delta > 0 ? delta : FIXED_STEP_S);
       if (this.stageCompleted || this.isDying) {
         return;
       }
@@ -722,6 +722,7 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   stepEnemies(dt) {
+    const camCenterX = this.cameras.main.scrollX + this.cameras.main.width / 2;
     const children = this.enemiesGroup.getChildren();
     for (const entity of children) {
       if (!entity.active) {
@@ -729,6 +730,12 @@ export class TestStageScene extends Phaser.Scene {
       }
       const enemyState = entity.getData('enemyState');
       if (!enemyState || enemyState.defeated) {
+        continue;
+      }
+
+      // Não atualiza inimigos muito longe da câmera
+      if (Math.abs(entity.x - camCenterX) > 360) {
+        entity.body.setVelocityX(0);
         continue;
       }
 
