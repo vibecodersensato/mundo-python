@@ -708,6 +708,9 @@ export class TestStageScene extends Phaser.Scene {
       const sprite = group.create(centerX, centerY, key);
       sprite.setDepth(10);
       sprite.refreshBody();
+      // Blocos são maciços desde o pixel 0: sobe apenas o topo da colisão para compensar o afundamento na grama
+      sprite.body.setSize(item.width, item.height + CHARACTER_GROUND_SINK_PX, false);
+      sprite.body.setOffset(0, -CHARACTER_GROUND_SINK_PX);
 
       sprite.setData(
         'blockState',
