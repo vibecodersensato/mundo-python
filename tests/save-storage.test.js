@@ -69,29 +69,29 @@ describe('save storage and pendrive collection logic', () => {
     });
   });
 
-  it('desbloqueia a roupa dourada ao atingir 48 pendrives únicos', () => {
+  it('desbloqueia a roupa dourada ao atingir 24 pendrives únicos', () => {
     const completedStages = {};
     for (let m = 1; m <= 4; m += 1) {
-      for (let f = 1; f <= 4; f += 1) {
+      for (let f = 1; f <= 2; f += 1) {
         completedStages[`${m}-${f}`] = {
           bestScore: 1000,
-          pendrives: m === 4 && f === 4 ? [1, 2] : [1, 2, 3]
+          pendrives: m === 4 && f === 2 ? [1, 2] : [1, 2, 3]
         };
       }
     }
-    const save47 = { ...createDefaultSave(), completedStages };
-    expect(countTotalPendrives(save47)).toBe(47);
-    expect(isGoldenOutfitUnlocked(save47)).toBe(false);
+    const save23 = { ...createDefaultSave(), completedStages };
+    expect(countTotalPendrives(save23)).toBe(23);
+    expect(isGoldenOutfitUnlocked(save23)).toBe(false);
 
-    const save48 = {
-      ...save47,
+    const save24 = {
+      ...save23,
       completedStages: {
         ...completedStages,
-        '4-4': { bestScore: 2000, pendrives: [1, 2, 3] }
+        '4-2': { bestScore: 2000, pendrives: [1, 2, 3] }
       }
     };
-    expect(countTotalPendrives(save48)).toBe(48);
-    expect(isGoldenOutfitUnlocked(save48)).toBe(true);
+    expect(countTotalPendrives(save24)).toBe(24);
+    expect(isGoldenOutfitUnlocked(save24)).toBe(true);
   });
 
   it('detecta storage bloqueado ou corrompido sem apagar preferências', () => {

@@ -4,7 +4,7 @@ export const SAVE_STORAGE_KEY = 'mundo-python:save';
 export const SAVE_PROBE_KEY = 'mundo-python:probe';
 export const SAVE_SCHEMA_VERSION = 1;
 export const PENDRIVES_PER_STAGE = 3;
-export const TOTAL_PENDRIVES_FOR_GOLDEN_OUTFIT = 48;
+export const TOTAL_PENDRIVES_FOR_GOLDEN_OUTFIT = 24;
 
 export const STORAGE_UNAVAILABLE_WARNING =
   'O armazenamento local está bloqueado neste navegador. Seu progresso não poderá ser guardado.';
