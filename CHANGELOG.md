@@ -19,6 +19,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - Novas animações do professor Guanabara: animação de derrota ao zerar as vidas e 3 ações aleatórias após 20 segundos sem comandos (sentar e abrir o notebook com movimento sutil, dancinha em loop e deitar para dormir com Zzz).
 - Coleção de 3 pendrives dourados por fase (+500 pontos cada, gravados somente ao concluir a fase; 48 desbloqueiam a roupa dourada), contador `PENDRIVES X/3` no topo e no placar final e persistência local de vidas, linhas de código, fases concluídas e melhor pontuação com aviso quando o armazenamento está indisponível.
 - Conferência automática de mapas (`npm run validate:maps` e suíte de testes) validando começo, ponto de retorno, fim, 3 pendrives com slots únicos e limites de buracos/degraus em todos os arquivos de `public/assets/maps/`.
+- Mapa dos mundos acessível pela barra superior e pelo resumo final (exibindo pendrives `0–48`, roupa dourada e recordes por fase) e dica curta de Python pulável ao concluir cada fase.
 
 ### Corrigido
 

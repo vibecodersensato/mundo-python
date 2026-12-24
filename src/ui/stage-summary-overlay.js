@@ -1,5 +1,5 @@
 export class StageSummaryOverlay {
-  constructor({ onPlayAgain } = {}) {
+  constructor({ onPlayAgain, onOpenMap } = {}) {
     const existing = document.getElementById('stage-summary-overlay');
     if (existing) {
       existing.remove();
@@ -30,21 +30,55 @@ export class StageSummaryOverlay {
     this.listEl.style.fontFamily = 'var(--font-body)';
     this.listEl.style.fontSize = 'var(--text-body-md)';
 
+    this.tipBox = document.createElement('div');
+    this.tipBox.className = 'modal-dialog__section';
+    this.tipBox.hidden = true;
+
+    this.tipTitle = document.createElement('strong');
+    this.tipTitle.style.display = 'block';
+    this.tipTitle.style.color = 'var(--color-primary)';
+    this.tipTitle.style.marginBottom = '4px';
+
+    this.tipCode = document.createElement('code');
+    this.tipCode.style.display = 'block';
+    this.tipCode.style.padding = '6px 8px';
+    this.tipCode.style.marginBottom = '6px';
+    this.tipCode.style.borderRadius = '4px';
+    this.tipCode.style.backgroundColor = 'var(--color-surface)';
+    this.tipCode.style.color = 'var(--color-mundo-1)';
+
+    this.tipText = document.createElement('p');
+    this.tipText.style.margin = '0';
+    this.tipText.style.fontSize = 'var(--text-body-md)';
+    this.tipText.style.color = 'var(--color-on-surface-variant)';
+
+    this.tipBox.append(this.tipTitle, this.tipCode, this.tipText);
+
     const actions = document.createElement('div');
     actions.className = 'modal-dialog__actions';
 
     this.playAgainBtn = document.createElement('button');
     this.playAgainBtn.type = 'button';
     this.playAgainBtn.className = 'button-primary';
-    this.playAgainBtn.textContent = 'Jogar novamente';
+    this.playAgainBtn.textContent = 'Pular dica / Jogar novamente';
     this.playAgainBtn.addEventListener('click', () => {
       if (typeof onPlayAgain === 'function') {
         onPlayAgain();
       }
     });
 
-    actions.appendChild(this.playAgainBtn);
-    this.dialog.append(this.titleEl, this.listEl, actions);
+    this.mapBtn = document.createElement('button');
+    this.mapBtn.type = 'button';
+    this.mapBtn.className = 'button-secondary';
+    this.mapBtn.textContent = 'Mapa';
+    this.mapBtn.addEventListener('click', () => {
+      if (typeof onOpenMap === 'function') {
+        onOpenMap();
+      }
+    });
+
+    actions.append(this.playAgainBtn, this.mapBtn);
+    this.dialog.append(this.titleEl, this.listEl, this.tipBox, actions);
     this.backdrop.appendChild(this.dialog);
 
     const root = document.getElementById('app') || document.body;
@@ -67,7 +101,7 @@ export class StageSummaryOverlay {
     this.listEl.append(dt, dd);
   }
 
-  show(score, { pendrivesSaved = 0, bestScore = null, isNewBest = false } = {}) {
+  show(score, { pendrivesSaved = 0, bestScore = null, isNewBest = false, tip = null } = {}) {
     this.listEl.innerHTML = '';
     this.addRow('Linhas de código', `${score.codeLinesPoints}`);
     this.addRow('Blocos quebrados', `${score.blocksPoints}`);
@@ -79,6 +113,16 @@ export class StageSummaryOverlay {
     if (bestScore !== null) {
       this.addRow(isNewBest ? 'NOVO RECORDE!' : 'Melhor pontuação', `${bestScore} PTS`, isNewBest);
     }
+
+    if (tip) {
+      this.tipTitle.textContent = `Dica de Python: ${tip.title}`;
+      this.tipCode.textContent = tip.snippet;
+      this.tipText.textContent = tip.explanation;
+      this.tipBox.hidden = false;
+    } else {
+      this.tipBox.hidden = true;
+    }
+
     this.backdrop.hidden = false;
     this.playAgainBtn.focus();
   }

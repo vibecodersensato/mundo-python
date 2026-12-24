@@ -1,5 +1,5 @@
 export class TestHud {
-  constructor({ onToggleComfort, onTogglePause } = {}) {
+  constructor({ onToggleComfort, onTogglePause, onOpenMap } = {}) {
     const existing = document.getElementById('test-hud');
     if (existing) {
       existing.remove();
@@ -59,6 +59,17 @@ export class TestHud {
       this.pauseBtn.blur();
     });
 
+    this.mapBtn = document.createElement('button');
+    this.mapBtn.type = 'button';
+    this.mapBtn.className = 'hud-bar__pause';
+    this.mapBtn.textContent = 'Mapa';
+    this.mapBtn.addEventListener('click', () => {
+      if (typeof onOpenMap === 'function') {
+        onOpenMap();
+      }
+      this.mapBtn.blur();
+    });
+
     this.hintEl = document.createElement('span');
     this.hintEl.className = 'hud-bar__hint';
     this.hintEl.textContent = 'AD/Setas · Shift correr · Espaço pular · X tecla · V conforto';
@@ -74,6 +85,7 @@ export class TestHud {
       this.badgeEl,
       this.keyboardEl,
       this.comfortBtn,
+      this.mapBtn,
       this.pauseBtn,
       this.hintEl
     );
