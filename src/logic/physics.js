@@ -20,6 +20,9 @@ export const PLAYER_HITBOX = Object.freeze({
   height: 26
 });
 
+// O topo dos tiles de chão tem ~3px de transparência/pontas de grama antes da faixa sólida
+export const CHARACTER_GROUND_SINK_PX = 3;
+
 export function createMovementState() {
   return {
     coyoteTimer: 0,
