@@ -73,6 +73,7 @@ import {
   loadSave,
   STORAGE_UNAVAILABLE_WARNING
 } from '../logic/save-storage.js';
+import { getPythonTipForStage } from '../logic/world-catalog.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
@@ -83,6 +84,7 @@ import { OrientationWatcher } from '../ui/orientation-watcher.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { StageSummaryOverlay } from '../ui/stage-summary-overlay.js';
 import { TestHud } from '../ui/test-hud.js';
+import { WorldMapOverlay } from '../ui/world-map-overlay.js';
 
 const ITEM_SPRITE_BY_CONTENT = Object.freeze({
   cafe: 'item-caneca',
@@ -185,7 +187,8 @@ export class TestStageScene extends Phaser.Scene {
     });
     this.hud = new TestHud({
       onToggleComfort: () => this.toggleVisualComfort(),
-      onTogglePause: () => this.handlePauseToggle()
+      onTogglePause: () => this.handlePauseToggle(),
+      onOpenMap: () => this.openWorldMap()
     });
     this.noticeBanner = new NoticeBanner();
     if (!this.storageAvailable) {
@@ -198,7 +201,12 @@ export class TestStageScene extends Phaser.Scene {
       onChangeTouchLayout: (partial) => this.updateTouchLayout(partial)
     });
     this.summaryOverlay = new StageSummaryOverlay({
-      onPlayAgain: () => this.restartStage()
+      onPlayAgain: () => this.restartStage(),
+      onOpenMap: () => this.openWorldMap()
+    });
+    this.worldMapOverlay = new WorldMapOverlay({
+      onSelectStage: () => this.restartStage(),
+      onClose: () => this.closeWorldMap()
     });
     this.orientationWatcher = new OrientationWatcher((isPortrait) => {
       if (isPortrait) {
@@ -1369,6 +1377,34 @@ export class TestStageScene extends Phaser.Scene {
     return union.size;
   }
 
+  openWorldMap() {
+    if (this.summaryOverlay) {
+      this.summaryOverlay.hide();
+    }
+    if (this.pauseOverlay) {
+      this.pauseOverlay.update({ visible: false });
+    }
+    if (!this.stageCompleted) {
+      this.pauseState = addPauseReason(this.pauseState, 'manual');
+      this.syncPauseUi();
+      if (this.pauseOverlay) {
+        this.pauseOverlay.update({ visible: false });
+      }
+    }
+    if (this.worldMapOverlay) {
+      this.worldMapOverlay.show({ save: this.saveState });
+    }
+  }
+
+  closeWorldMap() {
+    if (this.worldMapOverlay) {
+      this.worldMapOverlay.hide();
+    }
+    if (!this.stageCompleted) {
+      this.clearPauseReason('manual');
+    }
+  }
+
   completeStage() {
     if (this.stageCompleted) {
       return;
@@ -1417,7 +1453,8 @@ export class TestStageScene extends Phaser.Scene {
         this.summaryOverlay.show(score, {
           pendrivesSaved: savedCount,
           bestScore: committed.bestScore,
-          isNewBest: committed.isNewBest
+          isNewBest: committed.isNewBest,
+          tip: getPythonTipForStage('fase-teste')
         });
       }
     });
@@ -1578,6 +1615,9 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.summaryOverlay) {
       this.summaryOverlay.destroy();
+    }
+    if (this.worldMapOverlay) {
+      this.worldMapOverlay.destroy();
     }
     if (this.noticeBanner) {
       this.noticeBanner.destroy();
