@@ -14,7 +14,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.0.0** (2026-12-24) — primeira entrega completa do Mundo 1 — Fundamentos, mecânicas centrais, 3 modos de controle, persistência local, áudio 8 bits, créditos e conferência automática de fases.
+**v1.1.0** (2026-12-25) — Fase 0 (Casa do Professor), novo mapa ilustrado com trilha animada 8-bits (4 mundos × 2 fases, 24 pendrives), estado global unificado do jogador, barra de vida com fundo preto, partículas 2×2 de bloco, cronômetro fluido e correções de saída/pouso.
 
 ## O que já funciona
 
@@ -32,7 +32,9 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 - **Mapa dos mundos e dica curta de Python:** botão **Mapa** no topo e no resumo final exibindo os 4 mundos, total de pendrives (`0–48`), status da roupa dourada, melhor pontuação e pendrives de cada fase, além de 1 dica curta de Python pulável ao concluir cada fase.
 - **Áudio 8 bits e créditos:** sintetizador Web Audio próprio para efeitos sonoros (com volumes separados de música e efeitos salvos no aparelho na pausa) e tela de **Créditos** com autores, licenças e aviso de não afiliação à Python Software Foundation.
 - **Mundo 1 — Fundamentos:** história inicial do estúdio, 4 fases sequenciais validadas automaticamente (`1-1` a `1-4`), suporte ao movimento em onda da Janela Pop-up e confronto final contra o chefe Erro de Sintaxe na `1-4`.
-- **Fase de teste jogável:** percurso completo com degraus, buracos, plataformas suspensas, blocos interativos, personagens animados, itens giratórios, chefe animado no final e barra superior com vidas, linhas (`00/100`), pendrives (`0/3`), pontos, tempo restante, combo, itens ativos, conforto visual e pausa.
+- **Fase 0 — Casa do Professor:** cômodo inicial fechado sem rolagem de tela com interação pelo botão de pulo (sofá que recarrega a vida e solta corações em 100%, abajour que alterna iluminação, porta com transição de íris para o mapa e computador reservado).
+- **Estado global unificado:** vidas (4 iniciais), barra vermelha (HP com fundo preto, sem recarga automática entre fases), barra azul (10 linhas = +1 vida), pontuação global acumulada, tiros de teclado, crachá (+15% HP e proteção de 1 golpe), pendrives por fase e itens especiais únicos; apenas o cronômetro (300 s) é local por fase.
+- **Mapa dos mundos e trilha animada:** mapa em alta resolução nativa (`WebP` 1600×900) com 9 nós (`0` Casa e `1-1` a `4-2`, 24 pendrives no total), sprite animado andando/nadando, ícones de estado, menu de pausa, barra global de vida e trilha amarela 8-bits revelada com animação na primeira liberação de cada trecho.
 
 ## Tecnologias
 

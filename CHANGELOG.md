@@ -4,17 +4,25 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
-### Corrigido
-
-- Adicionado cooldown de 2 segundos após desequilibrar na borda: soltar o botão e tentar avançar de novo dentro desse tempo faz o professor cair direto sem repetir a animação.
-- Ampliada a checagem vertical de piso seguro abaixo de plataformas e blocos (até `56 px`, cobrindo quedas de até ~3,5 casas sobre o chão), evitando desequilíbrios em saltos baixos.
-- Ajustada a caixa de colisão do professor de `12×16` para `12×26` pontos (mantendo os pés alinhados em todas as animações), impedindo que a cabeça atravesse blocos baixos ao caminhar.
-- Afundados árvores, arbustos, pedras e demais enfeites de chão (`9–12 px`) atrás da camada de terreno (`depth: 2` vs `depth: 6`) para esconder imperfeições na base.
+## [1.1.0] - 2026-12-25
 
 ### Adicionado
 
-- Nova barra de vida (`HealthHud`) no canto superior esquerdo com retrato 8 bits do professor em moldura dourada, barra vermelha de vida (`100 HP`, `25` de dano por golpe sem crachá), barra azul de progresso de linhas de código (`0–100`) e indicador de vidas iniciando em **4 vidas**.
-- Bandeira de checkpoint animada (`item-bandeira-checkpoint.png`) substituindo o pendrive de meio de fase: começa abaixada no primeiro quadro, sobe ao encostar e fica balançando discretamente em loop.
+- **Fase 0 — Casa do Professor:** cômodo inicial fechado em tela única (sem rolagem e sem pendrives), com barra de vida visível no canto superior esquerdo e interação pelo botão de pulo (dica *"Aperte X para interagir"* adaptada ao controle no rodapé, reaparecendo após 30 s sem interação). Inclui sofá (deita, recarrega a vida gradativamente e solta corações animados ao chegar em 100%), abajour (alterna cenário aceso/apagado), porta (transição de íris para o mapa com pré-carregamento em segundo plano) e computador (reservado).
+- **Novo mapa ilustrado dos 4 mundos (2 fases por mundo, 8 fases e 24 pendrives no total):** renderizado em alta resolução nativa (`WebP` 1600×900 em cache decodificado), com sprite animado do professor (andando, nadando na travessia `4 ↔ 5` e respirando nos nós), ícones de estado das fases (check verde, `!` amarelo e cadeado vermelho), menu de pausa navegável por teclado e controle, barra global de vida no canto superior esquerdo e transição circular de íris dinâmica centrada no personagem.
+- **Trilha animada 8-bits no mapa:** na primeira saída da casa e na primeira conclusão de cada fase, pontos amarelos espaçados em perspectiva isométrica (contorno amarelo mais escuro) surgem animados sobre a trilha original até a fase seguinte, revelando a exclamação amarela no lugar do cadeado vermelho uma única vez por jogo.
+- **Estado global do jogador:** vidas (4 iniciais), barra vermelha de vida (fundo vazio preto, sem recarga automática entre fases), barra azul de código (10 linhas = +1 vida), pontuação global acumulada, tiros de teclado, crachá (+15% de vida e proteção de 1 golpe), pendrives coletados por fase e itens especiais únicos (framboesa surpresa da fase `1-1` coletável uma única vez por jogo). Apenas o cronômetro (`300 s`) permanece local por fase.
+- **Partículas de destruição de bloco:** impacto de baixo para cima com 4 pedaços reais (2×2) da textura do bloco e 14 fragmentos girando em arco, respeitando o modo de conforto visual.
+- **Melhorias de jogabilidade e desempenho:** barra de vida `HealthHud` no canto superior esquerdo, bandeira de checkpoint animada, carregamento horizontal por trechos (`chunks`), tela de carregamento 8-bits com barra de progresso, IA agressiva de perseguição com ícone `!` e arena de chefe travada com barricadas (`item-bloqueio`).
+
+### Corrigido
+
+- Cronômetro regressivo movido para camada HTML fixa (`tabular-nums`), eliminando o tremor durante a movimentação e o tremor de câmera.
+- Corrigida a saída pela esquerda da fase `1-1`: agora congela a física imediatamente ao iniciar a íris de retorno ao mapa, impedindo queda falsa no abismo e perda indevida de vida.
+- Corrigido o pouso ao coletar a estrela de fim de fase ainda no ar: o personagem cai até tocar chão sólido antes de comemorar e caminhar para fora.
+- Corrigido o carregamento inicial da pontuação global no HUD da fase, o cálculo do bônus de tempo (`timeBonusPoints`) e a preservação dos pontos ao resetar uma única fase.
+- Adicionado cooldown de 2 segundos após desequilibrar na borda, checagem ampliada de piso seguro e ajuste da hitbox do professor (`12×26`) e dos inimigos (`14 px` de altura) para alinhar com blocos baixos e terreno.
+- Afundados enfeites de cenário atrás da camada de terreno e removida a caminhada automática ao sair da Fase 0 pela porta.
 
 ## [1.0.0] - 2026-12-24
 
