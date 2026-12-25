@@ -1,10 +1,16 @@
 import Phaser from 'phaser';
+import { MAX_HP } from '../logic/combat.js';
+import {
+  loadGlobalPlayerState,
+  resetGlobalPlayerState
+} from '../logic/player-state.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import {
   clearSaveProgress,
   clearStageProgress,
   loadSave
 } from '../logic/save-storage.js';
+import { LINES_PER_LIFE } from '../logic/stage-flow.js';
 import { CreditsOverlay } from '../ui/credits-overlay.js';
 import {
   getElementViewportCenter,
@@ -39,6 +45,7 @@ const BREATH_SPEED_RAD_PER_SEC = 3.2;
 
 // Mantém a imagem já decodificada em memória para retorno instantâneo ao mapa
 let cachedMapImageEl = null;
+let preloadedExtras = false;
 
 function getOrCreateMapImage() {
   if (cachedMapImageEl) {
@@ -59,8 +66,29 @@ function getOrCreateMapImage() {
   return img;
 }
 
+export function preloadWorldMapAssets() {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const mapImg = getOrCreateMapImage();
+  if (typeof mapImg.decode === 'function') {
+    mapImg.decode().catch(() => {});
+  }
+  if (!preloadedExtras && typeof Image === 'function') {
+    preloadedExtras = true;
+    for (const src of [PLAYER_SPRITE_SRC, MAP_ICONS_SRC]) {
+      const extra = new Image();
+      extra.src = src;
+      if (typeof extra.decode === 'function') {
+        extra.decode().catch(() => {});
+      }
+    }
+  }
+}
+
 const PLAYABLE_NODES = Object.freeze({
-  1: Object.freeze({ stageId: '1-1', label: 'JOGAR 1-1' })
+  0: Object.freeze({ sceneKey: 'RoomZeroScene', label: 'ENTRAR NA CASA' }),
+  1: Object.freeze({ sceneKey: 'TestStageScene', stageId: '1-1', label: 'JOGAR 1-1' })
 });
 
 export class WorldMapScene extends Phaser.Scene {
@@ -78,6 +106,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.prevPadPause = false;
     this.initialNode = 0;
     this.shouldOpenIris = false;
+    this.autoWalkTarget = null;
     this.isTransitioning = false;
     this.menuOpen = false;
     this.animElapsed = 0;
@@ -89,6 +118,7 @@ export class WorldMapScene extends Phaser.Scene {
   init(data) {
     this.initialNode = Number.isInteger(data?.node) ? data.node : 0;
     this.shouldOpenIris = Boolean(data?.irisOpen);
+    this.autoWalkTarget = Number.isInteger(data?.walkToNode) ? data.walkToNode : null;
   }
 
   create() {
@@ -109,6 +139,7 @@ export class WorldMapScene extends Phaser.Scene {
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     this.prefs = loadPrefs(storage);
     this.saveState = loadSave(storage).save;
+    this.globalPlayerState = loadGlobalPlayerState(storage);
 
     this.cameras.main.setBackgroundColor('#0d1117');
 
@@ -118,6 +149,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.placeMarker(getTrailNodePosition(this.currentNode));
     this.updateMarkerSprite({ frame: IDLE_FRAME, inWater: false, facingRight: this.facingRight });
     this.updateNodeLabel();
+    this.updateVitalsHud();
 
     if (this.shouldOpenIris) {
       this.isTransitioning = true;
@@ -129,9 +161,18 @@ export class WorldMapScene extends Phaser.Scene {
           durationMs: 420,
           onComplete: () => {
             this.isTransitioning = false;
+            if (this.autoWalkTarget !== null && this.autoWalkTarget !== this.currentNode) {
+              const dir = this.autoWalkTarget > this.currentNode ? 1 : -1;
+              this.autoWalkTarget = null;
+              this.tryStartMove(dir);
+            }
           }
         });
       });
+    } else if (this.autoWalkTarget !== null && this.autoWalkTarget !== this.currentNode) {
+      const dir = this.autoWalkTarget > this.currentNode ? 1 : -1;
+      this.autoWalkTarget = null;
+      this.tryStartMove(dir);
     }
 
     this.events.once('shutdown', () => this.destroyOverlayHud());
@@ -188,12 +229,14 @@ export class WorldMapScene extends Phaser.Scene {
       onResetAllProgress: () => {
         clearSaveProgress(storage);
         this.saveState = loadSave(storage).save;
+        this.globalPlayerState = resetGlobalPlayerState(storage);
         this.currentNode = 0;
         this.targetNode = 0;
         this.lastNormPos = getTrailNodePosition(0);
         this.refreshCompletedChecks();
         this.placeMarker(this.lastNormPos);
         this.updateNodeLabel();
+        this.updateVitalsHud();
         this.closePauseMenu();
       },
       onToggleComfort: () => {
@@ -329,16 +372,17 @@ export class WorldMapScene extends Phaser.Scene {
     this.refreshCompletedChecks();
     stage.appendChild(marker);
 
-    // Controles e rótulo sobrepostos na viewport
+    // Controles e rótulo presos dentro dos limites exatos do mapa (16:9)
     const controls = document.createElement('div');
-    controls.style.position = 'fixed';
+    controls.id = 'world-map-controls';
+    controls.style.position = 'absolute';
     controls.style.inset = '0';
     controls.style.pointerEvents = 'none';
     controls.style.display = 'flex';
     controls.style.flexDirection = 'column';
     controls.style.justifyContent = 'space-between';
-    controls.style.padding = '12px 16px';
-    controls.style.zIndex = '21';
+    controls.style.padding = 'clamp(6px, 2.2%, 16px) clamp(8px, 2.4%, 20px)';
+    controls.style.zIndex = '10';
     controls.style.boxSizing = 'border-box';
 
     const topRow = document.createElement('div');
@@ -346,7 +390,88 @@ export class WorldMapScene extends Phaser.Scene {
     topRow.style.gridTemplateColumns = '1fr auto 1fr';
     topRow.style.alignItems = 'center';
 
-    const topSpacer = document.createElement('div');
+    const vitalsHud = document.createElement('div');
+    vitalsHud.id = 'world-map-vitals-hud';
+    vitalsHud.style.justifySelf = 'start';
+    vitalsHud.style.display = 'flex';
+    vitalsHud.style.alignItems = 'center';
+    vitalsHud.style.gap = '4px';
+    vitalsHud.style.pointerEvents = 'none';
+    vitalsHud.style.userSelect = 'none';
+
+    const portraitBox = document.createElement('div');
+    portraitBox.style.width = 'clamp(34px, 6.2vh, 48px)';
+    portraitBox.style.height = 'clamp(34px, 6.2vh, 48px)';
+    portraitBox.style.border = '2px solid #f6b94e';
+    portraitBox.style.backgroundColor = '#202331';
+    portraitBox.style.boxShadow = '0 0 0 2px #181b27';
+    portraitBox.style.boxSizing = 'border-box';
+    portraitBox.style.overflow = 'hidden';
+    const portraitImg = document.createElement('img');
+    portraitImg.src = 'assets/logo.png';
+    portraitImg.alt = 'Professor Guanabara';
+    portraitImg.style.width = '100%';
+    portraitImg.style.height = '100%';
+    portraitImg.style.objectFit = 'cover';
+    portraitImg.style.imageRendering = 'pixelated';
+    portraitBox.appendChild(portraitImg);
+
+    const barsCol = document.createElement('div');
+    barsCol.style.display = 'flex';
+    barsCol.style.flexDirection = 'column';
+    barsCol.style.gap = '4px';
+
+    const hpTrack = document.createElement('div');
+    hpTrack.style.width = 'clamp(96px, 18vh, 148px)';
+    hpTrack.style.height = 'clamp(12px, 2.2vh, 18px)';
+    hpTrack.style.border = '2px solid #f6b94e';
+    hpTrack.style.backgroundColor = '#000000';
+    hpTrack.style.boxShadow = '0 0 0 2px #181b27';
+    hpTrack.style.boxSizing = 'border-box';
+    hpTrack.style.overflow = 'hidden';
+
+    const hpFill = document.createElement('div');
+    hpFill.style.height = '100%';
+    hpFill.style.width = '100%';
+    hpFill.style.background = 'linear-gradient(to bottom, #ff5449 0 40%, #d9261c 40% 100%)';
+    hpTrack.appendChild(hpFill);
+
+    const lowerRow = document.createElement('div');
+    lowerRow.style.display = 'flex';
+    lowerRow.style.alignItems = 'center';
+    lowerRow.style.gap = '6px';
+
+    const codeTrack = document.createElement('div');
+    codeTrack.style.width = 'clamp(68px, 13vh, 106px)';
+    codeTrack.style.height = 'clamp(7px, 1.3vh, 10px)';
+    codeTrack.style.border = '1px solid #434654';
+    codeTrack.style.backgroundColor = '#202331';
+    codeTrack.style.boxShadow = '0 0 0 1px #181b27';
+    codeTrack.style.boxSizing = 'border-box';
+    codeTrack.style.overflow = 'hidden';
+
+    const codeFill = document.createElement('div');
+    codeFill.style.height = '100%';
+    codeFill.style.width = '0%';
+    codeFill.style.background = 'linear-gradient(to bottom, #5e8bff 0 40%, #2a5be0 40% 100%)';
+    codeTrack.appendChild(codeFill);
+
+    const livesLabel = document.createElement('span');
+    livesLabel.style.fontFamily = '"Press Start 2P", monospace';
+    livesLabel.style.fontSize = 'clamp(9px, 1.9vh, 14px)';
+    livesLabel.style.color = '#f6b94e';
+    livesLabel.style.backgroundColor = '#181b27';
+    livesLabel.style.padding = '2px 4px';
+    livesLabel.style.lineHeight = '1';
+    livesLabel.textContent = '×4';
+
+    lowerRow.append(codeTrack, livesLabel);
+    barsCol.append(hpTrack, lowerRow);
+    vitalsHud.append(portraitBox, barsCol);
+
+    this.hpFillEl = hpFill;
+    this.codeFillEl = codeFill;
+    this.livesLabelEl = livesLabel;
 
     const badge = document.createElement('div');
     badge.id = 'world-map-node-label';
@@ -381,7 +506,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.togglePauseMenu();
     });
 
-    topRow.append(topSpacer, badge, menuBtn);
+    topRow.append(vitalsHud, badge, menuBtn);
 
     const bottomRow = document.createElement('div');
     bottomRow.style.display = 'flex';
@@ -455,7 +580,8 @@ export class WorldMapScene extends Phaser.Scene {
 
     bottomRow.append(leftBtn, actionBtn, rightBtn);
     controls.append(topRow, bottomRow);
-    hud.append(stage, controls);
+    stage.appendChild(controls);
+    hud.appendChild(stage);
     root.appendChild(hud);
 
     this.hudEl = hud;
@@ -519,10 +645,34 @@ export class WorldMapScene extends Phaser.Scene {
       this.markerEl = null;
       this.nodeLabelEl = null;
       this.actionBtnEl = null;
+      this.hpFillEl = null;
+      this.codeFillEl = null;
+      this.livesLabelEl = null;
     }
     const stale = document.getElementById('world-map-hud');
     if (stale) {
       stale.remove();
+    }
+  }
+
+  updateVitalsHud() {
+    const hp = Math.max(
+      0,
+      Math.min(MAX_HP, Math.round(this.globalPlayerState?.hp ?? MAX_HP))
+    );
+    const codeLines = Math.max(
+      0,
+      Math.min(LINES_PER_LIFE, Math.round(this.globalPlayerState?.codeLines ?? 0))
+    );
+    const lives = this.globalPlayerState?.lives ?? 4;
+    if (this.hpFillEl) {
+      this.hpFillEl.style.width = `${(hp / MAX_HP) * 100}%`;
+    }
+    if (this.codeFillEl) {
+      this.codeFillEl.style.width = `${(codeLines / LINES_PER_LIFE) * 100}%`;
+    }
+    if (this.livesLabelEl) {
+      this.livesLabelEl.textContent = `×${lives}`;
     }
   }
 
@@ -669,7 +819,7 @@ export class WorldMapScene extends Phaser.Scene {
       durationMs: 420,
       onComplete: () => {
         this.destroyOverlayHud();
-        this.scene.start('TestStageScene', {
+        this.scene.start(playable.sceneKey, {
           stageId: playable.stageId,
           irisOpen: true
         });
