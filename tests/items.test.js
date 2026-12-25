@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BADGE_HEAL_AMOUNT,
   collectItem,
   createEnemyState,
   createItemState,
@@ -41,7 +42,7 @@ describe('special items logic', () => {
     expect(second.movementState.coffeeTimer).toBe(COFFEE_DURATION_S);
   });
 
-  it('ativa proteção do crachá contra 1 golpe e soma 100 pontos se repetido', () => {
+  it('ativa proteção do crachá contra 1 golpe, recupera 15% da vida e soma 100 pontos se repetido', () => {
     const movementState = createMovementState();
     let itemState = createItemState();
 
@@ -49,10 +50,13 @@ describe('special items logic', () => {
     itemState = first.itemState;
     expect(itemState.hasBadge).toBe(true);
     expect(first.bonusPoints).toBe(0);
+    expect(first.healAmount).toBe(BADGE_HEAL_AMOUNT);
+    expect(first.healAmount).toBe(15);
 
     const second = collectItem({ itemState, movementState }, 'cracha');
     expect(second.itemState.hasBadge).toBe(true);
     expect(second.bonusPoints).toBe(DUPLICATE_BADGE_BONUS);
+    expect(second.healAmount).toBe(BADGE_HEAL_AMOUNT);
   });
 
   it('lança até 10 teclas uma por vez respeitando resistências de cada inimigo', () => {

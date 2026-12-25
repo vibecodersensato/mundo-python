@@ -81,6 +81,11 @@ export class PreloadScene extends Phaser.Scene {
     });
 
     this.load.image('logo-portrait', 'assets/logo.png');
+    this.load.image('fase-0-cenario', 'assets/images/fase0/fase-0-cenario.jpeg');
+    this.load.image(
+      'fase-0-cenario-apagado',
+      'assets/images/fase0/fase-0-cenario-apagado.jpeg'
+    );
 
     this.load.spritesheet('professor', 'assets/images/professor.png', {
       frameWidth: 24,
@@ -250,7 +255,7 @@ export class PreloadScene extends Phaser.Scene {
         return;
       }
       this.destroyLoadingBar();
-      this.scene.start('WorldMapScene');
+      this.scene.start('RoomZeroScene', { irisOpen: true });
     };
 
     // Aguarda fontes locais (com limite curto para nunca travar offline) e um breve respiro de GPU

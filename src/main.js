@@ -3,6 +3,7 @@ import './ui/tokens.css';
 import { FIXED_STEP_HZ, GRAVITY } from './logic/physics.js';
 import { BootScene } from './scenes/boot-scene.js';
 import { PreloadScene } from './scenes/preload-scene.js';
+import { RoomZeroScene } from './scenes/room-zero-scene.js';
 import { TestStageScene } from './scenes/test-stage-scene.js';
 import { WorldMapScene } from './scenes/world-map-scene.js';
 
@@ -36,7 +37,7 @@ const config = {
       fixedStep: true
     }
   },
-  scene: [BootScene, PreloadScene, WorldMapScene, TestStageScene]
+  scene: [BootScene, PreloadScene, WorldMapScene, RoomZeroScene, TestStageScene]
 };
 
 export const game = new Phaser.Game(config);

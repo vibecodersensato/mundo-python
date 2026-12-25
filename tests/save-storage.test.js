@@ -9,7 +9,8 @@ import {
   isGoldenOutfitUnlocked,
   isStorageAvailable,
   loadSave,
-  SAVE_STORAGE_KEY
+  SAVE_STORAGE_KEY,
+  savePlayerVitals
 } from '../src/logic/save-storage.js';
 import { PREFS_STORAGE_KEY } from '../src/logic/prefs.js';
 
@@ -147,5 +148,25 @@ describe('save storage and pendrive collection logic', () => {
     expect(cleared.ok).toBe(true);
     expect(getStageProgress(cleared.save, '1-1').completed).toBe(false);
     expect(getStageProgress(cleared.save, '1-2').completed).toBe(true);
+  });
+
+  it('preserva o HP entre fases e permite recuperar vida com savePlayerVitals', () => {
+    const storage = createMemoryStorage();
+    const committed = commitStageCompletion(storage, null, {
+      stageId: '1-1',
+      score: 1500,
+      collectedSlots: [1],
+      lives: 5,
+      hp: 50,
+      codeLines: 2
+    });
+    expect(committed.save.hp).toBe(50);
+
+    const reloaded = loadSave(storage);
+    expect(reloaded.save.hp).toBe(50);
+
+    const healed = savePlayerVitals(storage, reloaded.save, { hp: 75 });
+    expect(healed.ok).toBe(true);
+    expect(loadSave(storage).save.hp).toBe(75);
   });
 });

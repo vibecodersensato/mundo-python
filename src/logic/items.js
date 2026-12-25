@@ -1,7 +1,10 @@
+import { MAX_HP } from './combat.js';
 import { activateCoffee, COFFEE_DURATION_S, FIXED_STEP_S } from './physics.js';
 
 export const MAX_KEYBOARD_AMMO = 10;
 export const DUPLICATE_BADGE_BONUS = 100;
+export const BADGE_HEAL_PERCENT = 15;
+export const BADGE_HEAL_AMOUNT = Math.round(MAX_HP * (BADGE_HEAL_PERCENT / 100));
 export const KEY_PROJECTILE_SPEED = 240;
 export const KEY_FIRE_COOLDOWN_S = 0.2;
 export const ENEMY_DEFEAT_POINTS = 100;
@@ -38,7 +41,8 @@ export function collectItem({ itemState, movementState }, itemType) {
     return {
       itemState,
       movementState: activateCoffee(movementState, COFFEE_DURATION_S),
-      bonusPoints: 0
+      bonusPoints: 0,
+      healAmount: 0
     };
   }
 
@@ -47,7 +51,8 @@ export function collectItem({ itemState, movementState }, itemType) {
       return {
         itemState,
         movementState,
-        bonusPoints: DUPLICATE_BADGE_BONUS
+        bonusPoints: DUPLICATE_BADGE_BONUS,
+        healAmount: BADGE_HEAL_AMOUNT
       };
     }
     return {
@@ -56,7 +61,8 @@ export function collectItem({ itemState, movementState }, itemType) {
         hasBadge: true
       },
       movementState,
-      bonusPoints: 0
+      bonusPoints: 0,
+      healAmount: BADGE_HEAL_AMOUNT
     };
   }
 
@@ -67,14 +73,16 @@ export function collectItem({ itemState, movementState }, itemType) {
         keyboardAmmo: MAX_KEYBOARD_AMMO
       },
       movementState,
-      bonusPoints: 0
+      bonusPoints: 0,
+      healAmount: 0
     };
   }
 
   return {
     itemState,
     movementState,
-    bonusPoints: 0
+    bonusPoints: 0,
+    healAmount: 0
   };
 }
 

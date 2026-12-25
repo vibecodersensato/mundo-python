@@ -87,10 +87,18 @@ import {
   clearSaveProgress,
   clearStageProgress,
   commitStageCompletion,
-  getStageProgress,
   loadSave,
   STORAGE_UNAVAILABLE_WARNING
 } from '../logic/save-storage.js';
+import {
+  addCollectedSpecialItem,
+  getGlobalStagePendrives,
+  hasCollectedSpecialItem,
+  loadGlobalPlayerState,
+  recordGlobalStagePendrive,
+  resetGlobalPlayerState,
+  saveGlobalPlayerState
+} from '../logic/player-state.js';
 import { getTrailNodeIndexForStage } from '../logic/world-map-trail.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
@@ -175,20 +183,46 @@ export class TestStageScene extends Phaser.Scene {
     this.prefs = loadPrefs(storage);
     const saveLoaded = loadSave(storage);
     this.saveState = saveLoaded.save;
+    this.globalPlayerState = loadGlobalPlayerState(storage);
     this.storageAvailable = saveLoaded.available;
-    this.pendingPendriveSlots = new Set();
-    this.cachedPendriveCount = getStageProgress(this.saveState, this.stageId).pendrives.length;
+    this.points = this.globalPlayerState.score;
+    const initialStagePendrives = getGlobalStagePendrives(
+      this.globalPlayerState,
+      this.stageId
+    );
+    this.pendingPendriveSlots = new Set(initialStagePendrives);
+    this.cachedPendriveCount = initialStagePendrives.length;
 
-    this.combatState = createCombatState({ lives: this.saveState.lives });
-    this.itemState = createItemState();
+    this.combatState = createCombatState({
+      lives: this.globalPlayerState.lives,
+      hp: this.globalPlayerState.hp
+    });
+    this.itemState = {
+      ...createItemState(),
+      hasBadge: this.globalPlayerState.hasBadge,
+      keyboardAmmo: this.globalPlayerState.keyboardAmmo
+    };
+    this.collectedItemsCount = this.globalPlayerState.collectedItemsCount;
+    this.lastSavedVitalsSig = this.buildGlobalStateSig({
+      lives: this.globalPlayerState.lives,
+      hp: this.globalPlayerState.hp,
+      codeLines: this.globalPlayerState.codeLines,
+      score: this.globalPlayerState.score,
+      hasBadge: this.globalPlayerState.hasBadge,
+      keyboardAmmo: this.globalPlayerState.keyboardAmmo,
+      collectedItemsCount: this.globalPlayerState.collectedItemsCount,
+      pendrivesByStage: this.globalPlayerState.pendrivesByStage,
+      collectedSpecialItems: this.globalPlayerState.collectedSpecialItems
+    });
+    this.skipPersistOnCleanup = false;
     this.pauseState = createPauseState();
     this.stageFlow = {
       ...createStageFlowState({
         x: parsed.start.x + 8,
         y: parsed.start.y + 16
       }),
-      lives: this.saveState.lives,
-      codeLines: this.saveState.codeLines
+      lives: this.globalPlayerState.lives,
+      codeLines: this.globalPlayerState.codeLines
     };
     this.hasBossInStage =
       Array.isArray(parsed.enemies) &&
@@ -251,6 +285,19 @@ export class TestStageScene extends Phaser.Scene {
     });
     this.healthHud = new HealthHud(this, {
       onTogglePause: () => this.handlePauseToggle()
+    });
+    this.healthHud.update({
+      hp: this.combatState.hp,
+      maxHp: this.combatState.maxHp,
+      lives: this.combatState.lives,
+      codeLines: this.stageFlow.codeLines,
+      pendrivesCount: this.cachedPendriveCount,
+      points: this.points,
+      remainingSeconds: this.stageFlow.remainingSeconds,
+      comboCount: this.combatState.comboCount,
+      coffeeActive: this.player.coffeeActive,
+      coffeeTimer: this.player.coffeeTimer,
+      keyboardAmmo: this.itemState.keyboardAmmo
     });
     this.noticeBanner = new NoticeBanner();
     if (!this.storageAvailable) {
@@ -390,10 +437,7 @@ export class TestStageScene extends Phaser.Scene {
     this.onWorldStep = (delta) => {
       const dt = Math.min(0.05, typeof delta === 'number' && delta > 0 ? delta : FIXED_STEP_S);
       if (this.waitingForVictoryLanding) {
-        const onGroundNow = Boolean(
-          this.player.body.blocked.down || this.player.body.touching.down
-        );
-        if (onGroundNow) {
+        if (this.isPlayerSolidlyGrounded()) {
           this.waitingForVictoryLanding = false;
           if (typeof this.pendingVictorySequence === 'function') {
             const run = this.pendingVictorySequence;
@@ -403,6 +447,7 @@ export class TestStageScene extends Phaser.Scene {
           return;
         }
         // Continua o arco e a animação do pulo normalmente até tocar o chão
+        this.player.body.setAllowGravity(true);
         this.player.body.setVelocityX(this.player.body.velocity.x * 0.96);
         this.player.playBaseAnim(
           this.player.body.velocity.y < 0 ? 'professor-jump' : 'professor-fall'
@@ -412,7 +457,7 @@ export class TestStageScene extends Phaser.Scene {
         return;
       }
 
-      if (this.stageCompleted || this.isDying) {
+      if (this.stageCompleted || this.isDying || this.isTransitioningToMap) {
         return;
       }
 
@@ -612,6 +657,7 @@ export class TestStageScene extends Phaser.Scene {
       this.stepProjectiles();
       this.particles.step(dt);
       this.checkBoundsAndEnd();
+      this.persistVitalsIfChanged();
 
       if (this.healthHud) {
         this.healthHud.update({
@@ -755,13 +801,31 @@ export class TestStageScene extends Phaser.Scene {
     this.saveState = cleared.save;
     this.pendingPendriveSlots = new Set();
     this.cachedPendriveCount = 0;
-    this.points = 0;
     this.restartStage();
   }
 
   resetAllGameProgress() {
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     clearSaveProgress(storage);
+    this.skipPersistOnCleanup = true;
+    this.saveState = loadSave(storage).save;
+    this.globalPlayerState = resetGlobalPlayerState(storage);
+    this.combatState = createCombatState({
+      lives: this.globalPlayerState.lives,
+      hp: this.globalPlayerState.hp
+    });
+    this.itemState = {
+      ...createItemState(),
+      hasBadge: false,
+      keyboardAmmo: 0
+    };
+    this.collectedItemsCount = 0;
+    this.stageFlow = {
+      ...this.stageFlow,
+      lives: this.globalPlayerState.lives,
+      codeLines: this.globalPlayerState.codeLines
+    };
+    this.lastSavedVitalsSig = this.buildGlobalStateSig(this.globalPlayerState);
     this.pendingPendriveSlots = new Set();
     this.cachedPendriveCount = 0;
     this.points = 0;
@@ -1553,6 +1617,7 @@ export class TestStageScene extends Phaser.Scene {
     this.combatState = result.combatState;
     this.itemState = result.itemState;
     this.stageFlow = { ...this.stageFlow, lives: this.combatState.lives };
+    this.persistVitalsIfChanged();
 
     if (result.stageReset) {
       this.triggerDeathAndRestart();
@@ -1647,8 +1712,8 @@ export class TestStageScene extends Phaser.Scene {
       if (this.retroAudio) {
         this.retroAudio.playSfx('block');
       }
-      this.particles.emit(
-        'block-break',
+      this.particles.emitBlockShatter(
+        chosenEntry.sprite.texture?.key || 'bloco-comum',
         { x: chosenEntry.sprite.x, y: chosenEntry.sprite.y },
         { visualComfort: this.prefs.confortoVisual }
       );
@@ -1874,32 +1939,43 @@ export class TestStageScene extends Phaser.Scene {
       { x, y },
       { visualComfort: this.prefs.confortoVisual }
     );
-    this.particles.emit(
-      'enemy-defeat',
-      { x: this.player.sprite.x, y: this.player.sprite.y - 16 },
-      { visualComfort: this.prefs.confortoVisual }
-    );
 
-    // Comemoração oficial fazendo o cumprimento vulcano
-    this.player.triggerCelebrate();
+    const startCelebration = () => {
+      this.particles.emit(
+        'enemy-defeat',
+        { x: this.player.sprite.x, y: this.player.sprite.y - 16 },
+        { visualComfort: this.prefs.confortoVisual }
+      );
 
-    const banner = this.add
-      .text(160, 56, 'CHEFE DERROTADO!\n+2000 PTS', {
-        fontFamily: '"Press Start 2P", monospace',
-        fontSize: '10px',
-        color: '#f6b94e',
-        stroke: '#181b27',
-        strokeThickness: 4,
-        align: 'center'
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(50);
+      // Comemoração oficial fazendo o cumprimento vulcano
+      this.player.triggerCelebrate();
 
-    this.time.delayedCall(2600, () => {
-      banner.destroy();
-      this.celebrating = false;
-    });
+      const banner = this.add
+        .text(160, 56, 'CHEFE DERROTADO!\n+2000 PTS', {
+          fontFamily: '"Press Start 2P", monospace',
+          fontSize: '10px',
+          color: '#f6b94e',
+          stroke: '#181b27',
+          strokeThickness: 4,
+          align: 'center'
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(50);
+
+      this.time.delayedCall(2600, () => {
+        banner.destroy();
+        this.celebrating = false;
+      });
+    };
+
+    if (this.isPlayerSolidlyGrounded()) {
+      startCelebration();
+    } else {
+      // Se pegou a estrela ainda no ar, deixa o personagem cair até o chão antes de comemorar
+      this.waitingForVictoryLanding = true;
+      this.pendingVictorySequence = startCelebration;
+    }
   }
 
   createStageMarkers(parsed) {
@@ -1938,7 +2014,9 @@ export class TestStageScene extends Phaser.Scene {
     }
 
     if (Array.isArray(parsed.pendrives)) {
-      const savedSlots = new Set(getStageProgress(this.saveState, this.stageId).pendrives);
+      const savedSlots = new Set(
+        getGlobalStagePendrives(this.globalPlayerState, this.stageId)
+      );
       for (const pdObj of parsed.pendrives) {
         const pd = this.collectiblesGroup.create(
           pdObj.x + 8,
@@ -2057,8 +2135,8 @@ export class TestStageScene extends Phaser.Scene {
     if (this.retroAudio) {
       this.retroAudio.playSfx('block');
     }
-    this.particles.emit(
-      'block-break',
+    this.particles.emitBlockShatter(
+      blockSprite.texture?.key || 'bloco-comum',
       { x: bx, y: by },
       { visualComfort: this.prefs.confortoVisual }
     );
@@ -2513,7 +2591,7 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   getDisplayedPendriveCount() {
-    const saved = getStageProgress(this.saveState, this.stageId).pendrives;
+    const saved = getGlobalStagePendrives(this.globalPlayerState, this.stageId);
     const union = new Set([...saved, ...this.pendingPendriveSlots]);
     return union.size;
   }
@@ -2528,11 +2606,64 @@ export class TestStageScene extends Phaser.Scene {
     return getPhaserPointViewportCenter(this, px, py);
   }
 
+  buildGlobalStateSig(state) {
+    const pdKey = JSON.stringify(state?.pendrivesByStage || {});
+    const spKey = JSON.stringify(state?.collectedSpecialItems || []);
+    return `${state.lives}|${state.hp}|${state.codeLines}|${state.score}|${state.hasBadge}|${state.keyboardAmmo}|${state.collectedItemsCount}|${pdKey}|${spKey}`;
+  }
+
+  persistVitalsIfChanged() {
+    if (this.skipPersistOnCleanup || !this.combatState || !this.stageFlow) {
+      return;
+    }
+    const lives = this.combatState.lives;
+    const hp = Math.round(this.combatState.hp);
+    const codeLines = this.stageFlow.codeLines;
+    const score = Math.max(0, Math.floor(this.points ?? 0));
+    const hasBadge = Boolean(this.itemState?.hasBadge);
+    const keyboardAmmo = this.itemState?.keyboardAmmo ?? 0;
+    const collectedItemsCount = this.collectedItemsCount ?? 0;
+    const pendrivesByStage = this.globalPlayerState?.pendrivesByStage || {};
+    const collectedSpecialItems = this.globalPlayerState?.collectedSpecialItems || [];
+    // Só persiste enquanto o jogador ainda tem vida ativa (evita gravar estado de Game Over)
+    if (lives < 1 || hp < 1) {
+      return;
+    }
+    const nextSnapshot = {
+      ...this.globalPlayerState,
+      lives,
+      hp,
+      codeLines,
+      score,
+      hasBadge,
+      keyboardAmmo,
+      collectedItemsCount,
+      pendrivesByStage,
+      collectedSpecialItems
+    };
+    const sig = this.buildGlobalStateSig(nextSnapshot);
+    if (sig === this.lastSavedVitalsSig) {
+      return;
+    }
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    const savedGlobal = saveGlobalPlayerState(storage, nextSnapshot);
+    this.globalPlayerState = savedGlobal.state;
+    this.lastSavedVitalsSig = sig;
+  }
+
   openWorldMap() {
     if (this.isTransitioningToMap) {
       return;
     }
     this.isTransitioningToMap = true;
+    this.persistVitalsIfChanged();
+    if (this.player?.body) {
+      this.player.body.setAllowGravity(false);
+      this.player.body.setVelocity(0, 0);
+    }
+    if (this.physics?.world) {
+      this.physics.world.pause();
+    }
     if (this.summaryOverlay) {
       this.summaryOverlay.hide();
     }
@@ -2572,18 +2703,24 @@ export class TestStageScene extends Phaser.Scene {
     }
 
     const score = calculateStageScore(this.stageFlow.stats);
-    this.points = score.total;
+    // Mantém a pontuação global acumulada, somando apenas o bônus de tempo desta fase
+    this.points += score.timeBonusPoints || 0;
+    this.persistVitalsIfChanged();
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     const committed = commitStageCompletion(storage, this.saveState, {
       stageId: this.stageId,
-      score: score.total,
+      score: this.points,
       collectedSlots: Array.from(this.pendingPendriveSlots),
       lives: this.combatState.lives,
+      hp: this.combatState.hp,
       codeLines: this.stageFlow.codeLines
     });
     this.saveState = committed.save;
-    const savedCount = getStageProgress(this.saveState, this.stageId).pendrives.length;
+    const savedCount = getGlobalStagePendrives(
+      this.globalPlayerState,
+      this.stageId
+    ).length;
 
     if (this.healthHud) {
       this.healthHud.update({
@@ -2647,20 +2784,38 @@ export class TestStageScene extends Phaser.Scene {
       });
     };
 
-    const onGround = Boolean(
-      this.player.body.blocked.down || this.player.body.touching.down
-    );
-    if (onGround) {
+    if (this.isPlayerSolidlyGrounded()) {
       startVictorySequence();
     } else {
       // Se pegou a estrela pulando, deixa o pulo terminar até o chão antes de comemorar
+      this.player.body.setAllowGravity(true);
       this.waitingForVictoryLanding = true;
       this.pendingVictorySequence = startVictorySequence;
     }
   }
 
+  isPlayerSolidlyGrounded() {
+    if (!this.player?.body) {
+      return true;
+    }
+    const body = this.player.body;
+    if (body.velocity.y < -1) {
+      return false;
+    }
+    const hasSupport = Boolean(body.blocked.down || body.touching.down);
+    if (!hasSupport) {
+      return false;
+    }
+    return this.hasSolidFloorAt(this.player.sprite.x, body.bottom + 3);
+  }
+
   triggerFramboesaDrop() {
-    if (this.framboesaTriggered) {
+    const berryKey = `${this.stageId}:framboesa`;
+    if (
+      this.framboesaTriggered ||
+      hasCollectedSpecialItem(this.globalPlayerState, berryKey)
+    ) {
+      this.framboesaTriggered = true;
       return;
     }
     this.framboesaTriggered = true;
@@ -2717,7 +2872,12 @@ export class TestStageScene extends Phaser.Scene {
       const ix = itemSprite.x;
       const iy = itemSprite.y;
       itemSprite.destroy();
+      this.globalPlayerState = addCollectedSpecialItem(
+        this.globalPlayerState,
+        `${this.stageId}:framboesa`
+      );
       this.points += 1000;
+      this.persistVitalsIfChanged();
       if (this.retroAudio) {
         this.retroAudio.playSfx('collect');
       }
@@ -2761,11 +2921,17 @@ export class TestStageScene extends Phaser.Scene {
       const slot = itemSprite.getData('slot');
       if (Number.isInteger(slot)) {
         this.pendingPendriveSlots.add(slot);
+        this.globalPlayerState = recordGlobalStagePendrive(
+          this.globalPlayerState,
+          this.stageId,
+          slot
+        );
         this.cachedPendriveCount = this.getDisplayedPendriveCount();
       }
       const pdRes = recordPendriveCollected(this.stageFlow);
       this.stageFlow = pdRes.state;
       this.points += pdRes.pointsAdded;
+      this.persistVitalsIfChanged();
       this.particles.emit(
         'item-collect',
         { x: itemSprite.x, y: itemSprite.y },
@@ -2812,6 +2978,17 @@ export class TestStageScene extends Phaser.Scene {
     this.itemState = collected.itemState;
     this.player.setMovementState(collected.movementState);
     this.points += collected.bonusPoints;
+    this.collectedItemsCount = (this.collectedItemsCount ?? 0) + 1;
+    if (collected.healAmount > 0) {
+      this.combatState = {
+        ...this.combatState,
+        hp: Math.min(
+          this.combatState.maxHp,
+          this.combatState.hp + collected.healAmount
+        )
+      };
+    }
+    this.persistVitalsIfChanged();
 
     this.particles.emit(
       'item-collect',
@@ -2823,6 +3000,9 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   checkBoundsAndEnd() {
+    if (this.isTransitioningToMap) {
+      return;
+    }
     const fellInPit = this.player.sprite.y > this.parsedMap.heightPx + 32;
     if (fellInPit) {
       if (this.isDying) {
@@ -2889,6 +3069,7 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   cleanup() {
+    this.persistVitalsIfChanged();
     if (typeof document !== 'undefined' && this.onVisibilityChange) {
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
     }

@@ -20,9 +20,14 @@ const PAUSE_BTN_Y = 13;
 const RIGHT_COL_X = 290;
 
 export class HealthHud {
-  constructor(scene, { onTogglePause } = {}) {
+  constructor(
+    scene,
+    { onTogglePause, showTimer = true, showStageCounters = true } = {}
+  ) {
     this.scene = scene;
     this.elements = [];
+    this.showTimer = Boolean(showTimer);
+    this.showStageCounters = Boolean(showStageCounters);
 
     // Fundo escuro + moldura dourada do retrato no canto superior esquerdo do jogo
     this.frameGfx = scene.add.graphics().setScrollFactor(0).setDepth(60);
@@ -41,7 +46,7 @@ export class HealthHud {
     this.frameGfx.fillRect(HP_BAR_X - 1, HP_BAR_Y - 1, HP_BAR_W + 2, HP_BAR_H + 2);
     this.frameGfx.fillStyle(0xf6b94e, 1);
     this.frameGfx.fillRect(HP_BAR_X, HP_BAR_Y, HP_BAR_W, HP_BAR_H);
-    this.frameGfx.fillStyle(0xeff0ff, 1);
+    this.frameGfx.fillStyle(0x000000, 1);
     this.frameGfx.fillRect(HP_BAR_X, HP_BAR_Y + 2, HP_BAR_W - 2, HP_BAR_H - 4);
 
     // Moldura escura da barra azul fina de linhas de código (0-100%)
@@ -133,19 +138,52 @@ export class HealthHud {
       .setVisible(false);
     this.elements.push(this.statusText);
 
-    // Tempo restante centralizado no topo da tela
-    this.timerText = scene.add
-      .text(TIMER_X, TIMER_Y, '300', {
-        fontFamily: '"Press Start 2P", monospace',
-        fontSize: '8px',
-        color: '#f6b94e',
-        stroke: '#181b27',
-        strokeThickness: 3
-      })
-      .setOrigin(0.5, 0.5)
-      .setScrollFactor(0)
-      .setDepth(62);
-    this.elements.push(this.timerText);
+    // Tempo restante centralizado no topo em camada HTML fixa (zero tremor ao mover a câmera)
+    this.timerOverlayEl = null;
+    this.timerText = null;
+    if (this.showTimer) {
+      if (typeof document !== 'undefined') {
+        const staleTimer = document.getElementById('hud-timer-overlay');
+        if (staleTimer) {
+          staleTimer.remove();
+        }
+        const timerEl = document.createElement('div');
+        timerEl.id = 'hud-timer-overlay';
+        timerEl.textContent = '300';
+        timerEl.style.position = 'fixed';
+        timerEl.style.top = 'clamp(6px, 2.2vh, 18px)';
+        timerEl.style.left = '50%';
+        timerEl.style.transform = 'translate3d(-50%, 0, 0)';
+        timerEl.style.fontFamily = '"Press Start 2P", monospace';
+        timerEl.style.fontSize = 'clamp(10px, 2.6vh, 20px)';
+        timerEl.style.lineHeight = '1';
+        timerEl.style.color = '#f6b94e';
+        timerEl.style.textShadow =
+          '-2px 0 #181b27, 2px 0 #181b27, 0 -2px #181b27, 0 2px #181b27, 2px 2px #181b27';
+        timerEl.style.fontVariantNumeric = 'tabular-nums';
+        timerEl.style.letterSpacing = '1px';
+        timerEl.style.pointerEvents = 'none';
+        timerEl.style.userSelect = 'none';
+        timerEl.style.zIndex = '18';
+        timerEl.style.willChange = 'transform';
+        const root = document.getElementById('app') || document.body;
+        root.appendChild(timerEl);
+        this.timerOverlayEl = timerEl;
+      } else {
+        this.timerText = scene.add
+          .text(TIMER_X, TIMER_Y, '300', {
+            fontFamily: '"Press Start 2P", monospace',
+            fontSize: '8px',
+            color: '#f6b94e',
+            stroke: '#181b27',
+            strokeThickness: 3
+          })
+          .setOrigin(0.5, 0.5)
+          .setScrollFactor(0)
+          .setDepth(62);
+        this.elements.push(this.timerText);
+      }
+    }
 
     // Canto superior direito: pontos, pendrives e botão de pausa
     this.pointsText = scene.add
@@ -158,7 +196,8 @@ export class HealthHud {
       })
       .setOrigin(1, 0.5)
       .setScrollFactor(0)
-      .setDepth(62);
+      .setDepth(62)
+      .setVisible(this.showStageCounters);
     this.elements.push(this.pointsText);
 
     this.pendrivesText = scene.add
@@ -171,7 +210,8 @@ export class HealthHud {
       })
       .setOrigin(1, 0.5)
       .setScrollFactor(0)
-      .setDepth(62);
+      .setDepth(62)
+      .setVisible(this.showStageCounters);
     this.elements.push(this.pendrivesText);
 
     if (scene.textures.exists('item-pendrive')) {
@@ -179,7 +219,8 @@ export class HealthHud {
         .image(RIGHT_COL_X - 24, 22, 'item-pendrive', 0)
         .setDisplaySize(10, 10)
         .setScrollFactor(0)
-        .setDepth(62);
+        .setDepth(62)
+        .setVisible(this.showStageCounters);
       this.elements.push(this.pendriveIcon);
     }
 
@@ -287,17 +328,30 @@ export class HealthHud {
       this.statusText.setVisible(false);
     }
 
-    this.timerText.setText(String(wholeSeconds).padStart(3, '0'));
-    this.timerText.setColor(wholeSeconds <= 30 ? '#ff5449' : '#f6b94e');
+    const formattedTime = String(wholeSeconds).padStart(3, '0');
+    const timeColor = wholeSeconds <= 30 ? '#ff5449' : '#f6b94e';
+    if (this.timerOverlayEl) {
+      this.timerOverlayEl.textContent = formattedTime;
+      this.timerOverlayEl.style.color = timeColor;
+    } else if (this.timerText) {
+      this.timerText.setText(formattedTime);
+      this.timerText.setColor(timeColor);
+    }
 
-    this.pointsText.setText(String(points).padStart(4, '0'));
-    this.pendrivesText.setText(`${pendrivesCount}/3`);
-    if (this.pendriveIcon) {
-      this.pendriveIcon.setX(RIGHT_COL_X - this.pendrivesText.width - 7);
+    if (this.showStageCounters) {
+      this.pointsText.setText(String(points).padStart(4, '0'));
+      this.pendrivesText.setText(`${pendrivesCount}/3`);
+      if (this.pendriveIcon) {
+        this.pendriveIcon.setX(RIGHT_COL_X - this.pendrivesText.width - 7);
+      }
     }
   }
 
   destroy() {
+    if (this.timerOverlayEl) {
+      this.timerOverlayEl.remove();
+      this.timerOverlayEl = null;
+    }
     for (const el of this.elements) {
       if (el && typeof el.destroy === 'function') {
         el.destroy();

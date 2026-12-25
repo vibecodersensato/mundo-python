@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
 import { MAX_HP } from '../logic/combat.js';
 import {
+  addRevealedTrail,
+  isTrailRevealed,
   loadGlobalPlayerState,
-  resetGlobalPlayerState
+  resetGlobalPlayerState,
+  saveGlobalPlayerState
 } from '../logic/player-state.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import {
@@ -150,6 +153,44 @@ export class WorldMapScene extends Phaser.Scene {
     this.updateMarkerSprite({ frame: IDLE_FRAME, inWater: false, facingRight: this.facingRight });
     this.updateNodeLabel();
     this.updateVitalsHud();
+    this.trailDotTimers = [];
+    this.pendingTrailReveal = this.findPendingTrailReveal();
+
+    // Desenha imediatamente todos os caminhos entre fases já liberados anteriormente
+    for (let fromNode = 0; fromNode < TRAIL_NODE_COUNT - 1; fromNode += 1) {
+      const toNode = fromNode + 1;
+      if (isTrailRevealed(this.globalPlayerState, fromNode, toNode)) {
+        this.renderTrailDots(fromNode, toNode, { animate: false, clear: false });
+      }
+    }
+
+    // Se houver caminho novo a revelar, prepara o ícone do destino (oculto em 0→1 ou cadeado vermelho em k→k+1)
+    if (this.pendingTrailReveal) {
+      const { fromNode, toNode } = this.pendingTrailReveal;
+      const targetIcon = this.getStageIconElement(toNode);
+      if (targetIcon) {
+        if (fromNode === 0) {
+          targetIcon.style.opacity = '0';
+          targetIcon.style.transform = 'translate(-50%, -70%) scale(0)';
+        } else {
+          // Cadeado vermelho até a trilha terminar de aparecer
+          targetIcon.style.backgroundPosition = '100% 0%';
+        }
+      }
+    }
+
+    const startAfterOpen = () => {
+      if (this.pendingTrailReveal) {
+        const { fromNode, toNode } = this.pendingTrailReveal;
+        this.pendingTrailReveal = null;
+        this.isTransitioning = true;
+        this.revealTrailSegment(fromNode, toNode, () => {
+          this.isTransitioning = false;
+        });
+        return;
+      }
+      this.isTransitioning = false;
+    };
 
     if (this.shouldOpenIris) {
       this.isTransitioning = true;
@@ -159,20 +200,11 @@ export class WorldMapScene extends Phaser.Scene {
           x: center.x,
           y: center.y,
           durationMs: 420,
-          onComplete: () => {
-            this.isTransitioning = false;
-            if (this.autoWalkTarget !== null && this.autoWalkTarget !== this.currentNode) {
-              const dir = this.autoWalkTarget > this.currentNode ? 1 : -1;
-              this.autoWalkTarget = null;
-              this.tryStartMove(dir);
-            }
-          }
+          onComplete: startAfterOpen
         });
       });
-    } else if (this.autoWalkTarget !== null && this.autoWalkTarget !== this.currentNode) {
-      const dir = this.autoWalkTarget > this.currentNode ? 1 : -1;
-      this.autoWalkTarget = null;
-      this.tryStartMove(dir);
+    } else if (this.pendingTrailReveal) {
+      startAfterOpen();
     }
 
     this.events.once('shutdown', () => this.destroyOverlayHud());
@@ -234,6 +266,7 @@ export class WorldMapScene extends Phaser.Scene {
         this.targetNode = 0;
         this.lastNormPos = getTrailNodePosition(0);
         this.refreshCompletedChecks();
+        this.clearTrailDots();
         this.placeMarker(this.lastNormPos);
         this.updateNodeLabel();
         this.updateVitalsHud();
@@ -636,7 +669,171 @@ export class WorldMapScene extends Phaser.Scene {
     }
   }
 
+  clearTrailDots() {
+    if (Array.isArray(this.trailDotTimers)) {
+      for (const id of this.trailDotTimers) {
+        clearTimeout(id);
+      }
+      this.trailDotTimers = [];
+    }
+    if (this.stageEl) {
+      for (const old of this.stageEl.querySelectorAll('.world-map-trail-dot')) {
+        old.remove();
+      }
+    }
+  }
+
+  sampleTrailDots(fromNode, toNode, spacing = 0.022) {
+    const segment = getTrailSegmentPoints(fromNode, toNode);
+    const totalLen = computePolylineLength(segment);
+    if (totalLen <= 0) {
+      return [];
+    }
+    const count = Math.max(3, Math.round(totalLen / spacing));
+    const dots = [];
+    // Margem ampla nas pontas (0.18 a 0.82) para nenhum ponto encostar nas bolinhas das fases
+    for (let i = 0; i < count; i += 1) {
+      const t = count === 1 ? 0.5 : 0.18 + (0.64 * i) / (count - 1);
+      dots.push(samplePolyline(segment, t));
+    }
+    return dots;
+  }
+
+  createTrailDotElement(pt, { hidden = false } = {}) {
+    const dot = document.createElement('div');
+    dot.className = 'world-map-trail-dot';
+    dot.style.position = 'absolute';
+    dot.style.left = `${pt.x * 100}%`;
+    dot.style.top = `${pt.y * 100}%`;
+    dot.style.width = 'clamp(6px, 0.95%, 12px)';
+    dot.style.aspectRatio = '1.55 / 1';
+    dot.style.borderRadius = '50%';
+    dot.style.backgroundColor = '#f6b94e';
+    dot.style.border = '2px solid #c98a1c';
+    dot.style.boxShadow = '0 1px 0 #b57a14, inset 0 1px 0 #fff2b2';
+    dot.style.boxSizing = 'border-box';
+    dot.style.imageRendering = 'pixelated';
+    dot.style.pointerEvents = 'none';
+    dot.style.zIndex = '2';
+    dot.style.transform = hidden
+      ? 'translate(-50%, -50%) scale(0)'
+      : 'translate(-50%, -50%) scale(1)';
+    dot.style.opacity = hidden ? '0' : '1';
+    dot.style.transition =
+      'transform 180ms cubic-bezier(0.2, 1.45, 0.4, 1), opacity 140ms ease-out';
+    return dot;
+  }
+
+  getStageIconElement(nodeIndex) {
+    const stageId = getStageIdForTrailNode(nodeIndex);
+    if (!stageId || !this.stageEl) {
+      return null;
+    }
+    return this.stageEl.querySelector(`.world-map-node-icon[data-stage-id="${stageId}"]`);
+  }
+
+  findPendingTrailReveal() {
+    if (this.currentNode === 0 && !isTrailRevealed(this.globalPlayerState, 0, 1)) {
+      return { fromNode: 0, toNode: 1 };
+    }
+    const completed = this.saveState?.completedStages || {};
+    for (let fromNode = 1; fromNode < TRAIL_NODE_COUNT - 1; fromNode += 1) {
+      const stageId = getStageIdForTrailNode(fromNode);
+      if (
+        stageId &&
+        completed[stageId] &&
+        !isTrailRevealed(this.globalPlayerState, fromNode, fromNode + 1)
+      ) {
+        return { fromNode, toNode: fromNode + 1 };
+      }
+    }
+    return null;
+  }
+
+  renderTrailDots(fromNode, toNode, { animate = false, clear = true, onComplete } = {}) {
+    if (!this.stageEl) {
+      if (typeof onComplete === 'function') {
+        onComplete();
+      }
+      return;
+    }
+    if (clear) {
+      this.clearTrailDots();
+    }
+    const dots = this.sampleTrailDots(fromNode, toNode);
+    const elements = dots.map((pt) => {
+      const el = this.createTrailDotElement(pt, { hidden: animate });
+      this.stageEl.appendChild(el);
+      return el;
+    });
+
+    if (!animate) {
+      if (typeof onComplete === 'function') {
+        onComplete();
+      }
+      return;
+    }
+
+    const stepMs = 95;
+    elements.forEach((el, idx) => {
+      const timer = setTimeout(() => {
+        el.style.opacity = '1';
+        el.style.transform = 'translate(-50%, -50%) scale(1)';
+      }, 60 + idx * stepMs);
+      this.trailDotTimers.push(timer);
+    });
+
+    const totalMs = 60 + elements.length * stepMs + 220;
+    const finishTimer = setTimeout(() => {
+      if (typeof onComplete === 'function') {
+        onComplete();
+      }
+    }, totalMs);
+    this.trailDotTimers.push(finishTimer);
+  }
+
+  revealTrailSegment(fromNode, toNode, onComplete) {
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    this.renderTrailDots(fromNode, toNode, {
+      animate: true,
+      clear: false,
+      onComplete: () => {
+        const persistAndFinish = () => {
+          const nextState = addRevealedTrail(this.globalPlayerState, fromNode, toNode);
+          const saved = saveGlobalPlayerState(storage, nextState);
+          this.globalPlayerState = saved.state;
+          if (typeof onComplete === 'function') {
+            onComplete();
+          }
+        };
+
+        const targetIcon = this.getStageIconElement(toNode);
+        if (targetIcon) {
+          // Troca cadeado vermelho -> exclamação amarela (50% 0%) com pop-in elástico
+          targetIcon.style.transition =
+            'transform 120ms ease-in, opacity 120ms ease-in';
+          targetIcon.style.transform = 'translate(-50%, -70%) scale(0)';
+          targetIcon.style.opacity = '0';
+
+          const swapTimer = setTimeout(() => {
+            targetIcon.style.backgroundPosition = '50% 0%';
+            targetIcon.style.transition =
+              'transform 280ms cubic-bezier(0.2, 1.55, 0.4, 1), opacity 180ms ease-out';
+            targetIcon.style.transform = 'translate(-50%, -70%) scale(1)';
+            targetIcon.style.opacity = '1';
+            const doneTimer = setTimeout(persistAndFinish, 300);
+            this.trailDotTimers.push(doneTimer);
+          }, fromNode === 0 ? 0 : 130);
+          this.trailDotTimers.push(swapTimer);
+        } else {
+          persistAndFinish();
+        }
+      }
+    });
+  }
+
   destroyOverlayHud() {
+    this.clearTrailDots();
     this.destroyMenuOverlays();
     if (this.hudEl) {
       this.hudEl.remove();

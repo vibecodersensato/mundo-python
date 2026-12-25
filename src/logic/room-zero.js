@@ -1,0 +1,88 @@
+export const ROOM_ZERO_BOUNDS = Object.freeze({
+  width: 320,
+  height: 180,
+  floorY: 146,
+  minX: 28,
+  maxX: 292,
+  spawnX: 75
+});
+
+export const HINT_DURATION_MS = 4000;
+export const HINT_IDLE_DELAY_MS = 30000;
+export const SOFA_HEAL_RATE_PER_SEC = 10;
+
+export function getInteractHintMessage(activeSource = 'keyboard') {
+  if (activeSource === 'touch') {
+    return 'Aperte ▲ para interagir';
+  }
+  if (activeSource === 'gamepad') {
+    return 'Aperte A para interagir';
+  }
+  return 'Aperte ESPAÇO para interagir';
+}
+
+export const SOFA_REST_POSITION = Object.freeze({
+  x: 75,
+  y: 128
+});
+
+export const ROOM_ZERO_INTERACTABLES = Object.freeze([
+  Object.freeze({
+    id: 'sofa',
+    label: 'SOFÁ',
+    x: 75,
+    promptY: 98,
+    radius: 26,
+    feedback: ''
+  }),
+  Object.freeze({
+    id: 'abajour',
+    label: 'ABAJOUR',
+    x: 113,
+    promptY: 98,
+    radius: 12,
+    feedback: ''
+  }),
+  Object.freeze({
+    id: 'porta',
+    label: 'PORTA',
+    x: 160,
+    promptY: 66,
+    radius: 24,
+    feedback: 'Porta: interação em breve.'
+  }),
+  Object.freeze({
+    id: 'computador',
+    label: 'COMPUTADOR',
+    x: 262,
+    promptY: 90,
+    radius: 30,
+    feedback: 'Computador: interação em breve.'
+  })
+]);
+
+export function clampRoomZeroX(x) {
+  if (!Number.isFinite(x)) {
+    return ROOM_ZERO_BOUNDS.spawnX;
+  }
+  return Math.max(ROOM_ZERO_BOUNDS.minX, Math.min(ROOM_ZERO_BOUNDS.maxX, x));
+}
+
+export function findNearestInteractable(playerX, interactables = ROOM_ZERO_INTERACTABLES) {
+  if (!Number.isFinite(playerX) || !Array.isArray(interactables)) {
+    return null;
+  }
+
+  let closest = null;
+  let closestDist = Infinity;
+
+  for (const item of interactables) {
+    const dist = Math.abs(playerX - item.x);
+    if (dist <= item.radius && dist < closestDist) {
+      closest = item;
+      closestDist = dist;
+    }
+  }
+
+  return closest;
+}

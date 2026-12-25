@@ -1,3 +1,4 @@
+import { MAX_HP } from './combat.js';
 import { INITIAL_LIVES, LINES_PER_LIFE, MAX_LIVES } from './stage-flow.js';
 
 export const SAVE_STORAGE_KEY = 'mundo-python:save';
@@ -13,6 +14,7 @@ export function createDefaultSave() {
   return {
     versaoEsquema: SAVE_SCHEMA_VERSION,
     lives: INITIAL_LIVES,
+    hp: MAX_HP,
     codeLines: 0,
     completedStages: {}
   };
@@ -125,6 +127,11 @@ export function loadSave(storage) {
       ? parsed.lives
       : INITIAL_LIVES;
 
+  const hp =
+    Number.isFinite(parsed.hp) && parsed.hp >= 1 && parsed.hp <= MAX_HP
+      ? Math.round(parsed.hp)
+      : MAX_HP;
+
   const codeLines =
     Number.isInteger(parsed.codeLines) &&
     parsed.codeLines >= 0 &&
@@ -136,6 +143,7 @@ export function loadSave(storage) {
     save: {
       versaoEsquema: SAVE_SCHEMA_VERSION,
       lives,
+      hp,
       codeLines,
       completedStages: sanitizeCompletedStages(parsed.completedStages)
     },
@@ -181,7 +189,14 @@ export function isGoldenOutfitUnlocked(save) {
 export function commitStageCompletion(
   storage,
   currentSave,
-  { stageId, score = 0, collectedSlots = [], lives = INITIAL_LIVES, codeLines = 0 } = {}
+  {
+    stageId,
+    score = 0,
+    collectedSlots = [],
+    lives = INITIAL_LIVES,
+    hp,
+    codeLines = 0
+  } = {}
 ) {
   const base = currentSave || createDefaultSave();
   const prev = getStageProgress(base, stageId);
@@ -192,6 +207,8 @@ export function commitStageCompletion(
 
   const safeLives =
     Number.isInteger(lives) && lives >= 1 && lives <= MAX_LIVES ? lives : INITIAL_LIVES;
+  const rawHp = Number.isFinite(hp) ? hp : base.hp ?? MAX_HP;
+  const safeHp = Math.max(1, Math.min(MAX_HP, Math.round(rawHp)));
   const safeLines =
     Number.isInteger(codeLines) && codeLines >= 0 && codeLines < LINES_PER_LIFE
       ? codeLines
@@ -200,6 +217,7 @@ export function commitStageCompletion(
   const nextSave = {
     versaoEsquema: SAVE_SCHEMA_VERSION,
     lives: safeLives,
+    hp: safeHp,
     codeLines: safeLines,
     completedStages: {
       ...base.completedStages,
@@ -222,6 +240,39 @@ export function commitStageCompletion(
   }
 }
 
+export function savePlayerVitals(storage, currentSave, { hp, lives, codeLines } = {}) {
+  const base = currentSave || createDefaultSave();
+  const safeLives =
+    Number.isInteger(lives) && lives >= 1 && lives <= MAX_LIVES
+      ? lives
+      : base.lives ?? INITIAL_LIVES;
+  const rawHp = Number.isFinite(hp) ? hp : base.hp ?? MAX_HP;
+  const safeHp = Math.max(1, Math.min(MAX_HP, Math.round(rawHp)));
+  const safeLines =
+    Number.isInteger(codeLines) && codeLines >= 0 && codeLines < LINES_PER_LIFE
+      ? codeLines
+      : base.codeLines ?? 0;
+
+  const nextSave = {
+    versaoEsquema: SAVE_SCHEMA_VERSION,
+    lives: safeLives,
+    hp: safeHp,
+    codeLines: safeLines,
+    completedStages: { ...(base.completedStages || {}) }
+  };
+
+  if (!isStorageAvailable(storage)) {
+    return { ok: false, save: nextSave };
+  }
+
+  try {
+    storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(nextSave));
+    return { ok: true, save: nextSave };
+  } catch {
+    return { ok: false, save: nextSave };
+  }
+}
+
 export function clearStageProgress(storage, currentSave, stageId) {
   const base = currentSave || createDefaultSave();
   const nextCompleted = { ...(base.completedStages || {}) };
@@ -231,6 +282,7 @@ export function clearStageProgress(storage, currentSave, stageId) {
   const nextSave = {
     versaoEsquema: SAVE_SCHEMA_VERSION,
     lives: base.lives ?? INITIAL_LIVES,
+    hp: base.hp ?? MAX_HP,
     codeLines: base.codeLines ?? 0,
     completedStages: nextCompleted
   };

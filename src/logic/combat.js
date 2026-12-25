@@ -1,14 +1,14 @@
 import { FIXED_STEP_S } from './physics.js';
+import { INITIAL_LIVES } from './stage-flow.js';
 
 export const COMBO_POINTS = Object.freeze([100, 200, 400, 800]);
 export const INVINCIBILITY_DURATION_S = 2;
 export const BLINK_HALF_PERIOD_S = 0.2; // 2.5 Hz (<= 3 Hz)
 export const STOMP_BOUNCE_VELOCITY = 220;
-export const INITIAL_TEST_LIVES = 4;
 export const MAX_HP = 100;
 export const ENEMY_HIT_DAMAGE = 25;
 
-export function createCombatState({ lives = INITIAL_TEST_LIVES, hp = MAX_HP } = {}) {
+export function createCombatState({ lives = INITIAL_LIVES, hp = MAX_HP } = {}) {
   return {
     lives,
     hp,

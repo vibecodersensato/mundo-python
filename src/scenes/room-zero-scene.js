@@ -1,0 +1,645 @@
+import Phaser from 'phaser';
+import { InputManager } from '../input/input-manager.js';
+import { MAX_HP } from '../logic/combat.js';
+import {
+  loadGlobalPlayerState,
+  resetGlobalPlayerState,
+  saveGlobalPlayerState
+} from '../logic/player-state.js';
+import { loadPrefs, savePrefs } from '../logic/prefs.js';
+import { clearSaveProgress, loadSave } from '../logic/save-storage.js';
+import {
+  clampRoomZeroX,
+  findNearestInteractable,
+  getInteractHintMessage,
+  HINT_DURATION_MS,
+  HINT_IDLE_DELAY_MS,
+  ROOM_ZERO_BOUNDS,
+  ROOM_ZERO_INTERACTABLES,
+  SOFA_HEAL_RATE_PER_SEC,
+  SOFA_REST_POSITION
+} from '../logic/room-zero.js';
+import { ensureAuxTextures } from '../objects/placeholder-textures.js';
+import { Player } from '../objects/player.js';
+import { HealthHud } from '../ui/health-hud.js';
+import { playIrisClose, playIrisOpen } from '../ui/iris-transition.js';
+import { PauseOverlay } from '../ui/pause-overlay.js';
+import { preloadWorldMapAssets } from './world-map-scene.js';
+
+const FEEDBACK_DURATION_MS = 2200;
+
+export class RoomZeroScene extends Phaser.Scene {
+  constructor() {
+    super('RoomZeroScene');
+    this.player = null;
+    this.inputManager = null;
+    this.pauseOverlay = null;
+    this.activeInteractable = null;
+    this.isSleepingOnSofa = false;
+    this.lampOn = true;
+    this.backgroundImage = null;
+    this.healthHud = null;
+    this.saveState = null;
+    this.globalPlayerState = null;
+    this.hp = MAX_HP;
+    this.lastSavedHp = MAX_HP;
+    this.paused = false;
+    this.isTransitioning = false;
+    this.shouldOpenIris = false;
+    this.spawnX = ROOM_ZERO_BOUNDS.spawnX;
+    this.feedbackTimer = null;
+    this.hintTimer = null;
+    this.hintTween = null;
+    this.idleSinceInteractMs = 0;
+    this.hintVisible = false;
+  }
+
+  init(data) {
+    this.shouldOpenIris = Boolean(data?.irisOpen);
+    this.spawnX = clampRoomZeroX(
+      Number.isFinite(data?.spawnX) ? data.spawnX : ROOM_ZERO_BOUNDS.spawnX
+    );
+  }
+
+  create() {
+    this.paused = false;
+    this.isTransitioning = false;
+    this.activeInteractable = null;
+    this.isSleepingOnSofa = false;
+    this.lampOn = true;
+    this.idleSinceInteractMs = 0;
+    this.hintVisible = false;
+
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    this.prefs = loadPrefs(storage);
+    this.saveState = loadSave(storage).save;
+    this.globalPlayerState = loadGlobalPlayerState(storage);
+    this.hp = this.globalPlayerState.hp;
+    this.lastSavedHp = Math.round(this.hp);
+
+    this.cameras.main.setBackgroundColor('#000000');
+    this.cameras.main.setBounds(0, 0, ROOM_ZERO_BOUNDS.width, ROOM_ZERO_BOUNDS.height);
+    this.cameras.main.setScroll(0, 0);
+
+    ensureAuxTextures(this);
+
+    this.physics.world.setBounds(0, 0, ROOM_ZERO_BOUNDS.width, ROOM_ZERO_BOUNDS.height);
+
+    // Cenário fixo da Fase 0 (sem rolagem lateral)
+    this.backgroundImage = this.add
+      .image(0, 0, 'fase-0-cenario')
+      .setOrigin(0, 0)
+      .setDisplaySize(ROOM_ZERO_BOUNDS.width, ROOM_ZERO_BOUNDS.height)
+      .setDepth(0);
+
+    // Chão físico invisível alinhado às tábuas de madeira do cenário
+    const floor = this.add.rectangle(
+      ROOM_ZERO_BOUNDS.width / 2,
+      ROOM_ZERO_BOUNDS.floorY + 17,
+      ROOM_ZERO_BOUNDS.width,
+      34,
+      0x000000,
+      0
+    );
+    this.physics.add.existing(floor, true);
+
+    this.player = new Player(this, this.spawnX, ROOM_ZERO_BOUNDS.floorY);
+    this.physics.add.collider(this.player.sprite, floor);
+
+    this.createInteractZones();
+    this.createPromptAndFeedback();
+    this.createControls();
+    this.createPauseOverlay();
+    this.healthHud = new HealthHud(this, {
+      onTogglePause: () => this.togglePause(),
+      showTimer: false,
+      showStageCounters: false
+    });
+    this.syncHealthHud();
+    this.showInteractHint(this.getInitialControlSource());
+    preloadWorldMapAssets();
+
+    if (this.shouldOpenIris) {
+      this.isTransitioning = true;
+      requestAnimationFrame(() => {
+        playIrisOpen({
+          x: window.innerWidth / 2,
+          y: window.innerHeight / 2,
+          durationMs: 420,
+          onComplete: () => {
+            this.isTransitioning = false;
+          }
+        });
+      });
+    }
+
+    this.events.once('shutdown', () => this.cleanup());
+    this.events.once('destroy', () => this.cleanup());
+  }
+
+  createInteractZones() {
+    for (const item of ROOM_ZERO_INTERACTABLES) {
+      const zone = this.add
+        .zone(item.x, ROOM_ZERO_BOUNDS.floorY - 24, item.radius * 2, 56)
+        .setInteractive();
+
+      zone.on('pointerdown', () => {
+        if (this.paused || this.isTransitioning) {
+          return;
+        }
+        if (this.isSleepingOnSofa && item.id === 'sofa') {
+          this.standUpFromSofa();
+          return;
+        }
+        if (this.activeInteractable?.id === item.id) {
+          this.triggerInteraction(item);
+        }
+      });
+    }
+  }
+
+  getInitialControlSource() {
+    const hasTouch =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)')?.matches ||
+        (navigator?.maxTouchPoints || 0) > 0);
+    return hasTouch ? 'touch' : 'keyboard';
+  }
+
+  createPromptAndFeedback() {
+    // Posiciona a dica no rodapé central (longe da barra de vida no canto superior esquerdo)
+    this.hintBaseY = ROOM_ZERO_BOUNDS.height - 6;
+    this.hintText = this.add
+      .text(ROOM_ZERO_BOUNDS.width / 2, this.hintBaseY, '', {
+        fontFamily: '"Varela Round", sans-serif',
+        fontSize: '9px',
+        color: '#f6b94e',
+        backgroundColor: 'rgba(13, 17, 23, 0.92)',
+        padding: { x: 8, y: 4 },
+        align: 'center'
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(50)
+      .setAlpha(0)
+      .setVisible(false);
+
+    this.feedbackText = this.add
+      .text(ROOM_ZERO_BOUNDS.width / 2, ROOM_ZERO_BOUNDS.height - 26, '', {
+        fontFamily: '"Varela Round", sans-serif',
+        fontSize: '9px',
+        color: '#ffffff',
+        backgroundColor: 'rgba(13, 17, 23, 0.92)',
+        padding: { x: 8, y: 3 }
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(50)
+      .setVisible(false);
+  }
+
+  showInteractHint(activeSource) {
+    if (!this.hintText) {
+      return;
+    }
+    this.hintVisible = true;
+    this.idleSinceInteractMs = 0;
+    if (this.hintTween) {
+      this.hintTween.stop();
+      this.hintTween = null;
+    }
+    if (this.hintTimer) {
+      this.hintTimer.remove(false);
+      this.hintTimer = null;
+    }
+
+    this.hintText
+      .setText(getInteractHintMessage(activeSource))
+      .setPosition(ROOM_ZERO_BOUNDS.width / 2, this.hintBaseY + 6)
+      .setAlpha(0)
+      .setVisible(true);
+
+    this.hintTween = this.tweens.add({
+      targets: this.hintText,
+      y: this.hintBaseY,
+      alpha: 1,
+      duration: 280,
+      ease: 'Cubic.easeOut'
+    });
+
+    this.hintTimer = this.time.delayedCall(HINT_DURATION_MS, () => {
+      this.hideInteractHint();
+    });
+  }
+
+  hideInteractHint({ immediate = false } = {}) {
+    this.hintVisible = false;
+    if (this.hintTimer) {
+      this.hintTimer.remove(false);
+      this.hintTimer = null;
+    }
+    if (this.hintTween) {
+      this.hintTween.stop();
+      this.hintTween = null;
+    }
+    if (!this.hintText || !this.hintText.visible) {
+      return;
+    }
+    if (immediate) {
+      this.hintText.setVisible(false).setAlpha(0);
+      return;
+    }
+    this.hintTween = this.tweens.add({
+      targets: this.hintText,
+      y: this.hintBaseY + 4,
+      alpha: 0,
+      duration: 260,
+      ease: 'Cubic.easeIn',
+      onComplete: () => {
+        if (this.hintText) {
+          this.hintText.setVisible(false);
+        }
+        this.hintTween = null;
+      }
+    });
+  }
+
+  createControls() {
+    this.inputManager = new InputManager(this, {
+      touchLayout: {
+        tamanho: this.prefs.touchTamanho,
+        posicao: this.prefs.touchPosicao
+      },
+      onGamepadDisconnect: () => this.openPause('gamepad'),
+      onTouchPause: () => this.togglePause()
+    });
+  }
+
+  createPauseOverlay() {
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    this.pauseOverlay = new PauseOverlay({
+      onResume: () => this.closePause(),
+      onRestart: () => {
+        this.closePause();
+        this.scene.restart({ spawnX: ROOM_ZERO_BOUNDS.spawnX });
+      },
+      onResetAllProgress: () => {
+        clearSaveProgress(storage);
+        this.saveState = loadSave(storage).save;
+        this.globalPlayerState = resetGlobalPlayerState(storage);
+        this.hp = this.globalPlayerState.hp;
+        this.lastSavedHp = Math.round(this.hp);
+        this.syncHealthHud();
+        this.closePause();
+        this.scene.restart({ spawnX: ROOM_ZERO_BOUNDS.spawnX });
+      },
+      onToggleComfort: () => {
+        this.prefs = savePrefs(storage, {
+          ...this.prefs,
+          confortoVisual: !this.prefs.confortoVisual
+        });
+        this.syncPauseUi();
+      },
+      onChangeTouchLayout: (partial) => {
+        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        if (this.inputManager) {
+          this.inputManager.applyTouchLayout({
+            tamanho: this.prefs.touchTamanho,
+            posicao: this.prefs.touchPosicao
+          });
+        }
+        this.syncPauseUi();
+      },
+      onChangeVolumes: (partial) => {
+        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        this.syncPauseUi();
+      },
+      onOpenMap: () => this.returnToMap()
+    });
+  }
+
+  syncPauseUi(reason = 'manual') {
+    if (!this.pauseOverlay) {
+      return;
+    }
+    this.pauseOverlay.update({
+      visible: this.paused,
+      reason,
+      canResume: true,
+      prefs: this.prefs,
+      controlMode: this.inputManager?.state?.activeSource || 'keyboard'
+    });
+  }
+
+  openPause(reason = 'manual') {
+    if (this.isTransitioning || this.paused) {
+      return;
+    }
+    this.paused = true;
+    this.physics.pause();
+    if (this.inputManager) {
+      this.inputManager.releaseAll();
+    }
+    this.syncPauseUi(reason);
+  }
+
+  closePause() {
+    if (!this.paused) {
+      return;
+    }
+    this.paused = false;
+    this.physics.resume();
+    if (this.pauseOverlay) {
+      this.pauseOverlay.update({ visible: false });
+    }
+  }
+
+  togglePause() {
+    if (this.paused) {
+      this.closePause();
+    } else {
+      this.openPause('manual');
+    }
+  }
+
+  returnToMap({ walkToNode = null } = {}) {
+    if (this.isTransitioning) {
+      return;
+    }
+    this.isTransitioning = true;
+    this.persistHpIfChanged();
+    this.closePause();
+    playIrisClose({
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+      durationMs: 360,
+      onComplete: () => {
+        this.scene.start('WorldMapScene', {
+          node: 0,
+          irisOpen: true,
+          walkToNode
+        });
+      }
+    });
+  }
+
+  syncHealthHud() {
+    if (!this.healthHud) {
+      return;
+    }
+    this.healthHud.update({
+      hp: Math.round(this.hp),
+      maxHp: MAX_HP,
+      lives: this.globalPlayerState?.lives ?? 4,
+      codeLines: this.globalPlayerState?.codeLines ?? 0,
+      pendrivesCount: 0,
+      points: 0,
+      remainingSeconds: 0,
+      keyboardAmmo: this.globalPlayerState?.keyboardAmmo ?? 0,
+      comboCount: 0,
+      coffeeActive: false,
+      coffeeTimer: 0
+    });
+  }
+
+  persistHpIfChanged() {
+    const roundedHp = Math.max(1, Math.min(MAX_HP, Math.round(this.hp)));
+    if (roundedHp === this.lastSavedHp) {
+      return;
+    }
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    const saved = saveGlobalPlayerState(storage, {
+      ...this.globalPlayerState,
+      hp: roundedHp
+    });
+    this.globalPlayerState = saved.state;
+    this.lastSavedHp = roundedHp;
+  }
+
+  spawnRecoveryHearts() {
+    if (!this.textures?.exists('shield-heart')) {
+      return;
+    }
+    const originX = this.player?.sprite?.x ?? SOFA_REST_POSITION.x;
+    const originY = (this.player?.sprite?.y ?? SOFA_REST_POSITION.y) - 10;
+    const comfort = Boolean(this.prefs?.confortoVisual);
+    const heartCount = comfort ? 5 : 12;
+
+    for (let i = 0; i < heartCount; i += 1) {
+      const wave = i % 2;
+      const spread = heartCount > 1 ? (i / (heartCount - 1)) * 2 - 1 : 0;
+      const startX = originX + spread * 10;
+      const startY = originY - (i % 3) * 2;
+      const driftX = spread * (comfort ? 14 : 22);
+      const riseY = (comfort ? 28 : 38) + (i % 4) * 7;
+      const swayAmp = comfort ? 2 : 5 + (i % 3) * 2;
+      const phase = i * 1.1;
+      const targetScale = 0.72 + (i % 3) * 0.22;
+      const delay = i * 55 + wave * 90;
+      const duration = 1150 + (i % 3) * 180;
+
+      const heart = this.add
+        .image(startX, startY, 'shield-heart')
+        .setDepth(45)
+        .setScale(0.2)
+        .setAlpha(0);
+
+      // Pop-in elástico logo ao surgir
+      this.tweens.add({
+        targets: heart,
+        scale: targetScale,
+        alpha: 1,
+        delay,
+        duration: 210,
+        ease: 'Back.easeOut'
+      });
+
+      // Subida flutuante com balanço senoidal, leve inclinação e fade suave no final
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        delay,
+        duration,
+        ease: 'Sine.easeOut',
+        onUpdate: (tween) => {
+          const t = tween.getValue();
+          const sway = Math.sin(t * Math.PI * 2.5 + phase) * swayAmp * t;
+          heart.setPosition(startX + driftX * t + sway, startY - riseY * t);
+          if (!comfort) {
+            heart.setRotation(Math.sin(t * Math.PI * 3 + phase) * 0.24);
+          }
+          if (t > 0.6) {
+            heart.setAlpha(Math.max(0, 1 - (t - 0.6) / 0.4));
+          }
+        },
+        onComplete: () => {
+          heart.destroy();
+        }
+      });
+    }
+  }
+
+  lieDownOnSofa() {
+    this.isSleepingOnSofa = true;
+    this.idleSinceInteractMs = 0;
+    this.hideInteractHint();
+    this.player.body.setAllowGravity(false);
+    this.player.body.setVelocity(0, 0);
+    this.player.facingRight = true;
+    this.player.sprite.setFlipX(false);
+    this.player.sprite.setPosition(SOFA_REST_POSITION.x, SOFA_REST_POSITION.y);
+    this.player.startIdleAction('sleep');
+  }
+
+  standUpFromSofa() {
+    if (!this.isSleepingOnSofa) {
+      return;
+    }
+    this.isSleepingOnSofa = false;
+    this.idleSinceInteractMs = 0;
+    this.persistHpIfChanged();
+    this.player.cancelIdleAction();
+    this.player.body.setAllowGravity(true);
+    this.player.sprite.setPosition(SOFA_REST_POSITION.x, ROOM_ZERO_BOUNDS.floorY);
+    this.player.body.setVelocity(0, 0);
+  }
+
+  toggleLamp() {
+    this.lampOn = !this.lampOn;
+    if (this.backgroundImage) {
+      this.backgroundImage
+        .setTexture(this.lampOn ? 'fase-0-cenario' : 'fase-0-cenario-apagado')
+        .setDisplaySize(ROOM_ZERO_BOUNDS.width, ROOM_ZERO_BOUNDS.height);
+    }
+  }
+
+  triggerInteraction(item) {
+    if (!item) {
+      return;
+    }
+    this.idleSinceInteractMs = 0;
+    this.hideInteractHint();
+    if (item.id === 'sofa') {
+      this.lieDownOnSofa();
+      return;
+    }
+    if (item.id === 'abajour') {
+      this.toggleLamp();
+      return;
+    }
+    if (item.id === 'porta') {
+      this.returnToMap();
+      return;
+    }
+    this.feedbackText.setText(item.feedback).setVisible(true);
+    if (this.feedbackTimer) {
+      this.feedbackTimer.remove(false);
+    }
+    this.feedbackTimer = this.time.delayedCall(FEEDBACK_DURATION_MS, () => {
+      if (this.feedbackText) {
+        this.feedbackText.setVisible(false);
+      }
+    });
+  }
+
+  update(_time, delta) {
+    if (this.isTransitioning) {
+      return;
+    }
+
+    const input = this.inputManager.sample();
+    if (input.pauseJustPressed) {
+      this.togglePause();
+      return;
+    }
+
+    if (this.paused) {
+      return;
+    }
+
+    if (this.hintVisible && input.switched) {
+      this.hintText.setText(getInteractHintMessage(input.activeSource));
+    }
+
+    const dtMs = Math.min(50, Math.max(0, delta || 16.67));
+    const dt = dtMs / 1000;
+
+    if (this.isSleepingOnSofa) {
+      if (input.left || input.right || input.jumpJustPressed) {
+        this.standUpFromSofa();
+      } else {
+        this.player.body.setVelocity(0, 0);
+        if (this.hp < MAX_HP) {
+          this.hp = Math.min(MAX_HP, this.hp + SOFA_HEAL_RATE_PER_SEC * dt);
+          this.syncHealthHud();
+          this.persistHpIfChanged();
+          if (this.hp >= MAX_HP) {
+            this.spawnRecoveryHearts();
+          }
+        }
+      }
+      return;
+    }
+
+    if (!this.hintVisible) {
+      this.idleSinceInteractMs += dtMs;
+      if (this.idleSinceInteractMs >= HINT_IDLE_DELAY_MS) {
+        this.showInteractHint(input.activeSource);
+      }
+    }
+
+    // Movimento puramente lateral no cômodo fechado (sem pulo e sem rolagem de tela)
+    this.player.step(
+      {
+        ...input,
+        jumpJustPressed: false,
+        jumpHeld: false
+      },
+      dt,
+      { hasFloorAhead: true, hasFloorUnder: true, isDangerousDrop: false }
+    );
+
+    const clampedX = clampRoomZeroX(this.player.sprite.x);
+    if (clampedX !== this.player.sprite.x) {
+      this.player.sprite.x = clampedX;
+      this.player.body.setVelocityX(0);
+    }
+
+    const nearest = findNearestInteractable(this.player.sprite.x);
+    this.activeInteractable = nearest;
+
+    if (nearest && input.jumpJustPressed) {
+      this.triggerInteraction(nearest);
+    }
+  }
+
+  cleanup() {
+    this.persistHpIfChanged();
+    if (this.healthHud) {
+      this.healthHud.destroy();
+      this.healthHud = null;
+    }
+    if (this.hintTween) {
+      this.hintTween.stop();
+      this.hintTween = null;
+    }
+    if (this.hintTimer) {
+      this.hintTimer.remove(false);
+      this.hintTimer = null;
+    }
+    if (this.feedbackTimer) {
+      this.feedbackTimer.remove(false);
+      this.feedbackTimer = null;
+    }
+    if (this.inputManager) {
+      this.inputManager.destroy();
+      this.inputManager = null;
+    }
+    if (this.pauseOverlay) {
+      this.pauseOverlay.destroy();
+      this.pauseOverlay = null;
+    }
+    if (this.player) {
+      this.player.destroy();
+      this.player = null;
+    }
+  }
+}
