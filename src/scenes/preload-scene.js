@@ -161,6 +161,10 @@ export class PreloadScene extends Phaser.Scene {
       this.load.image(name, `assets/images/fase1/cenario/${name}.png`);
     }
 
+    this.load.json('mundo-1-fase-1-raw', 'assets/maps/mundo-1-fase-1.json');
+    this.load.tilemapTiledJSON('mundo-1-fase-1', 'assets/maps/mundo-1-fase-1.json');
+    this.load.json('mundo-1-fase-2-raw', 'assets/maps/mundo-1-fase-2.json');
+    this.load.tilemapTiledJSON('mundo-1-fase-2', 'assets/maps/mundo-1-fase-2.json');
     this.load.json('fase-teste-raw', 'assets/maps/fase-teste.json');
     this.load.tilemapTiledJSON('fase-teste', 'assets/maps/fase-teste.json');
   }

@@ -91,7 +91,8 @@ export function preloadWorldMapAssets() {
 
 const PLAYABLE_NODES = Object.freeze({
   0: Object.freeze({ sceneKey: 'RoomZeroScene', label: 'ENTRAR NA CASA' }),
-  1: Object.freeze({ sceneKey: 'TestStageScene', stageId: '1-1', label: 'JOGAR 1-1' })
+  1: Object.freeze({ sceneKey: 'TestStageScene', stageId: '1-1', label: 'JOGAR 1-1' }),
+  2: Object.freeze({ sceneKey: 'TestStageScene', stageId: '1-2', label: 'JOGAR 1-2' })
 });
 
 export class WorldMapScene extends Phaser.Scene {

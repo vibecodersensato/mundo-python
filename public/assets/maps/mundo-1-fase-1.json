@@ -3296,12 +3296,12 @@
             {
               "name": "tipo",
               "type": "string",
-              "value": "elefante"
+              "value": "comum"
             },
             {
               "name": "sprite",
               "type": "string",
-              "value": "personagem-elefante-php"
+              "value": "personagem-pato-borracha"
             },
             {
               "name": "patrulha",
@@ -3451,12 +3451,12 @@
             {
               "name": "tipo",
               "type": "string",
-              "value": "caranguejo"
+              "value": "bug-mae"
             },
             {
               "name": "sprite",
               "type": "string",
-              "value": "personagem-carangueijo-rust"
+              "value": "personagem-bug-software"
             },
             {
               "name": "patrulha",
@@ -4053,12 +4053,12 @@
             {
               "name": "tipo",
               "type": "string",
-              "value": "caranguejo"
+              "value": "comum"
             },
             {
               "name": "sprite",
               "type": "string",
-              "value": "personagem-carangueijo-rust"
+              "value": "personagem-pato-borracha"
             },
             {
               "name": "patrulha",

@@ -106,6 +106,21 @@ describe('map-validator — conferência automática de fases', () => {
     expect(result.errors[0].column).toBe(72);
   });
 
+  it('aprova degrau maior que 3 casas quando existe plataforma ou bloco de apoio alcançável', () => {
+    const highStepWithPlatform = makeSyntheticMap({ stepCol: 72, stepHeight: 5 });
+    highStepWithPlatform.layers[1].objects.push({
+      id: 98,
+      type: 'plataforma',
+      x: 68 * 16,
+      y: 7 * 16,
+      width: 3 * 16,
+      height: 16,
+      properties: [{ name: 'sprite', type: 'string', value: 'plataforma-bloco' }]
+    });
+    const result = validateStageMap(highStepWithPlatform, { mapName: '1-2.json', world: 1 });
+    expect(result.valid).toBe(true);
+  });
+
   it('reprova bloco com item baixo demais para o jogador entrar embaixo', () => {
     const lowBlock = makeSyntheticMap();
     lowBlock.layers[1].objects.push({

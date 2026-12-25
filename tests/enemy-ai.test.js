@@ -101,4 +101,44 @@ describe('enemy-ai', () => {
     expect(res.chasing).toBe(true);
     expect(res.dir).toBe(1);
   });
+
+  it('vira para trás na beira do penhasco quando está em patrulha sem exclamação', () => {
+    const res = stepEnemyAi({
+      enemyType: 'comum',
+      enemyX: 100,
+      enemyY: 160,
+      originX: 100,
+      patrolRange: 48,
+      baseSpeed: 36,
+      dir: 1,
+      chasing: false,
+      hasFloorAhead: false,
+      playerX: 400,
+      playerY: 160
+    });
+
+    expect(res.chasing).toBe(false);
+    expect(res.dir).toBe(-1);
+    expect(res.velocityX).toBe(-36);
+  });
+
+  it('pode cair da beira do penhasco quando está no modo de ataque com exclamação', () => {
+    const res = stepEnemyAi({
+      enemyType: 'comum',
+      enemyX: 100,
+      enemyY: 160,
+      originX: 100,
+      patrolRange: 48,
+      baseSpeed: 36,
+      dir: 1,
+      chasing: true,
+      hasFloorAhead: false,
+      playerX: 150,
+      playerY: 160
+    });
+
+    expect(res.chasing).toBe(true);
+    expect(res.dir).toBe(1);
+    expect(res.velocityX).toBeGreaterThan(36);
+  });
 });

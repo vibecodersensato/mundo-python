@@ -99,6 +99,7 @@ import {
   resetGlobalPlayerState,
   saveGlobalPlayerState
 } from '../logic/player-state.js';
+import { getStageById } from '../logic/world-catalog.js';
 import { getTrailNodeIndexForStage } from '../logic/world-map-trail.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
@@ -153,7 +154,12 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   create() {
-    const rawMap = this.cache.json.get('fase-teste-raw');
+    const stageInfo = getStageById(this.stageId);
+    const mapKey = stageInfo?.mapKey || 'fase-teste';
+    const mapCacheKey = `${mapKey}-raw`;
+    this.mapTilemapKey = this.cache.tilemap.exists(mapKey) ? mapKey : 'fase-teste';
+    const rawMap =
+      this.cache.json.get(mapCacheKey) || this.cache.json.get('fase-teste-raw');
     let parsed;
     try {
       parsed = parseTestMap(rawMap);
@@ -233,6 +239,8 @@ export class TestStageScene extends Phaser.Scene {
     this.bossIntroCutscene = false;
     this.bossDualCameraActive = false;
     this.bossLockVisuals = null;
+    this.pendingEndStar = null;
+    this.endStarSpawned = false;
     this.idleState = createIdleState();
     this.isDying = false;
     this.stageCompleted = false;
@@ -656,6 +664,7 @@ export class TestStageScene extends Phaser.Scene {
       this.enforceBossArenaLock();
       this.stepProjectiles();
       this.particles.step(dt);
+      this.checkEndStarReveal();
       this.checkBoundsAndEnd();
       this.persistVitalsIfChanged();
 
@@ -889,7 +898,8 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   createTerrain() {
-    const map = this.make.tilemap({ key: 'fase-teste' });
+    const key = this.mapTilemapKey || 'fase-teste';
+    const map = this.make.tilemap({ key });
     const tileset = map.addTilesetImage('tileset-chao', 'tileset-chao');
     const layer = map.createLayer('terreno', tileset, 0, 0);
     layer.setDepth(6);
@@ -1273,14 +1283,26 @@ export class TestStageScene extends Phaser.Scene {
       const playerY = this.player?.sprite?.y ?? entity.y;
       const blockedLeft = Boolean(entity.body.blocked.left);
       const blockedRight = Boolean(entity.body.blocked.right);
+      const grounded = Boolean(entity.body.blocked.down || entity.body.touching.down);
+      const edgeProbeX = entity.x + dir * Math.max(8, (entity.body.width || 16) * 0.55);
+      const edgeProbeY = entity.body.bottom + 4;
+      const hasFloorAhead = !grounded || this.hasSolidFloorAt(edgeProbeX, edgeProbeY);
+
+      const calmDir = blockedLeft
+        ? 1
+        : blockedRight
+          ? -1
+          : !hasFloorAhead
+            ? -dir
+            : dir;
 
       const ai =
         calmCooldown > 0
           ? {
-              dir: blockedLeft ? 1 : blockedRight ? -1 : dir,
+              dir: calmDir,
               chasing: false,
               speed,
-              velocityX: (blockedLeft ? 1 : blockedRight ? -1 : dir) * speed
+              velocityX: calmDir * speed
             }
           : stepEnemyAi({
               enemyType: enemyState.type,
@@ -1293,6 +1315,7 @@ export class TestStageScene extends Phaser.Scene {
               chasing: prevChasing,
               blockedLeft,
               blockedRight,
+              hasFloorAhead,
               playerX,
               playerY
             });
@@ -1704,6 +1727,7 @@ export class TestStageScene extends Phaser.Scene {
 
     const result = resolveBlockHit(chosenEntry.state);
     chosenEntry.sprite.setData('blockState', result.block);
+    this.damageEnemiesOnBlock(chosenEntry.sprite);
 
     if (result.action === 'break') {
       const broken = recordBlockBroken(this.stageFlow);
@@ -1722,6 +1746,55 @@ export class TestStageScene extends Phaser.Scene {
       chosenEntry.sprite.setTexture('bloco-fixo');
       this.bumpBlock(chosenEntry.sprite);
       this.spawnBlockContent(chosenEntry.sprite, result.content);
+    } else {
+      this.bumpBlock(chosenEntry.sprite);
+    }
+  }
+
+  damageEnemiesOnBlock(blockSprite) {
+    if (!blockSprite?.body || !this.enemiesGroup) {
+      return;
+    }
+    const blockBody = blockSprite.body;
+    const blockLeft = blockBody.left;
+    const blockRight = blockBody.right;
+    const blockTop = blockBody.top;
+
+    for (const enemySprite of this.enemiesGroup.getChildren()) {
+      if (!enemySprite?.active || !enemySprite.body) {
+        continue;
+      }
+      const enemyState = enemySprite.getData('enemyState');
+      if (!enemyState || enemyState.defeated) {
+        continue;
+      }
+
+      const eb = enemySprite.body;
+      const overlapsX = eb.right > blockLeft && eb.left < blockRight;
+      const standingOnTop = eb.bottom >= blockTop - 10 && eb.bottom <= blockTop + 10;
+      if (!overlapsX || !standingOnTop) {
+        continue;
+      }
+
+      const hitResult = resolveKeyProjectileHit(enemyState);
+      if (!hitResult.hit) {
+        continue;
+      }
+
+      enemySprite.setData('enemyState', hitResult.enemyState);
+      if (hitResult.defeated) {
+        const tracked = recordDefeatedEnemy(
+          this.stageFlow,
+          enemyState.id,
+          hitResult.points
+        );
+        this.stageFlow = tracked.state;
+        this.points += tracked.pointsAdded;
+        this.onEnemyDefeated(enemySprite, hitResult.spawnSmallBugs);
+      } else {
+        enemySprite.body.setVelocityY(-120);
+        this.flashEnemyHit(enemySprite);
+      }
     }
   }
 
@@ -2046,27 +2119,21 @@ export class TestStageScene extends Phaser.Scene {
     }
 
     if (parsed.end && !this.hasBossInStage) {
-      const star = this.collectiblesGroup.create(
-        parsed.end.x + 8,
-        parsed.end.y + 2,
-        'item-estrela',
-        0
-      );
-      star.setData('kind', 'fim-fase');
-      star.setDepth(18);
-      star.body.setSize(20, 20);
-      star.body.setOffset(2, 2);
-      if (this.anims.exists('item-estrela-spin')) {
-        star.play('item-estrela-spin');
-      }
-      this.tweens.add({
-        targets: star,
-        y: star.y - 5,
-        duration: 500,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
+      this.pendingEndStar = {
+        x: parsed.end.x + 8,
+        y: parsed.end.y + 2
+      };
+      this.endStarSpawned = false;
+    }
+  }
+
+  checkEndStarReveal() {
+    if (this.endStarSpawned || !this.pendingEndStar || !this.player?.sprite) {
+      return;
+    }
+    if (this.player.sprite.x >= this.pendingEndStar.x - 190) {
+      this.endStarSpawned = true;
+      this.spawnVictoryStar(this.pendingEndStar.x, this.pendingEndStar.y);
     }
   }
 
@@ -2810,6 +2877,10 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   triggerFramboesaDrop() {
+    if (this.stageId !== '1-1') {
+      this.framboesaTriggered = true;
+      return;
+    }
     const berryKey = `${this.stageId}:framboesa`;
     if (
       this.framboesaTriggered ||

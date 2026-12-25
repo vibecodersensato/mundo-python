@@ -57,8 +57,8 @@ describe('stage flow, lives, code lines and scoring logic', () => {
     expect(afterRespawn.remainingSeconds).toBe(STAGE_DURATION_S);
   });
 
-  it('converte 10 linhas em +1 vida mantendo excedente e respeitando teto de 9', () => {
-    let state = { ...createStageFlowState(), lives: 4, codeLines: 8 };
+  it('converte 100 linhas em +1 vida mantendo excedente e respeitando teto de 9', () => {
+    let state = { ...createStageFlowState(), lives: 4, codeLines: 98 };
     const result = collectCodeLines(state, 5);
     expect(result.gainedLives).toBe(1);
     expect(result.pointsAdded).toBe(50);
@@ -66,7 +66,7 @@ describe('stage flow, lives, code lines and scoring logic', () => {
     expect(result.state.codeLines).toBe(3);
 
     // No teto de 9 vidas, continua somando pontos e girando o contador de linhas
-    state = { ...result.state, lives: MAX_LIVES, codeLines: 9 };
+    state = { ...result.state, lives: MAX_LIVES, codeLines: 99 };
     const capped = collectCodeLines(state, 3);
     expect(capped.gainedLives).toBe(0);
     expect(capped.state.lives).toBe(MAX_LIVES);

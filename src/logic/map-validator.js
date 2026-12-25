@@ -52,6 +52,70 @@ function buildColumnFloorInfo(parsed) {
   return { terrainTopByCol, bridgeTopByCol };
 }
 
+function canReachStepWithSupports(parsed, targetCol, fromRow, targetRow) {
+  const { platforms, blocks, tileSize } = parsed;
+  const searchLeftPx = Math.max(0, (targetCol - 10) * tileSize);
+  const searchRightPx = (targetCol + 2) * tileSize;
+
+  const supports = [];
+  for (const plat of platforms) {
+    if (plat.x + plat.width >= searchLeftPx && plat.x <= searchRightPx) {
+      supports.push({
+        left: plat.x,
+        right: plat.x + plat.width,
+        topRow: plat.y / tileSize
+      });
+    }
+  }
+  for (const block of blocks) {
+    const bw = block.width || tileSize;
+    if (block.x + bw >= searchLeftPx && block.x <= searchRightPx) {
+      supports.push({
+        left: block.x,
+        right: block.x + bw,
+        topRow: block.y / tileSize
+      });
+    }
+  }
+
+  if (supports.length === 0) {
+    return false;
+  }
+
+  const maxStepPx = (MAX_STEP_UP_TILES + 0.5) * tileSize;
+  const maxHorizReachPx = 6 * tileSize;
+  const stepLeftPx = targetCol * tileSize;
+
+  // Começa com a menor linha (mais alta) alcançável diretamente do chão
+  const visited = new Set();
+  const queue = [{ left: searchLeftPx, right: stepLeftPx, topRow: fromRow }];
+
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (cur.topRow - targetRow <= MAX_STEP_UP_TILES + 0.5 && stepLeftPx - cur.right <= maxHorizReachPx) {
+      return true;
+    }
+
+    for (let i = 0; i < supports.length; i += 1) {
+      if (visited.has(i)) {
+        continue;
+      }
+      const next = supports[i];
+      const climbTiles = cur.topRow - next.topRow;
+      if (climbTiles > MAX_STEP_UP_TILES + 0.5 || climbTiles < -6) {
+        continue;
+      }
+      const gapPx = Math.max(0, next.left - cur.right, cur.left - next.right);
+      if (gapPx <= maxHorizReachPx && Math.abs(cur.topRow - next.topRow) * tileSize <= Math.max(maxStepPx, 6 * tileSize)) {
+        visited.add(i);
+        queue.push(next);
+      }
+    }
+  }
+
+  return false;
+}
+
 export function validateStageMap(rawMap, { mapName = 'fase-desconhecida', world = 1 } = {}) {
   const errors = [];
   let parsed;
@@ -145,12 +209,20 @@ export function validateStageMap(rawMap, { mapName = 'fase-desconhecida', world 
           maxStepUpFound = stepUp;
         }
         if (stepUp > MAX_STEP_UP_TILES) {
-          addError(errors, {
-            code: 'STEP_TOO_HIGH',
-            mapName,
-            column: col,
-            message: `${mapName}: degrau de ${stepUp} casas na coluna ${col} (x=${col * EXPECTED_TILE_SIZE}) excede o limite máximo de ${MAX_STEP_UP_TILES} casas sem café.`
-          });
+          const supported = canReachStepWithSupports(
+            parsed,
+            col,
+            lastSolidTerrainRow,
+            terrainRow
+          );
+          if (!supported) {
+            addError(errors, {
+              code: 'STEP_TOO_HIGH',
+              mapName,
+              column: col,
+              message: `${mapName}: degrau de ${stepUp} casas na coluna ${col} (x=${col * EXPECTED_TILE_SIZE}) excede o limite máximo de ${MAX_STEP_UP_TILES} casas sem café nem plataforma de apoio.`
+            });
+          }
         }
       }
       lastSolidTerrainRow = terrainRow;

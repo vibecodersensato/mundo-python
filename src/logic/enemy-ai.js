@@ -40,7 +40,7 @@ export function isPlayerInEnemyFov({
 
 /**
  * Decide a direção horizontal, velocidade e estado de perseguição de um inimigo.
- * Quando em perseguição, o inimigo ignora os limites de patrulha e pode cair de bordas.
+ * Em patrulha, vira ao encontrar parede, limite ou borda sem chão; em perseguição (!), pode cair de bordas.
  */
 export function stepEnemyAi({
   enemyType = 'comum',
@@ -53,6 +53,7 @@ export function stepEnemyAi({
   chasing = false,
   blockedLeft = false,
   blockedRight = false,
+  hasFloorAhead = true,
   playerX = 0,
   playerY = 0
 } = {}) {
@@ -87,7 +88,9 @@ export function stepEnemyAi({
   } else if (blockedRight) {
     nextDir = -1;
   } else if (!nextChasing) {
-    if (enemyX <= originX - patrolRange) {
+    if (!hasFloorAhead) {
+      nextDir = -nextDir;
+    } else if (enemyX <= originX - patrolRange) {
       nextDir = 1;
     } else if (enemyX >= originX + patrolRange) {
       nextDir = -1;
