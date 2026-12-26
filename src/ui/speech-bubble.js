@@ -202,6 +202,8 @@ export class SpeechBubble {
     this.textEl = null;
     this.arrowEl = null;
     this.tailEl = null;
+    this.lastAnchorX = null;
+    this.lastAnchorY = null;
     this.fullText = '';
     this.visibleChars = 0;
     this.typeTimer = null;
@@ -270,19 +272,24 @@ export class SpeechBubble {
     if (!this.el || typeof window === 'undefined') {
       return;
     }
+    this.lastAnchorX = anchorX;
+    this.lastAnchorY = anchorY;
+
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
-    const halfWidth = Math.min(180, vw * 0.42);
+    const rect = this.el.getBoundingClientRect();
+    const bubbleWidth = rect.width > 20 ? rect.width : Math.min(280, vw * 0.78);
+    const halfWidth = bubbleWidth / 2;
     const clampedX = Math.max(halfWidth + 12, Math.min(vw - halfWidth - 12, anchorX));
-    const clampedY = Math.max(92, Math.min(vh - 36, anchorY));
+    const clampedY = Math.max(88, Math.min(vh - 36, anchorY));
 
     this.el.style.left = `${Math.round(clampedX)}px`;
     this.el.style.top = `${Math.round(clampedY)}px`;
 
     if (this.tailEl) {
-      const offsetFromCenter = anchorX - clampedX;
-      const tailPct = Math.max(16, Math.min(84, 50 + (offsetFromCenter / (halfWidth * 2)) * 100));
-      this.tailEl.style.left = `${tailPct.toFixed(1)}%`;
+      const bubbleLeft = clampedX - halfWidth;
+      const tailX = Math.max(18, Math.min(bubbleWidth - 18, anchorX - bubbleLeft));
+      this.tailEl.style.left = `${Math.round(tailX)}px`;
     }
   }
 
@@ -347,6 +354,11 @@ export class SpeechBubble {
 
     if (!isBottom && Number.isFinite(x) && Number.isFinite(y)) {
       this.setPosition(x, y);
+      requestAnimationFrame(() => {
+        if (this.isOpen && !this.isPaused && Number.isFinite(this.lastAnchorX)) {
+          this.setPosition(this.lastAnchorX, this.lastAnchorY);
+        }
+      });
     }
 
     if (this.comfortMode) {
@@ -372,6 +384,13 @@ export class SpeechBubble {
       }
       this.visibleChars += 1;
       this.textEl.textContent = this.fullText.slice(0, this.visibleChars);
+      if (
+        !this.el.classList.contains('mp-speech-bubble--bottom') &&
+        Number.isFinite(this.lastAnchorX) &&
+        Number.isFinite(this.lastAnchorY)
+      ) {
+        this.setPosition(this.lastAnchorX, this.lastAnchorY);
+      }
       if (this.visibleChars >= this.fullText.length) {
         this.completeTyping();
       }
