@@ -602,7 +602,7 @@ export class TestStageScene extends Phaser.Scene {
           const anchor = getPhaserPointViewportCenter(
             this,
             this.player.sprite.x,
-            this.player.sprite.y - 44
+            this.player.sprite.y - 32
           );
           this.speechBubble.setPosition(anchor.x, anchor.y);
         }
@@ -3238,7 +3238,7 @@ export class TestStageScene extends Phaser.Scene {
     const anchor = getPhaserPointViewportCenter(
       this,
       this.player.sprite.x,
-      this.player.sprite.y - 44
+      this.player.sprite.y - 32
     );
     this.speechBubble.showLine(this.stageIntroDialogue.lines[0], {
       x: anchor.x,
@@ -3284,7 +3284,7 @@ export class TestStageScene extends Phaser.Scene {
     const anchor = getPhaserPointViewportCenter(
       this,
       this.player.sprite.x,
-      this.player.sprite.y - 44
+      this.player.sprite.y - 32
     );
     this.speechBubble.showLine(
       this.stageIntroDialogue.lines[this.stageIntroDialogue.index],

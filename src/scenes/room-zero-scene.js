@@ -659,7 +659,7 @@ export class RoomZeroScene extends Phaser.Scene {
 
   getSpeechBubbleAnchor() {
     const px = this.player?.sprite?.x ?? SOFA_REST_POSITION.x;
-    const py = (this.player?.sprite?.y ?? ROOM_ZERO_BOUNDS.floorY) - 44;
+    const py = (this.player?.sprite?.y ?? ROOM_ZERO_BOUNDS.floorY) - 32;
     return getPhaserPointViewportCenter(this, px, py);
   }
 

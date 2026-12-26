@@ -288,7 +288,9 @@ export class SpeechBubble {
     const bubbleWidth = rect.width > 20 ? rect.width : Math.min(280, vw * 0.78);
     const halfWidth = bubbleWidth / 2;
     const clampedX = Math.max(halfWidth + 12, Math.min(vw - halfWidth - 12, anchorX));
-    const clampedY = Math.max(88, Math.min(vh - 36, anchorY));
+    // Mantém a ponta da alça (15px) sempre a ~4px acima do topo da cabeça em qualquer resolução
+    const targetBottomY = anchorY - 19;
+    const clampedY = Math.max(84, Math.min(vh - 36, targetBottomY));
 
     this.el.style.left = `${Math.round(clampedX)}px`;
     this.el.style.top = `${Math.round(clampedY)}px`;
