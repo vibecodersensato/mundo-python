@@ -14,7 +14,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.4.0** (2026-12-26) — Tela inicial de abertura com perseguição animada (levando direto à última fase liberada em jogos em andamento), introdução narrativa na Fase 0 com diálogos 16 bits e cena interativa do computador (YouTube travado), tela de Game Over com continuar/reiniciar, efeito luminoso na bandeira de checkpoint e ajustes visuais na estrela final e nas entradas de fase.
+**v1.5.0** (2026-12-26) — Modo offline instalável (PWA) com carregamento inicial enxuto e pré-carregamento em segundo plano (barra discreta na borda inferior + subtela **Carregamento** com **Apagar e Recarregar**), menu vertical de pausa compacto sem rolagem alinhado à esquerda, setas direcionais triangulares no Mapa dos mundos, fundo preto puro padronizado e refinamentos nos balões de diálogo 16 bits.
 
 ## O que já funciona
 
@@ -39,8 +39,8 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 - **Fase 2-1 (Mundo 2 — Cachoeiras e Pontes):** fase aquática sobre cachoeiras emolduradas dinâmicas em parallax, com pontes quebradas reais pisáveis, ilhotas dentro das quedas d'água, montanhas de segundo plano e chão de pedra com musgo compartilhado com o fundo do mar.
 - **Fase 2-2 (Mundo 2 — Subaquática e Chefão Laço Infinito):** começa em um abismo com cachoeira e pontes que quebram ao pisar, levando o professor a mergulhar na fase subaquática com física própria (movimento cadenciado, queda lenta e nado subindo a cada aperto no pulo), animação do professor nadando, ondas e raios de luz animados no fundo, 4 tipos de plataformas de coral, blocos quebráveis e com itens (incluindo teclado escondido, disparos de teclas e crachá), 4 inimigos aquáticos (Caranguejo Rust, Golfinho MySQL, Gato GitHub e Baleia Docker), abismos escuros com correnteza descendente, checkpoint, 3 pendrives e batalha final contra o chefão **Laço Infinito** com alavanca `break;` aleatória sobre as plataformas.
 - **Modo desenvolvedor:** botão de cadeado no canto inferior direito da janela de **Créditos** (disponível também na Fase 0) que alterna a liberação de todas as fases do mapa e permanece ativo mesmo após **"Zerar Tudo"**.
-- **Modo offline instalável (PWA) e carregamento progressivo:** abertura inicial rápida com o mapa já pronto, pré-carregamento em segundo plano das fases durante a tela inicial, a Fase 0 e o mapa (com barra discreta na borda inferior e priorização sob demanda ao escolher uma fase), funcionando 100% offline após a primeira carga e instalável na tela inicial do celular.
-- **Menu vertical de pausa por assunto:** pausa unificada em todas as telas organizada em lista vertical de botões (**Retomar**, **Reiniciar fase**, **Voltar ao mapa** e submenus **Áudio e Visual**, **Controles e Ajuda**, **Progresso** e **Créditos**), navegável por teclado, toque e joystick.
+- **Modo offline instalável (PWA) e carregamento progressivo:** abertura inicial rápida com o mapa já pronto, pré-carregamento em segundo plano das fases durante a tela inicial, a Fase 0 e o mapa (com barra discreta na borda inferior, subtela **Carregamento** com **Apagar e Recarregar** nas configurações e priorização sob demanda ao escolher uma fase), funcionando 100% offline após a primeira carga e instalável na tela inicial do celular.
+- **Menu vertical de pausa compacto e polimento visual:** pausa unificada em todas as telas organizada em lista vertical sem rolagem alinhada à esquerda (com submenus temáticos, pausa de diálogos/timers e opção **Voltar ao mapa** contextual), setas triangulares direcionais no mapa, fundo preto puro padronizado e balões de diálogo 16 bits com distância fixa acima do professor.
 
 ## Tecnologias
 

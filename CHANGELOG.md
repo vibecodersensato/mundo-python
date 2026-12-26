@@ -4,15 +4,26 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.5.0] - 2026-12-26
+
 ### Adicionado
 
 - **Modo offline instalável (PWA):** o jogo agora funciona 100% sem internet após o primeiro carregamento completo (com Service Worker versionado e atualização automática sem apagar o progresso salvo) e pode ser instalado na tela inicial do celular em modo paisagem.
 - **Carregamento inicial enxuto e pré-carregamento em segundo plano:** a abertura inicial carrega apenas o essencial da Tela de Start e a imagem do Mapa dos mundos, enquanto as fases (Fase 0, Mundo 1 e Mundo 2) são baixadas em segundo plano durante a abertura, os diálogos, a cena do computador e a navegação no mapa, com priorização imediata caso o jogador entre direto em uma fase ainda não baixada.
-- **Barra discreta de progresso na borda inferior:** acompanha o download em segundo plano (`Preparando modo offline… XX%` → `Pronto para jogar offline ✓`) sem bloquear cliques, toques ou diálogos, respeitando o modo de conforto visual, pausando e retomando sozinha em quedas de conexão e desaparecendo após concluída.
+- **Barra discreta de progresso e subtela Carregamento:** barra fina na borda inferior (`Preparando modo offline… XX%` → `Pronto para jogar offline ✓`) que some sozinha ao concluir, somada à nova subtela **Carregamento** dentro de **Configurações** na pausa, permitindo acompanhar o cache offline e usar **Apagar e Recarregar** com animação de esvaziamento e progresso real arquivo a arquivo.
+- **Setas triangulares direcionais no Mapa dos mundos:** indicadores triangulares posicionados ao lado do personagem no mapa mostrando as direções disponíveis para avançar ou voltar.
 
 ### Alterado
 
-- **Menu vertical de pausa por assunto:** a tela de pausa foi redesenhada em coluna vertical limpa com ações rápidas no topo (**Retomar**, **Reiniciar fase** e **Voltar ao mapa**, exibidas apenas quando aplicáveis à cena) e submenus dedicados (**Áudio e Visual**, **Controles e Ajuda**, **Progresso** com ações de reinício protegidas por confirmação, e **Créditos**), com retorno por nível via `Esc`, `Backspace`, botão `B` do controle ou **← Voltar**.
+- **Menu vertical de pausa compacto e sem rolagem:** tela de pausa reorganizada em lista vertical alinhada à esquerda (com símbolo `+` nos submenus), exibindo apenas opções aplicáveis à cena atual (**Retomar**, **Voltar ao mapa** no menu principal e submenus temáticos de **Configurações**, **Controles e Ajuda**, **Progresso** com confirmação e **Créditos**), com retorno por nível via `Esc`, `Backspace`, botão `B` do controle ou **← Voltar**.
+- **Padronização visual em fundo preto puro:** fundo preto uniforme na Fase 0 (sem bordas), no Mapa dos mundos e na transição circular de íris, cronômetro unificado na janela da fase e melhor espaçamento entre a chamada de início e o rodapé na Tela de Start.
+
+### Corrigido
+
+- Pausados e ocultados corretamente balões de diálogo, animações e temporizadores sempre que o jogo entra em pausa.
+- Desabilitada a opção **Voltar ao mapa** no menu de pausa enquanto a porta da Fase 0 ainda estiver bloqueada antes de usar o computador.
+- Aprimorados os balões de diálogo 16 bits para manter distância fixa acima da cabeça do professor em qualquer resolução, com cauda apontando para a cabeça sem cobri-lo e sem traço contínuo na borda inferior.
+- Corrigida a visibilidade de submenus ocultos (`[hidden]` com `display: flex`) no menu de pausa e a reinicialização da fila ao acionar **Apagar e Recarregar** o cache offline.
 
 ## [1.4.0] - 2026-12-26
 
