@@ -153,11 +153,9 @@ export class PauseOverlay {
     if (kind === 'primary') {
       btn.classList.add('pause-menu__btn--primary');
     } else if (kind === 'danger') {
-      btn.classList.add('pause-menu__btn--danger', 'pause-menu__btn--center');
+      btn.classList.add('pause-menu__btn--danger');
     } else if (kind === 'back') {
       btn.classList.add('pause-menu__btn--back');
-    } else if (kind !== 'submenu') {
-      btn.classList.add('pause-menu__btn--center');
     }
 
     const textSpan = document.createElement('span');
@@ -165,11 +163,11 @@ export class PauseOverlay {
     btn.appendChild(textSpan);
 
     if (kind === 'submenu') {
-      const chevron = document.createElement('span');
-      chevron.className = 'pause-menu__chevron';
-      chevron.setAttribute('aria-hidden', 'true');
-      chevron.textContent = '▸';
-      btn.appendChild(chevron);
+      const plus = document.createElement('span');
+      plus.className = 'pause-menu__chevron';
+      plus.setAttribute('aria-hidden', 'true');
+      plus.textContent = '+';
+      btn.appendChild(plus);
     }
 
     btn.addEventListener('click', onClick);
