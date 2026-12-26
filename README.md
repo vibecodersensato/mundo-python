@@ -14,7 +14,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.5.0** (2026-12-26) — Modo offline instalável (PWA) com carregamento inicial enxuto e pré-carregamento em segundo plano (barra discreta na borda inferior + subtela **Carregamento** com **Apagar e Recarregar**), menu vertical de pausa compacto sem rolagem alinhado à esquerda, setas direcionais triangulares no Mapa dos mundos, fundo preto puro padronizado e refinamentos nos balões de diálogo 16 bits.
+**v1.6.0** (2026-12-26) — Tela de Fase em Construção (Canteiro de Obras iluminado sob fundo preto para `3-1` a `4-2` no modo desenvolvedor) com convite open source e minigame **Tamagotchi** de corrida infinita em matriz LCD de pixels quadrados pretos (1 botão e recorde local isolado da campanha), inversão imediata de direção ao caminhar no Mapa dos mundos e ajustes no menu de pausa.
 
 ## O que já funciona
 
@@ -40,7 +40,8 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 - **Fase 2-2 (Mundo 2 — Subaquática e Chefão Laço Infinito):** começa em um abismo com cachoeira e pontes que quebram ao pisar, levando o professor a mergulhar na fase subaquática com física própria (movimento cadenciado, queda lenta e nado subindo a cada aperto no pulo), animação do professor nadando, ondas e raios de luz animados no fundo, 4 tipos de plataformas de coral, blocos quebráveis e com itens (incluindo teclado escondido, disparos de teclas e crachá), 4 inimigos aquáticos (Caranguejo Rust, Golfinho MySQL, Gato GitHub e Baleia Docker), abismos escuros com correnteza descendente, checkpoint, 3 pendrives e batalha final contra o chefão **Laço Infinito** com alavanca `break;` aleatória sobre as plataformas.
 - **Modo desenvolvedor:** botão de cadeado no canto inferior direito da janela de **Créditos** (disponível também na Fase 0) que alterna a liberação de todas as fases do mapa e permanece ativo mesmo após **"Zerar Tudo"**.
 - **Modo offline instalável (PWA) e carregamento progressivo:** abertura inicial rápida com o mapa já pronto, pré-carregamento em segundo plano das fases durante a tela inicial, a Fase 0 e o mapa (com barra discreta na borda inferior, subtela **Carregamento** com **Apagar e Recarregar** nas configurações e priorização sob demanda ao escolher uma fase), funcionando 100% offline após a primeira carga e instalável na tela inicial do celular.
-- **Menu vertical de pausa compacto e polimento visual:** pausa unificada em todas as telas organizada em lista vertical sem rolagem alinhada à esquerda (com submenus temáticos, pausa de diálogos/timers e opção **Voltar ao mapa** contextual), setas triangulares direcionais no mapa, fundo preto puro padronizado e balões de diálogo 16 bits com distância fixa acima do professor.
+- **Menu vertical de pausa compacto e polimento visual:** pausa unificada em todas as telas organizada em lista vertical sem rolagem alinhada à esquerda (com submenus temáticos, pausa de diálogos/timers e opção **Voltar ao Mapa** desabilitada enquanto já está no mapa), setas triangulares direcionais e inversão imediata de sentido no mapa, fundo preto puro padronizado e balões de diálogo 16 bits com distância fixa acima do professor.
+- **Fase em Construção e minigame Tamagotchi:** no modo desenvolvedor, fases futuras (`3-1` a `4-2`) exibem um canteiro de obras iluminado com falas temáticas por mundo, convite open source para o repositório no GitHub e bloco `>>>` central que abre um Tamagotchi retrô em tela LCD de pixels quadrados pretos com minigame de corrida infinita (1 botão e recorde local independente da campanha).
 
 ## Tecnologias
 

@@ -4,10 +4,21 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.6.0] - 2026-12-26
+
 ### Adicionado
 
-- **Tela de Fase em Construção (Canteiro de Obras):** no modo desenvolvedor, as fases ainda sem mapa (`3-1`, `3-2`, `4-1` e `4-2`) agora abrem uma sala interativa de canteiro de obras com falas temáticas por mundo, blocos quebráveis no ar (`TODO` / `404`), convite open source com link para o repositório no GitHub e menu de pausa padrão.
-- **Minigame opcional "Corrida Infinita":** acionado pelo bloco `>>>` no centro do Canteiro de Obras, com corrida automática de 1 botão (teclado, toque e joystick), obstáculos variados, linhas de código colecionáveis, velocidade crescente, conforto visual respeitado e recorde local salvo de forma independente sem alterar vidas, barra de vida ou pontuação da campanha.
+- **Tela de Fase em Construção (Canteiro de Obras):** no modo desenvolvedor, as fases ainda sem mapa (`3-1`, `3-2`, `4-1` e `4-2`) abrem um cenário de canteiro de obras em fundo preto sob foco de luz, com o professor caminhando na área iluminada, falas temáticas por mundo, convite open source com link para o repositório no GitHub e bloco `>>>` central com brilho pulsante.
+- **Minigame "Tamagotchi" (Corrida Infinita em LCD):** ao bater no bloco `>>>` do Canteiro de Obras, um Tamagotchi do Mundo Python sobe da parte inferior até o centro da tela (responsivo em qualquer resolução) com matriz LCD de pixels quadrados pretos (`36×20`), sprites próprios em baixa resolução (professor correndo/pulando, bugs, obstáculos baixos, altos e aéreos, linhas de código e placar numérico), controle de 1 botão (teclado, botão amarelo/toque e joystick) e recorde local salvo de forma independente sem alterar vidas, barra de vida ou pontuação da campanha.
+- **Inversão imediata de direção no Mapa dos mundos:** ao pressionar a direção oposta enquanto o professor caminha ou nada entre dois pontos da trilha, ele inverte o sentido imediatamente a partir da posição atual.
+
+### Alterado
+
+- **Menu de pausa no Mapa dos mundos:** renomeada a opção para **Voltar ao Mapa** (com `M` maiúsculo) e mantida desabilitada enquanto o jogador já está no mapa.
+
+### Corrigido
+
+- Garantida a exibição correta do menu de pausa (`ESC`, `Start` ou botão `⏸`) tanto no Canteiro de Obras quanto durante o minigame Tamagotchi, sem travar a cena.
 
 ## [1.5.0] - 2026-12-26
 
