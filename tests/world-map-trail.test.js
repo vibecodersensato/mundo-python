@@ -115,4 +115,17 @@ describe('world map trail navigation logic', () => {
     const skipped = { '1-2': { bestScore: 1000, pendrives: [] } };
     expect(getTrailNodeState(3, skipped)).toBe(NODE_STATES.LOCKED);
   });
+
+  it('destrava todos os nós de fase (1 a 8) quando o modo desenvolvedor está ativo', () => {
+    const empty = {};
+    for (let n = 1; n <= 8; n += 1) {
+      expect(getTrailNodeState(n, empty, { devMode: true })).toBe(NODE_STATES.AVAILABLE);
+      expect(isTrailNodeUnlocked(n, empty, { devMode: true })).toBe(true);
+    }
+    expect(getNextUnlockedNodeIndex(1, 1, empty, { devMode: true })).toBe(2);
+    expect(getNextUnlockedNodeIndex(7, 1, empty, { devMode: true })).toBe(8);
+
+    const with11 = { '1-1': { bestScore: 500, pendrives: [] } };
+    expect(getTrailNodeState(1, with11, { devMode: true })).toBe(NODE_STATES.COMPLETED);
+  });
 });

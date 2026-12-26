@@ -5,7 +5,8 @@ import {
   isTrailRevealed,
   loadGlobalPlayerState,
   resetGlobalPlayerState,
-  saveGlobalPlayerState
+  saveGlobalPlayerState,
+  setGlobalDevMode
 } from '../logic/player-state.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import {
@@ -29,6 +30,7 @@ import {
   getTrailNodePosition,
   getTrailNodeState,
   getTrailSegmentPoints,
+  isTrailNodeUnlocked,
   isTrailSegmentInWater,
   NODE_STATES,
   samplePolyline,
@@ -92,7 +94,8 @@ export function preloadWorldMapAssets() {
 const PLAYABLE_NODES = Object.freeze({
   0: Object.freeze({ sceneKey: 'RoomZeroScene', label: 'ENTRAR NA CASA' }),
   1: Object.freeze({ sceneKey: 'TestStageScene', stageId: '1-1', label: 'JOGAR 1-1' }),
-  2: Object.freeze({ sceneKey: 'TestStageScene', stageId: '1-2', label: 'JOGAR 1-2' })
+  2: Object.freeze({ sceneKey: 'TestStageScene', stageId: '1-2', label: 'JOGAR 1-2' }),
+  3: Object.freeze({ sceneKey: 'TestStageScene', stageId: '2-1', label: 'JOGAR 2-1' })
 });
 
 export class WorldMapScene extends Phaser.Scene {
@@ -241,6 +244,26 @@ export class WorldMapScene extends Phaser.Scene {
         if (this.menuOpen) {
           this.syncPauseMenuUi();
         }
+      },
+      getDevMode: () => Boolean(this.globalPlayerState?.devMode),
+      onToggleDevMode: () => {
+        const nextEnabled = !this.globalPlayerState?.devMode;
+        const saved = setGlobalDevMode(storage, this.globalPlayerState, nextEnabled);
+        this.globalPlayerState = saved.state;
+        const completed = this.saveState?.completedStages || {};
+        if (!nextEnabled && !isTrailNodeUnlocked(this.currentNode, completed)) {
+          let fallback = this.currentNode;
+          while (fallback > 0 && !isTrailNodeUnlocked(fallback, completed)) {
+            fallback -= 1;
+          }
+          this.currentNode = fallback;
+          this.targetNode = fallback;
+          this.lastNormPos = getTrailNodePosition(fallback);
+          this.placeMarker(this.lastNormPos);
+        }
+        this.refreshCompletedChecks();
+        this.updateNodeLabel();
+        return Boolean(this.globalPlayerState.devMode);
       }
     });
 
@@ -632,9 +655,10 @@ export class WorldMapScene extends Phaser.Scene {
       old.remove();
     }
     const completed = this.saveState?.completedStages || {};
+    const devMode = Boolean(this.globalPlayerState?.devMode);
     for (let nodeIdx = 1; nodeIdx < TRAIL_NODE_COUNT; nodeIdx += 1) {
       const stageId = getStageIdForTrailNode(nodeIdx);
-      const state = getTrailNodeState(nodeIdx, completed);
+      const state = getTrailNodeState(nodeIdx, completed, { devMode });
       const pt = getTrailNodePosition(nodeIdx);
 
       // spritesheet mapa-icones.png (3×1): 0 = check verde, 1 = ! amarelo, 2 = cadeado vermelho
@@ -986,7 +1010,8 @@ export class WorldMapScene extends Phaser.Scene {
     const next = getNextUnlockedNodeIndex(
       this.currentNode,
       direction,
-      this.saveState?.completedStages
+      this.saveState?.completedStages,
+      { devMode: Boolean(this.globalPlayerState?.devMode) }
     );
     if (next === this.currentNode) {
       return;

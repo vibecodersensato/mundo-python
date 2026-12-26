@@ -41,15 +41,19 @@ export const WORLDS = Object.freeze([
     id: 2,
     name: 'Mundo 2 — Estruturas de controle',
     badgeVar: '--color-mundo-2',
-    available: false,
+    available: true,
     stages: [
       {
         id: '2-1',
         mapKey: 'mundo-2-fase-1',
         label: '2-1 · Condições',
-        available: false,
+        available: true,
         requires: '1-2',
-        tip: DEFAULT_PYTHON_TIP
+        tip: {
+          title: 'Tomando decisões com if',
+          snippet: 'if vida > 0:\n    print("Continue!")',
+          explanation: 'Use if para executar um bloco de código apenas quando a condição for verdadeira.'
+        }
       },
       {
         id: '2-2',
@@ -126,10 +130,13 @@ export function getPythonTipForStage(stageId) {
   return stage?.tip || DEFAULT_PYTHON_TIP;
 }
 
-export function isStageUnlocked(save, stageId) {
+export function isStageUnlocked(save, stageId, options = {}) {
   const stage = getStageById(stageId);
   if (!stage || !stage.available) {
     return false;
+  }
+  if (options?.devMode) {
+    return true;
   }
   if (!stage.requires) {
     return true;

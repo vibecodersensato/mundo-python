@@ -18,7 +18,8 @@ export function createDefaultPlayerState() {
     pendrivesByStage: {},
     collectedSpecialItems: [],
     houseTrailRevealed: false,
-    revealedTrails: []
+    revealedTrails: [],
+    devMode: false
   };
 }
 
@@ -202,6 +203,7 @@ export function sanitizePlayerState(raw) {
   const collectedSpecialItems = sanitizeSpecialItems(raw.collectedSpecialItems);
   const houseTrailRevealed = Boolean(raw.houseTrailRevealed);
   const revealedTrails = sanitizeRevealedTrails(raw.revealedTrails, houseTrailRevealed);
+  const devMode = Boolean(raw.devMode);
 
   return {
     lives,
@@ -215,8 +217,17 @@ export function sanitizePlayerState(raw) {
     pendrivesByStage,
     collectedSpecialItems,
     houseTrailRevealed: houseTrailRevealed || revealedTrails.includes('0-1'),
-    revealedTrails
+    revealedTrails,
+    devMode
   };
+}
+
+export function setGlobalDevMode(storage, currentState, enabled) {
+  const base = sanitizePlayerState(currentState);
+  return saveGlobalPlayerState(storage, {
+    ...base,
+    devMode: Boolean(enabled)
+  });
 }
 
 export function loadGlobalPlayerState(storage) {
@@ -248,12 +259,20 @@ export function saveGlobalPlayerState(storage, nextState) {
 }
 
 export function resetGlobalPlayerState(storage) {
-  const defaults = createDefaultPlayerState();
+  const current = loadGlobalPlayerState(storage);
+  const defaults = {
+    ...createDefaultPlayerState(),
+    devMode: Boolean(current.devMode)
+  };
   if (!storage || typeof storage.removeItem !== 'function') {
     return defaults;
   }
   try {
-    storage.removeItem(PLAYER_STATE_STORAGE_KEY);
+    if (defaults.devMode && typeof storage.setItem === 'function') {
+      storage.setItem(PLAYER_STATE_STORAGE_KEY, JSON.stringify(defaults));
+    } else {
+      storage.removeItem(PLAYER_STATE_STORAGE_KEY);
+    }
   } catch {
     // Ignora falha em storage bloqueado
   }

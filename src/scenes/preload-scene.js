@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadWaterfallAssets } from '../objects/waterfall.js';
 import { showLoadError } from '../ui/error-overlay.js';
 
 const BACKGROUND_LAYERS = [
@@ -165,8 +166,12 @@ export class PreloadScene extends Phaser.Scene {
     this.load.tilemapTiledJSON('mundo-1-fase-1', 'assets/maps/mundo-1-fase-1.json');
     this.load.json('mundo-1-fase-2-raw', 'assets/maps/mundo-1-fase-2.json');
     this.load.tilemapTiledJSON('mundo-1-fase-2', 'assets/maps/mundo-1-fase-2.json');
+    this.load.json('mundo-2-fase-1-raw', 'assets/maps/mundo-2-fase-1.json');
+    this.load.tilemapTiledJSON('mundo-2-fase-1', 'assets/maps/mundo-2-fase-1.json');
     this.load.json('fase-teste-raw', 'assets/maps/fase-teste.json');
     this.load.tilemapTiledJSON('fase-teste', 'assets/maps/fase-teste.json');
+
+    preloadWaterfallAssets(this);
   }
 
   createLoadingBar() {

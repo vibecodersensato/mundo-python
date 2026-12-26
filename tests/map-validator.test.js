@@ -143,7 +143,9 @@ describe('map-validator — conferência automática de fases', () => {
 
     for (const file of files) {
       const raw = JSON.parse(readFileSync(resolve(MAPS_DIR, file), 'utf-8'));
-      const result = validateStageMap(raw, { mapName: file, world: 1 });
+      const worldMatch = file.match(/mundo-(\d+)-/);
+      const world = worldMatch ? Number(worldMatch[1]) : 1;
+      const result = validateStageMap(raw, { mapName: file, world });
       if (!result.valid) {
         console.error(result.errors.map((e) => e.message).join('\n'));
       }

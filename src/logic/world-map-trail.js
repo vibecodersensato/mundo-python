@@ -141,7 +141,7 @@ export const NODE_STATES = Object.freeze({
  * - Bolinha 1 (Fase 1-1): disponível inicialmente
  * - Bolinhas 2..8: só ficam disponíveis quando todas as fases anteriores estiverem concluídas
  */
-export function getTrailNodeState(nodeIndex, completedStages = {}) {
+export function getTrailNodeState(nodeIndex, completedStages = {}, options = {}) {
   const safeIndex = clampNodeIndex(nodeIndex);
   if (safeIndex === 0) {
     return NODE_STATES.AVAILABLE;
@@ -150,6 +150,10 @@ export function getTrailNodeState(nodeIndex, completedStages = {}) {
   const stageId = getStageIdForTrailNode(safeIndex);
   if (stageId && completedStages?.[stageId]) {
     return NODE_STATES.COMPLETED;
+  }
+
+  if (options?.devMode) {
+    return NODE_STATES.AVAILABLE;
   }
 
   for (let prev = 1; prev < safeIndex; prev += 1) {
@@ -162,17 +166,22 @@ export function getTrailNodeState(nodeIndex, completedStages = {}) {
   return NODE_STATES.AVAILABLE;
 }
 
-export function isTrailNodeUnlocked(nodeIndex, completedStages = {}) {
-  return getTrailNodeState(nodeIndex, completedStages) !== NODE_STATES.LOCKED;
+export function isTrailNodeUnlocked(nodeIndex, completedStages = {}, options = {}) {
+  return getTrailNodeState(nodeIndex, completedStages, options) !== NODE_STATES.LOCKED;
 }
 
-export function getNextUnlockedNodeIndex(currentIndex, direction, completedStages = {}) {
+export function getNextUnlockedNodeIndex(
+  currentIndex,
+  direction,
+  completedStages = {},
+  options = {}
+) {
   const safeCurrent = clampNodeIndex(currentIndex);
   const candidate = getNextNodeIndex(safeCurrent, direction);
   if (candidate === safeCurrent) {
     return safeCurrent;
   }
-  return isTrailNodeUnlocked(candidate, completedStages) ? candidate : safeCurrent;
+  return isTrailNodeUnlocked(candidate, completedStages, options) ? candidate : safeCurrent;
 }
 
 /**

@@ -14,7 +14,8 @@ import {
   recordGlobalStagePendrive,
   resetGlobalPlayerState,
   sanitizePlayerState,
-  saveGlobalPlayerState
+  saveGlobalPlayerState,
+  setGlobalDevMode
 } from '../src/logic/player-state.js';
 import { INITIAL_LIVES, LINES_PER_LIFE, MAX_LIVES } from '../src/logic/stage-flow.js';
 
@@ -42,7 +43,8 @@ describe('global player state', () => {
       pendrivesByStage: {},
       collectedSpecialItems: [],
       houseTrailRevealed: false,
-      revealedTrails: []
+      revealedTrails: [],
+      devMode: false
     });
   });
 
@@ -72,7 +74,8 @@ describe('global player state', () => {
       pendrivesByStage: { '1-1': [1, 2] },
       collectedSpecialItems: ['1-1:framboesa'],
       houseTrailRevealed: true,
-      revealedTrails: ['0-1']
+      revealedTrails: ['0-1'],
+      devMode: false
     });
   });
 
@@ -107,7 +110,8 @@ describe('global player state', () => {
       pendrivesByStage: { '1-1': [1, 3] },
       collectedSpecialItems: ['1-1:framboesa'],
       houseTrailRevealed: true,
-      revealedTrails: ['0-1']
+      revealedTrails: ['0-1'],
+      devMode: false
     });
 
     const withSpecial = addCollectedSpecialItem(loaded, '1-2:item-secreto');
@@ -127,5 +131,25 @@ describe('global player state', () => {
     const reset = resetGlobalPlayerState(storage);
     expect(reset).toEqual(createDefaultPlayerState());
     expect(storage.getItem(PLAYER_STATE_STORAGE_KEY)).toBeNull();
+  });
+
+  it('persiste o modo desenvolvedor globalmente e o mantém após reset', () => {
+    const storage = createMemoryStorage();
+    const initial = loadGlobalPlayerState(storage);
+    expect(initial.devMode).toBe(false);
+
+    const enabled = setGlobalDevMode(storage, initial, true);
+    expect(enabled.ok).toBe(true);
+    expect(enabled.state.devMode).toBe(true);
+    expect(loadGlobalPlayerState(storage).devMode).toBe(true);
+
+    const afterReset = resetGlobalPlayerState(storage);
+    expect(afterReset.score).toBe(0);
+    expect(afterReset.devMode).toBe(true);
+    expect(loadGlobalPlayerState(storage).devMode).toBe(true);
+
+    const disabled = setGlobalDevMode(storage, afterReset, false);
+    expect(disabled.state.devMode).toBe(false);
+    expect(loadGlobalPlayerState(storage).devMode).toBe(false);
   });
 });

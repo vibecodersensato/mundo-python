@@ -51,6 +51,8 @@ import {
   getSceneryGroundOffset,
   PARALLAX_LAYERS
 } from '../logic/parallax.js';
+import { WATERFALL_TEXTURE_KEYS } from '../logic/waterfall-anim.js';
+import { WaterfallLayer } from '../objects/waterfall.js';
 import {
   addPauseReason,
   canResumeFromButton,
@@ -97,7 +99,8 @@ import {
   loadGlobalPlayerState,
   recordGlobalStagePendrive,
   resetGlobalPlayerState,
-  saveGlobalPlayerState
+  saveGlobalPlayerState,
+  setGlobalDevMode
 } from '../logic/player-state.js';
 import { getStageById } from '../logic/world-catalog.js';
 import { getTrailNodeIndexForStage } from '../logic/world-map-trail.js';
@@ -145,6 +148,8 @@ export class TestStageScene extends Phaser.Scene {
     this.points = 0;
     this.pendingHeadHits = new Set();
     this.parallaxSprites = [];
+    this.bgMountains = [];
+    this.waterfallLayer = null;
   }
 
   init(data) {
@@ -316,7 +321,15 @@ export class TestStageScene extends Phaser.Scene {
       sfxVolume: this.prefs.volumeEfeitos
     });
     this.creditsOverlay = new CreditsOverlay({
-      onClose: () => this.syncPauseUi()
+      onClose: () => this.syncPauseUi(),
+      getDevMode: () => Boolean(this.globalPlayerState?.devMode),
+      onToggleDevMode: () => {
+        const storage = typeof window !== 'undefined' ? window.localStorage : null;
+        const nextEnabled = !this.globalPlayerState?.devMode;
+        const saved = setGlobalDevMode(storage, this.globalPlayerState, nextEnabled);
+        this.globalPlayerState = saved.state;
+        return Boolean(this.globalPlayerState.devMode);
+      }
     });
     this.pauseOverlay = new PauseOverlay({
       onResume: () => this.handleResume(),
@@ -732,6 +745,13 @@ export class TestStageScene extends Phaser.Scene {
         item.sprite.tilePositionX = nextPos;
       }
     }
+    if (this.waterfallLayer) {
+      const safeDeltaMs = Math.min(50, typeof delta === 'number' && delta > 0 ? delta : FIXED_STEP_S * 1000);
+      this.waterfallLayer.update(safeDeltaMs, {
+        cameraScrollX: scrollX,
+        comfortMode: Boolean(this.prefs?.confortoVisual)
+      });
+    }
   }
 
   handlePauseToggle() {
@@ -887,6 +907,66 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   createParallax() {
+    this.waterfallLayer = null;
+    this.bgMountains = [];
+    if (String(this.stageId || '').startsWith('2-')) {
+      const layers = [
+        { key: WATERFALL_TEXTURE_KEYS.sky, factor: 0, driftSpeed: 0, depth: -6 },
+        { key: WATERFALL_TEXTURE_KEYS.clouds, factor: 0.08, driftSpeed: 3, depth: -5 },
+        { key: WATERFALL_TEXTURE_KEYS.mountains, factor: 0.16, driftSpeed: 0, depth: -4 }
+      ];
+      this.parallaxSprites = layers.map(({ key, factor, driftSpeed, depth }) => {
+        const sprite = this.add
+          .tileSprite(0, 0, 320, 180, key)
+          .setOrigin(0, 0)
+          .setScrollFactor(0)
+          .setDepth(depth);
+        return { sprite, factor, driftSpeed };
+      });
+
+      // Montanhas de segundo plano reais (A e B) alternadas em parallax
+      const bgPlacements = [
+        { x: 40, key: WATERFALL_TEXTURE_KEYS.mountainBgA, scale: 0.72 },
+        { x: 340, key: WATERFALL_TEXTURE_KEYS.mountainBgB, scale: 0.74 },
+        { x: 640, key: WATERFALL_TEXTURE_KEYS.mountainBgA, scale: 0.7 },
+        { x: 930, key: WATERFALL_TEXTURE_KEYS.mountainBgB, scale: 0.76 },
+        { x: 1230, key: WATERFALL_TEXTURE_KEYS.mountainBgA, scale: 0.72 }
+      ];
+      for (const m of bgPlacements) {
+        const img = this.add
+          .image(m.x, 152, m.key)
+          .setOrigin(0, 1)
+          .setScrollFactor(0.42, 0)
+          .setScale(m.scale)
+          .setDepth(-2.6);
+        this.bgMountains.push(img);
+      }
+
+      this.waterfallLayer = new WaterfallLayer(this, {
+        width: 320,
+        foamBackY: 120,
+        foamFrontY: 125,
+        foamHeight: 58,
+        depthBase: -1.5,
+        depthFoamBack: 3.0,
+        depthFoamFront: 4.0,
+        includeFullBackdrop: false
+      });
+
+      // Cachoeiras emolduradas alinhadas exatamente com os 5 abismos da fase 2-1 (indo até y=180)
+      const framedWaterfalls = [
+        { x: (15 - 5) * 16, y: 46, waterWidth: 15 * 16, height: 180 - 46, depth: -1.5 },
+        { x: (45 - 5) * 16, y: 50, waterWidth: 9 * 16, height: 180 - 50, depth: -1.5 },
+        { x: (73 - 5) * 16, y: 42, waterWidth: 22 * 16, height: 180 - 42, depth: -1.5 },
+        { x: (115 - 5) * 16, y: 48, waterWidth: 13 * 16, height: 180 - 48, depth: -1.5 },
+        { x: (147 - 5) * 16, y: 44, waterWidth: 22 * 16, height: 180 - 44, depth: -1.5 }
+      ];
+      for (const wf of framedWaterfalls) {
+        this.waterfallLayer.addFramedWaterfall(wf);
+      }
+      return;
+    }
+
     this.parallaxSprites = PARALLAX_LAYERS.map(({ key, factor, driftSpeed, depth }) => {
       const sprite = this.add
         .tileSprite(0, 0, 320, 180, key)
@@ -900,7 +980,10 @@ export class TestStageScene extends Phaser.Scene {
   createTerrain() {
     const key = this.mapTilemapKey || 'fase-teste';
     const map = this.make.tilemap({ key });
-    const tileset = map.addTilesetImage('tileset-chao', 'tileset-chao');
+    const tilesetKey = String(this.stageId || '').startsWith('2-')
+      ? WATERFALL_TEXTURE_KEYS.tilesetGround
+      : 'tileset-chao';
+    const tileset = map.addTilesetImage('tileset-chao', tilesetKey);
     const layer = map.createLayer('terreno', tileset, 0, 0);
     layer.setDepth(6);
     layer.setCollisionByExclusion([-1, 0]);
@@ -974,7 +1057,44 @@ export class TestStageScene extends Phaser.Scene {
 
   createPlatforms(platformList) {
     const group = this.physics.add.staticGroup();
+    const isWorld2 = String(this.stageId || '').startsWith('2-');
     for (const item of platformList) {
+      if (
+        isWorld2 &&
+        (item.sprite === WATERFALL_TEXTURE_KEYS.bridgeLeft ||
+          item.sprite === WATERFALL_TEXTURE_KEYS.bridgeRight) &&
+        this.textures.exists(item.sprite)
+      ) {
+        // Ponte quebrada real pisável: proporção natural (112×50) e colisão no topo da tábua
+        const visualHeight = Math.round(item.width * (50 / 112));
+        const sprite = group.create(item.x + item.width / 2, item.y, item.sprite);
+        sprite.setOrigin(0.5, 0);
+        sprite.setDisplaySize(item.width, visualHeight);
+        sprite.setDepth(6.2);
+        sprite.refreshBody();
+        sprite.body.setSize(item.width, 10, false);
+        sprite.body.setOffset(0, 0);
+        this.registerChunkEntity(sprite, item.x);
+        continue;
+      }
+
+      const fitsMundo2Island =
+        item.sprite === WATERFALL_TEXTURE_KEYS.platform ||
+        (item.width >= 36 && item.width <= 52);
+      if (isWorld2 && fitsMundo2Island && this.textures.exists(WATERFALL_TEXTURE_KEYS.platform)) {
+        // Ilhota rochosa dentro da cachoeira com proporção natural e colisão no topo
+        const visualHeight = Math.max(item.height, Math.round(item.width * (48 / 57)));
+        const sprite = group.create(item.x + item.width / 2, item.y, WATERFALL_TEXTURE_KEYS.platform);
+        sprite.setOrigin(0.5, 0);
+        sprite.setDisplaySize(item.width, visualHeight);
+        sprite.setDepth(6.4);
+        sprite.refreshBody();
+        sprite.body.setSize(item.width, item.height, false);
+        sprite.body.setOffset(0, 0);
+        this.registerChunkEntity(sprite, item.x);
+        continue;
+      }
+
       const key = this.textures.exists(item.sprite)
         ? item.sprite
         : 'plataforma-grande';
@@ -2131,7 +2251,12 @@ export class TestStageScene extends Phaser.Scene {
     if (this.endStarSpawned || !this.pendingEndStar || !this.player?.sprite) {
       return;
     }
-    if (this.player.sprite.x >= this.pendingEndStar.x - 190) {
+    const cam = this.cameras?.main;
+    const isFramedInView = cam
+      ? this.pendingEndStar.x <= cam.scrollX + cam.width - 56 &&
+        this.pendingEndStar.x >= cam.scrollX + 32
+      : this.player.sprite.x >= this.pendingEndStar.x - 104;
+    if (isFramedInView) {
       this.endStarSpawned = true;
       this.spawnVictoryStar(this.pendingEndStar.x, this.pendingEndStar.y);
     }
@@ -2615,7 +2740,7 @@ export class TestStageScene extends Phaser.Scene {
     this.player.triggerDie();
     this.showFloatingBanner('FIM DE TENTATIVA');
     this.runBodyLieDownThenGhost(() => {
-      this.restartStage();
+      this.restartStage({ restoreVitals: true });
     });
   }
 
@@ -2638,8 +2763,9 @@ export class TestStageScene extends Phaser.Scene {
     this.showFloatingBanner('TEMPO ESGOTADO!');
   }
 
-  restartStage() {
+  restartStage({ restoreVitals = false } = {}) {
     this.stageCompleted = false;
+    this.isDying = false;
     this.pauseState = createPauseState();
     this.wasPhysicsPaused = false;
     if (this.summaryOverlay) {
@@ -2648,12 +2774,18 @@ export class TestStageScene extends Phaser.Scene {
     if (this.pauseOverlay) {
       this.pauseOverlay.update({ visible: false });
     }
-    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
-      window.location.reload();
-      return;
+    if (restoreVitals) {
+      const storage = typeof window !== 'undefined' ? window.localStorage : null;
+      const saved = saveGlobalPlayerState(storage, {
+        ...this.globalPlayerState,
+        lives: 4,
+        hp: 100
+      });
+      this.globalPlayerState = saved.state;
+      this.skipPersistOnCleanup = true;
     }
     if (this.scene && typeof this.scene.restart === 'function') {
-      this.scene.restart();
+      this.scene.restart({ stageId: this.stageId, irisOpen: true });
     }
   }
 
@@ -3108,7 +3240,7 @@ export class TestStageScene extends Phaser.Scene {
         delayMs: 0,
         onComplete: () => {
           if (pitResult.stageReset) {
-            this.restartStage();
+            this.restartStage({ restoreVitals: true });
             return;
           }
           this.stageFlow = respawnAtCheckpoint(this.stageFlow);
@@ -3198,6 +3330,16 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.noticeBanner) {
       this.noticeBanner.destroy();
+    }
+    if (this.waterfallLayer) {
+      this.waterfallLayer.destroy();
+      this.waterfallLayer = null;
+    }
+    if (Array.isArray(this.bgMountains)) {
+      for (const img of this.bgMountains) {
+        img.destroy();
+      }
+      this.bgMountains = [];
     }
   }
 }

@@ -352,6 +352,39 @@ body {
   margin-top: var(--space-md);
 }
 
+.modal-dialog__lock-btn {
+  position: absolute;
+  right: var(--space-md);
+  bottom: var(--space-md);
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--color-outline-variant);
+  background-color: var(--color-surface-container);
+  color: var(--color-outline);
+  cursor: pointer;
+  transition:
+    transform var(--motion-arcade-press),
+    color var(--motion-arcade-press),
+    border-color var(--motion-arcade-press),
+    background-color var(--motion-arcade-press);
+}
+
+.modal-dialog__lock-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-on-surface);
+}
+
+.modal-dialog__lock-btn.is-unlocked {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-container);
+  color: var(--color-primary);
+}
+
 .button-primary,
 .button-secondary {
   min-height: 44px;

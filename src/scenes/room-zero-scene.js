@@ -4,7 +4,8 @@ import { MAX_HP } from '../logic/combat.js';
 import {
   loadGlobalPlayerState,
   resetGlobalPlayerState,
-  saveGlobalPlayerState
+  saveGlobalPlayerState,
+  setGlobalDevMode
 } from '../logic/player-state.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { clearSaveProgress, loadSave } from '../logic/save-storage.js';
@@ -21,6 +22,7 @@ import {
 } from '../logic/room-zero.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
 import { Player } from '../objects/player.js';
+import { CreditsOverlay } from '../ui/credits-overlay.js';
 import { HealthHud } from '../ui/health-hud.js';
 import { playIrisClose, playIrisOpen } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
@@ -34,6 +36,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.player = null;
     this.inputManager = null;
     this.pauseOverlay = null;
+    this.creditsOverlay = null;
     this.activeInteractable = null;
     this.isSleepingOnSofa = false;
     this.lampOn = true;
@@ -275,6 +278,20 @@ export class RoomZeroScene extends Phaser.Scene {
 
   createPauseOverlay() {
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    this.creditsOverlay = new CreditsOverlay({
+      onClose: () => {
+        if (this.paused) {
+          this.syncPauseUi();
+        }
+      },
+      getDevMode: () => Boolean(this.globalPlayerState?.devMode),
+      onToggleDevMode: () => {
+        const nextEnabled = !this.globalPlayerState?.devMode;
+        const saved = setGlobalDevMode(storage, this.globalPlayerState, nextEnabled);
+        this.globalPlayerState = saved.state;
+        return Boolean(this.globalPlayerState.devMode);
+      }
+    });
     this.pauseOverlay = new PauseOverlay({
       onResume: () => this.closePause(),
       onRestart: () => {
@@ -312,7 +329,15 @@ export class RoomZeroScene extends Phaser.Scene {
         this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
         this.syncPauseUi();
       },
-      onOpenMap: () => this.returnToMap()
+      onOpenMap: () => this.returnToMap(),
+      onOpenCredits: () => {
+        if (this.pauseOverlay) {
+          this.pauseOverlay.update({ visible: false });
+        }
+        if (this.creditsOverlay) {
+          this.creditsOverlay.show();
+        }
+      }
     });
   }
 
@@ -347,6 +372,9 @@ export class RoomZeroScene extends Phaser.Scene {
     }
     this.paused = false;
     this.physics.resume();
+    if (this.creditsOverlay) {
+      this.creditsOverlay.hide();
+    }
     if (this.pauseOverlay) {
       this.pauseOverlay.update({ visible: false });
     }
@@ -636,6 +664,10 @@ export class RoomZeroScene extends Phaser.Scene {
     if (this.pauseOverlay) {
       this.pauseOverlay.destroy();
       this.pauseOverlay = null;
+    }
+    if (this.creditsOverlay) {
+      this.creditsOverlay.destroy();
+      this.creditsOverlay = null;
     }
     if (this.player) {
       this.player.destroy();
