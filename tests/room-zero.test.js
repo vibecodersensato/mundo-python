@@ -4,6 +4,7 @@ import {
   clampRoomZeroX,
   COMPUTER_INTRO_DIALOGUE_PART1,
   COMPUTER_INTRO_DIALOGUE_PART2,
+  COMPUTER_INTRO_POST_ZOOM_LINE,
   COMPUTER_STILL_DOWN_LINES,
   createDialogueState,
   DOOR_BLOCKED_LINES,
@@ -136,9 +137,11 @@ describe('room-zero', () => {
     ]);
     expect(COMPUTER_INTRO_DIALOGUE_PART2).toEqual([
       'Vixe! Travou?',
-      'A Internet caiu de novo?',
-      'Acho que vou achar a solução lá fora...'
+      'A Internet caiu de novo?'
     ]);
+    expect(COMPUTER_INTRO_POST_ZOOM_LINE).toBe(
+      'Acho que vou achar a solução lá fora...'
+    );
   });
 
   it('cicla corretamente as 5 falas nas visitas seguintes ao computador travado', () => {

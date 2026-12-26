@@ -14,6 +14,7 @@ import {
   clampRoomZeroX,
   COMPUTER_INTRO_DIALOGUE_PART1,
   COMPUTER_INTRO_DIALOGUE_PART2,
+  COMPUTER_INTRO_POST_ZOOM_LINE,
   createDialogueState,
   findNearestInteractable,
   getInteractHintMessage,
@@ -60,6 +61,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.dialogueOnComplete = null;
     this.youtubeOpen = false;
     this.computerCutsceneActive = false;
+    this.pendingPostZoomLine = null;
     this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
     this.prevDialogueDirHeld = false;
@@ -86,6 +88,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.youtubeOverlay = null;
     this.youtubeOpen = false;
     this.computerCutsceneActive = false;
+    this.pendingPostZoomLine = null;
     this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
     this.prevDialogueDirHeld = false;
@@ -126,6 +129,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.dialogueOnComplete = null;
     this.youtubeOpen = false;
     this.computerCutsceneActive = false;
+    this.pendingPostZoomLine = null;
     this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
     this.prevDialogueDirHeld = false;
@@ -855,6 +859,7 @@ export class RoomZeroScene extends Phaser.Scene {
             onComplete: () => {
               this.computerCutsceneActive = false;
               this.doorBlockedUntilStudy = false;
+              this.pendingPostZoomLine = COMPUTER_INTRO_POST_ZOOM_LINE;
               const storage =
                 typeof window !== 'undefined' ? window.localStorage : null;
               const saved = saveGlobalPlayerState(storage, {
@@ -897,14 +902,23 @@ export class RoomZeroScene extends Phaser.Scene {
     });
   }
 
+  finishComputerZoomOut() {
+    this.youtubeOpen = false;
+    this.isTransitioning = false;
+    this.idleSinceInteractMs = 0;
+    if (this.pendingPostZoomLine) {
+      const line = this.pendingPostZoomLine;
+      this.pendingPostZoomLine = null;
+      this.startDialogueLines([line], { mode: 'anchored' });
+    }
+  }
+
   zoomOutFromComputer() {
     const comfort = Boolean(this.prefs?.confortoVisual);
     const cam = this.cameras?.main;
 
     if (!cam || comfort || cam.zoom <= 1.02) {
-      this.youtubeOpen = false;
-      this.isTransitioning = false;
-      this.idleSinceInteractMs = 0;
+      this.finishComputerZoomOut();
       return;
     }
 
@@ -929,9 +943,7 @@ export class RoomZeroScene extends Phaser.Scene {
         cam.setBounds(0, 0, ROOM_ZERO_BOUNDS.width, ROOM_ZERO_BOUNDS.height);
         cam.setZoom(1);
         cam.setScroll(0, 0);
-        this.youtubeOpen = false;
-        this.isTransitioning = false;
-        this.idleSinceInteractMs = 0;
+        this.finishComputerZoomOut();
       }
     });
   }

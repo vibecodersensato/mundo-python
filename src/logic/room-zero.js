@@ -24,9 +24,11 @@ export const COMPUTER_INTRO_DIALOGUE_PART1 = Object.freeze([
 
 export const COMPUTER_INTRO_DIALOGUE_PART2 = Object.freeze([
   'Vixe! Travou?',
-  'A Internet caiu de novo?',
-  'Acho que vou achar a solução lá fora...'
+  'A Internet caiu de novo?'
 ]);
+
+export const COMPUTER_INTRO_POST_ZOOM_LINE =
+  'Acho que vou achar a solução lá fora...';
 
 export const COMPUTER_STILL_DOWN_LINES = Object.freeze([
   'Nada ainda... Continua travado',
