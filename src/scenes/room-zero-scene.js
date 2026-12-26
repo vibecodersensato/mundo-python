@@ -205,9 +205,8 @@ export class RoomZeroScene extends Phaser.Scene {
     this.syncHealthHud();
     if (this.startSleepingOnSofa) {
       this.lieDownOnSofa();
-    } else {
-      this.showInteractHint(this.getInitialControlSource());
     }
+    this.showInteractHint(this.getInitialControlSource());
     // Adia o pré-carregamento do mapa para não disputar CPU/GPU nos primeiros segundos
     this.mapPreloadTimer = setTimeout(() => {
       this.mapPreloadTimer = null;

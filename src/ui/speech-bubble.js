@@ -98,7 +98,7 @@ function ensureSpeechBubbleStyles() {
     .mp-speech-bubble--bottom {
       left: 50% !important;
       top: auto !important;
-      bottom: clamp(16px, 4.2vh, 34px);
+      bottom: clamp(88px, 19vh, 165px);
       width: min(560px, 90vw);
       max-width: min(560px, 90vw);
       transform-origin: bottom center;
