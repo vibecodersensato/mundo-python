@@ -1,20 +1,32 @@
 export const PAUSE_VIEWS = Object.freeze({
   main: 'main',
+  match: 'match',
+  settings: 'settings',
   audioVisual: 'audio-visual',
-  controlsHelp: 'controls-help',
-  progress: 'progress'
+  controls: 'controls',
+  help: 'help'
 });
 
 export const SUBMENU_TITLES = Object.freeze({
+  match: 'Partida',
+  settings: 'Configurações',
   'audio-visual': 'Áudio e Visual',
-  'controls-help': 'Controles e Ajuda',
-  progress: 'Progresso'
+  controls: 'Controles',
+  help: 'Ajuda'
+});
+
+const SUBMENU_PARENT = Object.freeze({
+  match: PAUSE_VIEWS.main,
+  settings: PAUSE_VIEWS.main,
+  'audio-visual': PAUSE_VIEWS.settings,
+  controls: PAUSE_VIEWS.settings,
+  help: PAUSE_VIEWS.settings
 });
 
 export function createPauseMenuState() {
   return {
     view: PAUSE_VIEWS.main,
-    lastSubmenuTrigger: null
+    history: []
   };
 }
 
@@ -26,9 +38,11 @@ export function openPauseSubmenu(state, view, triggerId = null) {
   if (!Object.values(PAUSE_VIEWS).includes(view) || view === PAUSE_VIEWS.main) {
     return state;
   }
+  const currentView = state?.view || PAUSE_VIEWS.main;
+  const prevHistory = Array.isArray(state?.history) ? state.history : [];
   return {
     view,
-    lastSubmenuTrigger: triggerId || view
+    history: [...prevHistory, { view: currentView, triggerId: triggerId || view }]
   };
 }
 
@@ -40,13 +54,28 @@ export function closePauseSubmenu(state) {
       focusTarget: null
     };
   }
+
+  const prevHistory = Array.isArray(state.history) ? state.history : [];
+  if (prevHistory.length > 0) {
+    const last = prevHistory[prevHistory.length - 1];
+    return {
+      state: {
+        view: last.view,
+        history: prevHistory.slice(0, -1)
+      },
+      shouldResume: false,
+      focusTarget: last.triggerId || null
+    };
+  }
+
+  const parentView = SUBMENU_PARENT[state.view] || PAUSE_VIEWS.main;
   return {
     state: {
-      view: PAUSE_VIEWS.main,
-      lastSubmenuTrigger: null
+      view: parentView,
+      history: []
     },
     shouldResume: false,
-    focusTarget: state.lastSubmenuTrigger
+    focusTarget: state.view
   };
 }
 
@@ -54,41 +83,53 @@ export function getMainMenuItems({
   canRestart = false,
   canOpenMap = false,
   canResetStage = false,
-  canResetAll = false,
-  canOpenCredits = false
+  canResetAll = false
 } = {}) {
   const items = [{ id: 'resume', label: 'Retomar', kind: 'primary' }];
 
+  if (canRestart || canOpenMap || canResetStage || canResetAll) {
+    items.push({ id: PAUSE_VIEWS.match, label: 'Partida', kind: 'submenu' });
+  }
+
+  items.push({
+    id: PAUSE_VIEWS.settings,
+    label: 'Configurações',
+    kind: 'submenu'
+  });
+
+  return items;
+}
+
+export function getMatchMenuItems({
+  canRestart = false,
+  canOpenMap = false,
+  canResetStage = false,
+  canResetAll = false
+} = {}) {
+  const items = [];
   if (canRestart) {
     items.push({ id: 'restart', label: 'Reiniciar fase', kind: 'action' });
   }
   if (canOpenMap) {
     items.push({ id: 'map', label: 'Voltar ao mapa', kind: 'action' });
   }
-
-  items.push({ id: 'audio-visual', label: 'Áudio e Visual', kind: 'submenu' });
-  items.push({ id: 'controls-help', label: 'Controles e Ajuda', kind: 'submenu' });
-
-  if (canResetStage || canResetAll) {
-    items.push({ id: 'progress', label: 'Progresso', kind: 'submenu' });
-  }
-  if (canOpenCredits) {
-    items.push({ id: 'credits', label: 'Créditos', kind: 'action' });
-  }
-
-  return items;
-}
-
-export function getProgressMenuItems({
-  canResetStage = false,
-  canResetAll = false
-} = {}) {
-  const items = [];
   if (canResetStage) {
     items.push({ id: 'reset-stage', label: 'Zerar fase', kind: 'danger' });
   }
   if (canResetAll) {
     items.push({ id: 'reset-all', label: 'Zerar tudo', kind: 'danger' });
+  }
+  return items;
+}
+
+export function getSettingsMenuItems({ canOpenCredits = false } = {}) {
+  const items = [
+    { id: PAUSE_VIEWS.audioVisual, label: 'Áudio e Visual', kind: 'submenu' },
+    { id: PAUSE_VIEWS.controls, label: 'Controles', kind: 'submenu' },
+    { id: PAUSE_VIEWS.help, label: 'Ajuda', kind: 'submenu' }
+  ];
+  if (canOpenCredits) {
+    items.push({ id: 'credits', label: 'Créditos', kind: 'action' });
   }
   return items;
 }

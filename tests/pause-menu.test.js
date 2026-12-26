@@ -3,13 +3,14 @@ import {
   closePauseSubmenu,
   createPauseMenuState,
   getMainMenuItems,
-  getProgressMenuItems,
+  getMatchMenuItems,
+  getSettingsMenuItems,
   openPauseSubmenu,
   PAUSE_VIEWS
 } from '../src/logic/pause-menu.js';
 
 describe('pause-menu', () => {
-  it('menu principal lista acoes rapidas no topo e submenus tematicos conforme capacidades da cena', () => {
+  it('mantém o menu principal enxuto com no máximo 3 opções principais (sem rolagem)', () => {
     const fullStage = getMainMenuItems({
       canRestart: true,
       canOpenMap: true,
@@ -17,98 +18,73 @@ describe('pause-menu', () => {
       canResetAll: true,
       canOpenCredits: true
     });
-    expect(fullStage.map((i) => i.id)).toEqual([
-      'resume',
-      'restart',
-      'map',
-      'audio-visual',
-      'controls-help',
-      'progress',
-      'credits'
-    ]);
+    expect(fullStage.map((i) => i.id)).toEqual(['resume', 'match', 'settings']);
 
-    const worldMap = getMainMenuItems({
+    const minimal = getMainMenuItems({
       canRestart: false,
       canOpenMap: false,
       canResetStage: false,
-      canResetAll: true,
-      canOpenCredits: true
+      canResetAll: false
     });
-    expect(worldMap.map((i) => i.id)).toEqual([
-      'resume',
+    expect(minimal.map((i) => i.id)).toEqual(['resume', 'settings']);
+  });
+
+  it('agrupa ações da partida e progresso no submenu Partida conforme capacidades da cena', () => {
+    expect(
+      getMatchMenuItems({
+        canRestart: true,
+        canOpenMap: true,
+        canResetStage: true,
+        canResetAll: true
+      }).map((i) => i.id)
+    ).toEqual(['restart', 'map', 'reset-stage', 'reset-all']);
+
+    expect(
+      getMatchMenuItems({
+        canRestart: false,
+        canOpenMap: true,
+        canResetStage: false,
+        canResetAll: true
+      }).map((i) => i.id)
+    ).toEqual(['map', 'reset-all']);
+  });
+
+  it('organiza Configurações em subtelas temáticas curtas', () => {
+    expect(getSettingsMenuItems({ canOpenCredits: true }).map((i) => i.id)).toEqual([
       'audio-visual',
-      'controls-help',
-      'progress',
+      'controls',
+      'help',
       'credits'
     ]);
-
-    const roomZero = getMainMenuItems({
-      canRestart: false,
-      canOpenMap: true,
-      canResetStage: false,
-      canResetAll: true,
-      canOpenCredits: true
-    });
-    expect(roomZero.map((i) => i.id)).toEqual([
-      'resume',
-      'map',
+    expect(getSettingsMenuItems({ canOpenCredits: false }).map((i) => i.id)).toEqual([
       'audio-visual',
-      'controls-help',
-      'progress',
-      'credits'
+      'controls',
+      'help'
     ]);
   });
 
-  it('abre e retorna do submenu audio-visual preservando o gatilho de foco', () => {
+  it('navega em dois níveis de submenus e volta exatamente para o menu anterior até retomar', () => {
     let state = createPauseMenuState();
     expect(state.view).toBe(PAUSE_VIEWS.main);
+
+    state = openPauseSubmenu(state, PAUSE_VIEWS.settings, 'settings');
+    expect(state.view).toBe('settings');
 
     state = openPauseSubmenu(state, PAUSE_VIEWS.audioVisual, 'audio-visual');
     expect(state.view).toBe('audio-visual');
 
-    const back = closePauseSubmenu(state);
-    expect(back.shouldResume).toBe(false);
-    expect(back.state.view).toBe('main');
-    expect(back.focusTarget).toBe('audio-visual');
-  });
+    const backToSettings = closePauseSubmenu(state);
+    expect(backToSettings.shouldResume).toBe(false);
+    expect(backToSettings.state.view).toBe('settings');
+    expect(backToSettings.focusTarget).toBe('audio-visual');
 
-  it('abre e retorna do submenu controls-help preservando o gatilho de foco', () => {
-    const opened = openPauseSubmenu(
-      createPauseMenuState(),
-      PAUSE_VIEWS.controlsHelp,
-      'controls-help'
-    );
-    expect(opened.view).toBe('controls-help');
+    const backToMain = closePauseSubmenu(backToSettings.state);
+    expect(backToMain.shouldResume).toBe(false);
+    expect(backToMain.state.view).toBe('main');
+    expect(backToMain.focusTarget).toBe('settings');
 
-    const back = closePauseSubmenu(opened);
-    expect(back.shouldResume).toBe(false);
-    expect(back.state.view).toBe('main');
-    expect(back.focusTarget).toBe('controls-help');
-  });
-
-  it('submenu progresso isola zerar fase e zerar tudo conforme disponibilidade na cena', () => {
-    expect(
-      getProgressMenuItems({ canResetStage: true, canResetAll: true }).map((i) => i.id)
-    ).toEqual(['reset-stage', 'reset-all']);
-
-    expect(
-      getProgressMenuItems({ canResetStage: false, canResetAll: true }).map((i) => i.id)
-    ).toEqual(['reset-all']);
-
-    expect(
-      getProgressMenuItems({ canResetStage: false, canResetAll: false })
-    ).toEqual([]);
-  });
-
-  it('voltar de qualquer submenu retorna ao menu principal e de main sinaliza retomar', () => {
-    const fromMain = closePauseSubmenu(createPauseMenuState());
-    expect(fromMain.shouldResume).toBe(true);
-    expect(fromMain.state.view).toBe('main');
-
-    const inProgress = openPauseSubmenu(createPauseMenuState(), PAUSE_VIEWS.progress, 'progress');
-    const fromProgress = closePauseSubmenu(inProgress);
-    expect(fromProgress.shouldResume).toBe(false);
-    expect(fromProgress.state.view).toBe('main');
-    expect(fromProgress.focusTarget).toBe('progress');
+    const resume = closePauseSubmenu(backToMain.state);
+    expect(resume.shouldResume).toBe(true);
+    expect(resume.state.view).toBe('main');
   });
 });

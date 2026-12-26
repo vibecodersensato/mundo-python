@@ -2,7 +2,8 @@ import {
   closePauseSubmenu,
   createPauseMenuState,
   getMainMenuItems,
-  getProgressMenuItems,
+  getMatchMenuItems,
+  getSettingsMenuItems,
   openPauseSubmenu,
   PAUSE_VIEWS,
   resetPauseMenuState,
@@ -114,16 +115,20 @@ export class PauseOverlay {
     header.append(this.titleEl, this.messageEl);
 
     this.mainViewEl = this.buildMainView();
+    this.matchViewEl = this.buildMatchView();
+    this.settingsViewEl = this.buildSettingsView();
     this.audioVisualViewEl = this.buildAudioVisualView();
-    this.controlsHelpViewEl = this.buildControlsHelpView();
-    this.progressViewEl = this.buildProgressView();
+    this.controlsViewEl = this.buildControlsView();
+    this.helpViewEl = this.buildHelpView();
 
     this.dialog.append(
       header,
       this.mainViewEl,
+      this.matchViewEl,
+      this.settingsViewEl,
       this.audioVisualViewEl,
-      this.controlsHelpViewEl,
-      this.progressViewEl
+      this.controlsViewEl,
+      this.helpViewEl
     );
     this.backdrop.appendChild(this.dialog);
 
@@ -184,10 +189,83 @@ export class PauseOverlay {
     }
 
     this.resumeBtn = this.mainButtonsById.get('resume') || null;
-    this.restartBtn = this.mainButtonsById.get('restart') || null;
-    this.mapBtn = this.mainButtonsById.get('map') || null;
-    this.creditsBtn = this.mainButtonsById.get('credits') || null;
     return list;
+  }
+
+  buildMatchView() {
+    const panel = document.createElement('div');
+    panel.className = 'pause-submenu__panel';
+    panel.hidden = true;
+
+    const list = document.createElement('div');
+    list.className = 'pause-menu__list';
+
+    const items = getMatchMenuItems(this.capabilities);
+    for (const item of items) {
+      const btn = this.createMenuButton({
+        id: item.id,
+        label: item.label,
+        kind: item.kind,
+        onClick: () => this.handleActionItemClick(item.id)
+      });
+      this.mainButtonsById.set(item.id, btn);
+      if (item.id === 'restart') {
+        this.restartBtn = btn;
+      } else if (item.id === 'map') {
+        this.mapBtn = btn;
+      } else if (item.id === 'reset-stage') {
+        this.resetStageBtn = btn;
+      } else if (item.id === 'reset-all') {
+        this.resetAllBtn = btn;
+      }
+      list.appendChild(btn);
+    }
+
+    const backBtn = this.createMenuButton({
+      id: 'back-match',
+      label: '← Voltar',
+      kind: 'back',
+      onClick: () => this.goBack()
+    });
+    list.appendChild(backBtn);
+
+    panel.appendChild(list);
+    return panel;
+  }
+
+  buildSettingsView() {
+    const panel = document.createElement('div');
+    panel.className = 'pause-submenu__panel';
+    panel.hidden = true;
+
+    const list = document.createElement('div');
+    list.className = 'pause-menu__list';
+
+    const items = getSettingsMenuItems(this.capabilities);
+    for (const item of items) {
+      const btn = this.createMenuButton({
+        id: item.id,
+        label: item.label,
+        kind: item.kind,
+        onClick: () => this.handleActionItemClick(item.id)
+      });
+      this.mainButtonsById.set(item.id, btn);
+      if (item.id === 'credits') {
+        this.creditsBtn = btn;
+      }
+      list.appendChild(btn);
+    }
+
+    const backBtn = this.createMenuButton({
+      id: 'back-settings',
+      label: '← Voltar',
+      kind: 'back',
+      onClick: () => this.goBack()
+    });
+    list.appendChild(backBtn);
+
+    panel.appendChild(list);
+    return panel;
   }
 
   buildAudioVisualView() {
@@ -281,7 +359,7 @@ export class PauseOverlay {
     return panel;
   }
 
-  buildControlsHelpView() {
+  buildControlsView() {
     const panel = document.createElement('div');
     panel.className = 'pause-submenu__panel';
     panel.hidden = true;
@@ -333,26 +411,52 @@ export class PauseOverlay {
 
     this.touchControlsSection.append(sizeLabel, sizeRow, posLabel, posRow);
 
+    this.nonTouchControlsCard = document.createElement('div');
+    this.nonTouchControlsCard.className = 'pause-help-card';
+    const nonTouchTitle = document.createElement('span');
+    nonTouchTitle.className = 'pause-help-card__title';
+    nonTouchTitle.textContent = 'Troca automática ativa';
+    const nonTouchText = document.createElement('p');
+    nonTouchText.className = 'pause-help-card__text';
+    nonTouchText.textContent =
+      'Basta apertar qualquer comando no teclado, joystick ou tela sensível para alternar na hora.';
+    this.nonTouchControlsCard.append(nonTouchTitle, nonTouchText);
+
+    const backBtn = this.createMenuButton({
+      id: 'back-controls',
+      label: '← Voltar',
+      kind: 'back',
+      onClick: () => this.goBack()
+    });
+
+    panel.append(this.touchControlsSection, this.nonTouchControlsCard, backBtn);
+    return panel;
+  }
+
+  buildHelpView() {
+    const panel = document.createElement('div');
+    panel.className = 'pause-submenu__panel';
+    panel.hidden = true;
+
     this.helpCards = {};
     const cards = [
       [
         'keyboard',
         'Teclado',
-        'Setas ou A/D mover · Shift correr · Espaço pular · X lançar tecla · V conforto · Esc pausar.'
+        'Setas ou A/D mover · Shift correr · Espaço pular · X tecla · Esc pausar.'
       ],
       [
         'gamepad',
         'Joystick',
-        'Analógico/D-pad mover · A/B pular · X/Y lançar tecla · Start pausar.'
+        'Analógico/D-pad mover · A/B pular · X/Y tecla · Start pausar.'
       ],
       [
         'items',
         'Itens',
-        'Café: velocidade extra · Crachá: proteção de 1 golpe · Teclado: teclas lançáveis · Pendrive: 3 por fase.'
+        'Café: corre mais · Crachá: 1 golpe · Teclado: tiros · Pendrive: 3/fase.'
       ]
     ];
 
-    panel.appendChild(this.touchControlsSection);
     for (const [id, title, text] of cards) {
       const card = document.createElement('div');
       card.className = 'pause-help-card';
@@ -368,53 +472,12 @@ export class PauseOverlay {
     }
 
     const backBtn = this.createMenuButton({
-      id: 'back-controls-help',
+      id: 'back-help',
       label: '← Voltar',
       kind: 'back',
       onClick: () => this.goBack()
     });
     panel.appendChild(backBtn);
-    return panel;
-  }
-
-  buildProgressView() {
-    const panel = document.createElement('div');
-    panel.className = 'pause-submenu__panel';
-    panel.hidden = true;
-
-    const note = document.createElement('p');
-    note.className = 'pause-dialog__subtitle';
-    note.textContent = 'Estas ações apagam progresso salvo e pedem confirmação antes de continuar.';
-    panel.appendChild(note);
-
-    const list = document.createElement('div');
-    list.className = 'pause-menu__list';
-
-    const items = getProgressMenuItems(this.capabilities);
-    for (const item of items) {
-      const btn = this.createMenuButton({
-        id: item.id,
-        label: item.label,
-        kind: item.kind,
-        onClick: () => this.showConfirm(item.id === 'reset-all' ? 'all' : 'stage')
-      });
-      if (item.id === 'reset-stage') {
-        this.resetStageBtn = btn;
-      } else if (item.id === 'reset-all') {
-        this.resetAllBtn = btn;
-      }
-      list.appendChild(btn);
-    }
-
-    const backBtn = this.createMenuButton({
-      id: 'back-progress',
-      label: '← Voltar',
-      kind: 'back',
-      onClick: () => this.goBack()
-    });
-    list.appendChild(backBtn);
-
-    panel.appendChild(list);
     return panel;
   }
 
@@ -473,6 +536,10 @@ export class PauseOverlay {
   }
 
   handleMainItemClick(id) {
+    this.handleActionItemClick(id);
+  }
+
+  handleActionItemClick(id) {
     if (id === 'resume') {
       if (typeof this.onResume === 'function' && !this.resumeBtn?.disabled) {
         this.onResume();
@@ -491,6 +558,14 @@ export class PauseOverlay {
       }
       return;
     }
+    if (id === 'reset-stage') {
+      this.showConfirm('stage');
+      return;
+    }
+    if (id === 'reset-all') {
+      this.showConfirm('all');
+      return;
+    }
     if (id === 'credits') {
       if (typeof this.onOpenCredits === 'function') {
         this.onOpenCredits();
@@ -498,9 +573,11 @@ export class PauseOverlay {
       return;
     }
     if (
+      id === PAUSE_VIEWS.match ||
+      id === PAUSE_VIEWS.settings ||
       id === PAUSE_VIEWS.audioVisual ||
-      id === PAUSE_VIEWS.controlsHelp ||
-      id === PAUSE_VIEWS.progress
+      id === PAUSE_VIEWS.controls ||
+      id === PAUSE_VIEWS.help
     ) {
       this.openSubmenu(id);
     }
@@ -539,9 +616,11 @@ export class PauseOverlay {
   syncActiveView() {
     const view = this.menuState.view;
     this.mainViewEl.hidden = view !== PAUSE_VIEWS.main;
+    this.matchViewEl.hidden = view !== PAUSE_VIEWS.match;
+    this.settingsViewEl.hidden = view !== PAUSE_VIEWS.settings;
     this.audioVisualViewEl.hidden = view !== PAUSE_VIEWS.audioVisual;
-    this.controlsHelpViewEl.hidden = view !== PAUSE_VIEWS.controlsHelp;
-    this.progressViewEl.hidden = view !== PAUSE_VIEWS.progress;
+    this.controlsViewEl.hidden = view !== PAUSE_VIEWS.controls;
+    this.helpViewEl.hidden = view !== PAUSE_VIEWS.help;
 
     if (view === PAUSE_VIEWS.main) {
       const copy = REASON_COPY[this.currentReason] || REASON_COPY.manual;
@@ -549,7 +628,7 @@ export class PauseOverlay {
       this.messageEl.textContent = copy.message;
       this.messageEl.hidden = false;
     } else {
-      this.titleEl.textContent = SUBMENU_TITLES[view] || 'Opções';
+      this.titleEl.textContent = SUBMENU_TITLES[view] || 'Configurações';
       this.messageEl.textContent = '';
       this.messageEl.hidden = true;
     }
@@ -617,6 +696,9 @@ export class PauseOverlay {
 
     const isTouch = controlMode === 'touch';
     this.touchControlsSection.hidden = !isTouch;
+    if (this.nonTouchControlsCard) {
+      this.nonTouchControlsCard.hidden = isTouch;
+    }
     if (this.helpCards.keyboard) {
       this.helpCards.keyboard.classList.toggle('is-active', controlMode === 'keyboard');
     }
