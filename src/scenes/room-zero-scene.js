@@ -49,6 +49,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.paused = false;
     this.isTransitioning = false;
     this.shouldOpenIris = false;
+    this.startSleepingOnSofa = false;
     this.spawnX = ROOM_ZERO_BOUNDS.spawnX;
     this.feedbackTimer = null;
     this.hintTimer = null;
@@ -61,6 +62,7 @@ export class RoomZeroScene extends Phaser.Scene {
 
   init(data) {
     this.shouldOpenIris = Boolean(data?.irisOpen);
+    this.startSleepingOnSofa = Boolean(data?.startSleepingOnSofa);
     this.spawnX = clampRoomZeroX(
       Number.isFinite(data?.spawnX) ? data.spawnX : ROOM_ZERO_BOUNDS.spawnX
     );
@@ -121,7 +123,11 @@ export class RoomZeroScene extends Phaser.Scene {
       showStageCounters: false
     });
     this.syncHealthHud();
-    this.showInteractHint(this.getInitialControlSource());
+    if (this.startSleepingOnSofa) {
+      this.lieDownOnSofa();
+    } else {
+      this.showInteractHint(this.getInitialControlSource());
+    }
     // Adia o pré-carregamento do mapa para não disputar CPU/GPU nos primeiros segundos
     this.mapPreloadTimer = setTimeout(() => {
       this.mapPreloadTimer = null;

@@ -86,6 +86,9 @@ export class RetroAudio {
       case 'splash':
         this.playTone({ freqStart: 420, freqEnd: 120, duration: 0.24, type: 'triangle' });
         break;
+      case 'gameover':
+        this.playTone({ freqStart: 330, freqEnd: 110, duration: 0.45, type: 'triangle' });
+        break;
       default:
         break;
     }

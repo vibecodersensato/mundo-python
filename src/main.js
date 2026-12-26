@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './ui/tokens.css';
 import { FIXED_STEP_HZ, GRAVITY } from './logic/physics.js';
 import { BootScene } from './scenes/boot-scene.js';
+import { GameOverScene } from './scenes/game-over-scene.js';
 import { PreloadScene } from './scenes/preload-scene.js';
 import { RoomZeroScene } from './scenes/room-zero-scene.js';
 import { Stage22IntroScene } from './scenes/stage-22-intro-scene.js';
@@ -46,7 +47,8 @@ const config = {
     RoomZeroScene,
     Stage22IntroScene,
     Stage22UnderwaterScene,
-    TestStageScene
+    TestStageScene,
+    GameOverScene
   ]
 };
 

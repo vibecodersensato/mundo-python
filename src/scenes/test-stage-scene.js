@@ -2817,9 +2817,48 @@ export class TestStageScene extends Phaser.Scene {
     }
     this.isDying = true;
     this.player.triggerDie();
-    this.showFloatingBanner('FIM DE TENTATIVA');
+    if (this.healthHud) {
+      this.healthHud.update({
+        hp: 0,
+        maxHp: this.combatState.maxHp,
+        lives: 0,
+        codeLines: this.stageFlow.codeLines
+      });
+    }
+    this.showFloatingBanner('GAME OVER');
     this.runBodyLieDownThenGhost(() => {
-      this.restartStage({ restoreVitals: true });
+      this.openGameOver();
+    });
+  }
+
+  openGameOver() {
+    if (this.isTransitioningToMap) {
+      return;
+    }
+    this.isTransitioningToMap = true;
+    this.persistVitalsIfChanged();
+    if (this.player?.body) {
+      this.player.body.setAllowGravity(false);
+      this.player.body.setVelocity(0, 0);
+    }
+    if (this.physics?.world) {
+      this.physics.world.pause();
+    }
+    if (this.summaryOverlay) {
+      this.summaryOverlay.hide();
+    }
+    if (this.pauseOverlay) {
+      this.pauseOverlay.update({ visible: false });
+    }
+    if (this.worldMapOverlay) {
+      this.worldMapOverlay.hide();
+    }
+    playIrisClose({
+      getCenter: () => this.getPlayerViewportCenter(),
+      durationMs: 420,
+      onComplete: () => {
+        this.scene.start('GameOverScene', { stageId: this.stageId });
+      }
     });
   }
 
@@ -3312,14 +3351,14 @@ export class TestStageScene extends Phaser.Scene {
           codeLines: this.stageFlow.codeLines
         });
       }
-      this.showFloatingBanner(pitResult.stageReset ? 'FIM DE TENTATIVA' : '-1 VIDA!');
+      this.showFloatingBanner(pitResult.stageReset ? 'GAME OVER' : '-1 VIDA!');
 
       // Ao cair no buraco, a cópia fantasma surge exatamente no ponto em que caiu e sobe até sumir da tela
       this.spawnGhostAscent(fallX, bottomY, {
         delayMs: 0,
         onComplete: () => {
           if (pitResult.stageReset) {
-            this.restartStage({ restoreVitals: true });
+            this.openGameOver();
             return;
           }
           this.stageFlow = respawnAtCheckpoint(this.stageFlow);

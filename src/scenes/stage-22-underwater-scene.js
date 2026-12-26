@@ -2121,10 +2121,8 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
     };
     this.player.setBadgeVisual(false);
 
-    if (this.combatState.lives <= 0) {
-      this.combatState.lives = 4;
-      this.combatState.hp = this.combatState.maxHp;
-    } else {
+    const isGameOver = this.combatState.lives <= 0;
+    if (!isGameOver) {
       this.combatState.hp = this.combatState.maxHp;
     }
     this.persistPlayerVitals();
@@ -2151,13 +2149,26 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
 
     // Fantasminha sobe normalmente a partir do corpo do professor
     const finishDeath = () => {
-      if (!this.isTransitioning) {
-        this.scene.restart({
-          entryX: this.entryX,
-          checkpointReached: this.checkpointReached,
-          collectedPendriveSlots: Array.from(this.collectedPendriveSlots)
-        });
+      if (this.isTransitioning) {
+        return;
       }
+      if (isGameOver) {
+        this.isTransitioning = true;
+        playIrisClose({
+          x: window.innerWidth / 2,
+          y: window.innerHeight / 2,
+          durationMs: 420,
+          onComplete: () => {
+            this.scene.start('GameOverScene', { stageId: '2-2' });
+          }
+        });
+        return;
+      }
+      this.scene.restart({
+        entryX: this.entryX,
+        checkpointReached: this.checkpointReached,
+        collectedPendriveSlots: Array.from(this.collectedPendriveSlots)
+      });
     };
 
     if (!this.textures.exists('professor-fantasma')) {
