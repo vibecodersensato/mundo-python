@@ -31,9 +31,11 @@ const FLOOR_Y = RUNNER_GROUND_Y;
 const FIXED_DT = 1 / 60;
 const ROOM_WALK_SPEED = 95;
 const ROOM_RUN_SPEED = 145;
-const ROOM_JUMP_VELOCITY = -305;
-const MINI_BLOCK_X = 160;
-const MINI_BLOCK_Y = 104;
+const ROOM_JUMP_VELOCITY = -340;
+const MINI_BLOCK_X = 112;
+const MINI_BLOCK_Y = 108;
+const WORD_CENTER_X = 213;
+const WORD_Y = 96;
 
 export class UnderConstructionScene extends Phaser.Scene {
   constructor() {
@@ -221,12 +223,12 @@ export class UnderConstructionScene extends Phaser.Scene {
       .setDepth(4);
     this.roomDecor.push(exitText);
 
-    // Blocos quebráveis no ar formando "TODO" ou "404"
+    // Blocos quebráveis no ar formando "TODO" ou "404" (separados do bloco >>> e em altura confortável)
     const word = this.content.blockWord || 'TODO';
     const spacing = 18;
     const totalWidth = (word.length - 1) * spacing;
-    const startX = Math.round(SCENE_WIDTH / 2 - totalWidth / 2);
-    const wordY = 64;
+    const startX = Math.round(WORD_CENTER_X - totalWidth / 2);
+    const wordY = WORD_Y;
 
     this.breakableGroup = this.physics.add.staticGroup();
     for (let i = 0; i < word.length; i += 1) {
