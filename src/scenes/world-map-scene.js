@@ -426,7 +426,7 @@ export class WorldMapScene extends Phaser.Scene {
     marker.style.transform = 'translate(-50%, -88%) scaleX(1)';
     marker.style.transformOrigin = '50% 88%';
     marker.style.pointerEvents = 'none';
-    marker.style.zIndex = '4';
+    marker.style.zIndex = '5';
 
     stage.append(mapImg);
     this.stageEl = stage;
@@ -438,12 +438,12 @@ export class WorldMapScene extends Phaser.Scene {
     nodeArrows.id = 'world-map-node-arrows';
     nodeArrows.style.position = 'absolute';
     nodeArrows.style.transform = 'translate(-50%, -62%)';
-    nodeArrows.style.width = 'clamp(58px, 8.8%, 108px)';
+    nodeArrows.style.width = 'clamp(42px, 6.2%, 78px)';
     nodeArrows.style.display = 'flex';
     nodeArrows.style.alignItems = 'center';
     nodeArrows.style.justifyContent = 'space-between';
     nodeArrows.style.pointerEvents = 'none';
-    nodeArrows.style.zIndex = '5';
+    nodeArrows.style.zIndex = '4';
 
     const prevArrow = document.createElement('button');
     prevArrow.type = 'button';
@@ -451,7 +451,7 @@ export class WorldMapScene extends Phaser.Scene {
     prevArrow.setAttribute('aria-label', 'Voltar para a fase anterior');
     prevArrow.innerHTML = `
       <svg viewBox="0 0 16 16" width="100%" height="100%" shape-rendering="crispEdges" aria-hidden="true">
-        <polygon points="13,2 3,8 13,14" fill="#f6b94e" stroke="#090a10" stroke-width="2" stroke-linejoin="miter"/>
+        <polygon points="12,3 4,8 12,13" fill="#f6b94e" stroke="#090a10" stroke-width="1" stroke-linejoin="miter"/>
       </svg>
     `;
     prevArrow.addEventListener('pointerdown', (event) => {
@@ -468,7 +468,7 @@ export class WorldMapScene extends Phaser.Scene {
     nextArrow.setAttribute('aria-label', 'Avançar para a próxima fase');
     nextArrow.innerHTML = `
       <svg viewBox="0 0 16 16" width="100%" height="100%" shape-rendering="crispEdges" aria-hidden="true">
-        <polygon points="3,2 13,8 3,14" fill="#f6b94e" stroke="#090a10" stroke-width="2" stroke-linejoin="miter"/>
+        <polygon points="4,3 12,8 4,13" fill="#f6b94e" stroke="#090a10" stroke-width="1" stroke-linejoin="miter"/>
       </svg>
     `;
     nextArrow.addEventListener('pointerdown', (event) => {
