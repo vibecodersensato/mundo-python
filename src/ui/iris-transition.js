@@ -1,5 +1,5 @@
 const OVERLAY_ID = 'iris-transition-overlay';
-const BG_COLOR = '#0d1117';
+const BG_COLOR = '#000000';
 const DEFAULT_DURATION_MS = 450;
 
 let overlayEl = null;

@@ -150,7 +150,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.saveState = loadSave(storage).save;
     this.globalPlayerState = loadGlobalPlayerState(storage);
 
-    this.cameras.main.setBackgroundColor('#0d1117');
+    this.cameras.main.setBackgroundColor('#000000');
 
     this.setupKeyboard();
     this.createOverlayHud();
@@ -389,7 +389,7 @@ export class WorldMapScene extends Phaser.Scene {
     hud.id = 'world-map-hud';
     hud.style.position = 'fixed';
     hud.style.inset = '0';
-    hud.style.backgroundColor = '#0d1117';
+    hud.style.backgroundColor = '#000000';
     hud.style.display = 'flex';
     hud.style.alignItems = 'center';
     hud.style.justifyContent = 'center';
