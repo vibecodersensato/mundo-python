@@ -15,6 +15,10 @@ import {
   loadSave
 } from '../logic/save-storage.js';
 import { LINES_PER_LIFE } from '../logic/stage-flow.js';
+import {
+  canEnterUnderConstructionStage,
+  getUnderConstructionStageForNode
+} from '../logic/under-construction.js';
 import { getBundleManager } from '../objects/bundle-loader.js';
 import { CreditsOverlay } from '../ui/credits-overlay.js';
 import {
@@ -954,6 +958,28 @@ export class WorldMapScene extends Phaser.Scene {
     }
   }
 
+  getPlayableConfigForNode(nodeIndex) {
+    const direct = PLAYABLE_NODES[nodeIndex];
+    if (direct) {
+      return direct;
+    }
+    const stageId = getUnderConstructionStageForNode(nodeIndex);
+    if (
+      stageId &&
+      canEnterUnderConstructionStage(stageId, {
+        devMode: Boolean(this.globalPlayerState?.devMode)
+      })
+    ) {
+      return {
+        sceneKey: 'UnderConstructionScene',
+        stageId,
+        node: nodeIndex,
+        label: `JOGAR ${stageId}`
+      };
+    }
+    return null;
+  }
+
   updateNodeLabel() {
     if (this.nodeLabelEl) {
       const stageId = getStageIdForTrailNode(this.currentNode);
@@ -962,7 +988,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.nodeLabelEl.textContent = isDone ? `${baseLabel} ✓` : baseLabel;
     }
     if (this.actionBtnEl) {
-      const playable = !this.isMoving ? PLAYABLE_NODES[this.currentNode] : null;
+      const playable = !this.isMoving ? this.getPlayableConfigForNode(this.currentNode) : null;
       this.actionBtnEl.hidden = !playable;
       if (playable) {
         this.actionBtnEl.textContent = playable.label;
@@ -1124,7 +1150,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (this.isTransitioning) {
       return;
     }
-    const playable = PLAYABLE_NODES[this.currentNode];
+    const playable = this.getPlayableConfigForNode(this.currentNode);
     if (!playable) {
       return;
     }
@@ -1146,6 +1172,7 @@ export class WorldMapScene extends Phaser.Scene {
         this.destroyOverlayHud();
         this.scene.start(playable.sceneKey, {
           stageId: playable.stageId,
+          node: playable.node ?? this.currentNode,
           irisOpen: true
         });
       }

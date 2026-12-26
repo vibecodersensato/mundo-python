@@ -4,6 +4,11 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Tela de Fase em Construção (Canteiro de Obras):** no modo desenvolvedor, as fases ainda sem mapa (`3-1`, `3-2`, `4-1` e `4-2`) agora abrem uma sala interativa de canteiro de obras com falas temáticas por mundo, blocos quebráveis no ar (`TODO` / `404`), convite open source com link para o repositório no GitHub e menu de pausa padrão.
+- **Minigame opcional "Corrida Infinita":** acionado pelo bloco `>>>` no centro do Canteiro de Obras, com corrida automática de 1 botão (teclado, toque e joystick), obstáculos variados, linhas de código colecionáveis, velocidade crescente, conforto visual respeitado e recorde local salvo de forma independente sem alterar vidas, barra de vida ou pontuação da campanha.
+
 ## [1.5.0] - 2026-12-26
 
 ### Adicionado
