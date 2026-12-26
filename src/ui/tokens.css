@@ -727,8 +727,8 @@ html.mp-black-stage-active {
 }
 
 .world-map-node-arrow {
-  width: clamp(14px, 2.2vw, 22px);
-  height: clamp(14px, 2.2vw, 22px);
+  width: clamp(18px, 2.8vw, 28px);
+  height: clamp(18px, 2.8vw, 28px);
   padding: 0;
   border: 0;
   background: transparent;

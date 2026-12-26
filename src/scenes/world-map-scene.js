@@ -437,8 +437,8 @@ export class WorldMapScene extends Phaser.Scene {
     const nodeArrows = document.createElement('div');
     nodeArrows.id = 'world-map-node-arrows';
     nodeArrows.style.position = 'absolute';
-    nodeArrows.style.transform = 'translate(-50%, -62%)';
-    nodeArrows.style.width = 'clamp(42px, 6.2%, 78px)';
+    nodeArrows.style.transform = 'translate(-50%, -66%)';
+    nodeArrows.style.width = 'clamp(36px, 5.0%, 62px)';
     nodeArrows.style.display = 'flex';
     nodeArrows.style.alignItems = 'center';
     nodeArrows.style.justifyContent = 'space-between';
@@ -451,7 +451,7 @@ export class WorldMapScene extends Phaser.Scene {
     prevArrow.setAttribute('aria-label', 'Voltar para a fase anterior');
     prevArrow.innerHTML = `
       <svg viewBox="0 0 16 16" width="100%" height="100%" shape-rendering="crispEdges" aria-hidden="true">
-        <polygon points="12,3 4,8 12,13" fill="#f6b94e" stroke="#090a10" stroke-width="1" stroke-linejoin="miter"/>
+        <polygon points="15,1 1,8 15,15" fill="#f6b94e" stroke="#090a10" stroke-width="1" stroke-linejoin="miter"/>
       </svg>
     `;
     prevArrow.addEventListener('pointerdown', (event) => {
@@ -468,7 +468,7 @@ export class WorldMapScene extends Phaser.Scene {
     nextArrow.setAttribute('aria-label', 'Avançar para a próxima fase');
     nextArrow.innerHTML = `
       <svg viewBox="0 0 16 16" width="100%" height="100%" shape-rendering="crispEdges" aria-hidden="true">
-        <polygon points="4,3 12,8 4,13" fill="#f6b94e" stroke="#090a10" stroke-width="1" stroke-linejoin="miter"/>
+        <polygon points="1,1 15,8 1,15" fill="#f6b94e" stroke="#090a10" stroke-width="1" stroke-linejoin="miter"/>
       </svg>
     `;
     nextArrow.addEventListener('pointerdown', (event) => {
