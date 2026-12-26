@@ -4,6 +4,7 @@ import {
   CHASE_CAST,
   createChaseSequenceState,
   getStartPromptMessage,
+  resolveTripStartPlan,
   START_SCREEN_COPYRIGHT,
   stepChaseActors
 } from '../src/logic/start-screen.js';
@@ -67,5 +68,27 @@ describe('start-screen logic', () => {
     expect(Math.abs(comfort.state.professorX - start.professorX)).toBeLessThan(
       Math.abs(normal.state.professorX - start.professorX)
     );
+  });
+
+  it('faz o professor tropeçar no lugar se já estiver visível na tela', () => {
+    const plan = resolveTripStartPlan(150, 1, { width: 320 });
+    expect(plan.needsEntry).toBe(false);
+    expect(plan.startX).toBe(150);
+    expect(plan.tripX).toBe(150);
+    expect(plan.direction).toBe(1);
+  });
+
+  it('faz o professor entrar pela borda mais próxima antes de cair se estiver fora da tela', () => {
+    const fromLeft = resolveTripStartPlan(-30, -1, { width: 320 });
+    expect(fromLeft.needsEntry).toBe(true);
+    expect(fromLeft.startX).toBeLessThan(0);
+    expect(fromLeft.tripX).toBeGreaterThan(0);
+    expect(fromLeft.direction).toBe(1);
+
+    const fromRight = resolveTripStartPlan(355, 1, { width: 320 });
+    expect(fromRight.needsEntry).toBe(true);
+    expect(fromRight.startX).toBeGreaterThan(320);
+    expect(fromRight.tripX).toBeLessThan(320);
+    expect(fromRight.direction).toBe(-1);
   });
 });

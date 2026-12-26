@@ -4,10 +4,15 @@ import { loadPrefs } from '../logic/prefs.js';
 import {
   createChaseSequenceState,
   getStartPromptMessage,
+  resolveTripStartPlan,
   START_SCREEN_COPYRIGHT,
   stepChaseActors
 } from '../logic/start-screen.js';
-import { playIrisClose, playIrisOpen } from '../ui/iris-transition.js';
+import {
+  getPhaserPointViewportCenter,
+  playIrisClose,
+  playIrisOpen
+} from '../ui/iris-transition.js';
 
 const CANVAS_WIDTH = 320;
 const CANVAS_HEIGHT = 180;
@@ -28,6 +33,7 @@ export class StartScreenScene extends Phaser.Scene {
     this.elapsedSec = 0;
     this.controlSource = 'keyboard';
     this.isTransitioning = false;
+    this.isTripping = false;
     this.overlayEl = null;
     this.promptEl = null;
     this.keydownHandler = null;
@@ -40,6 +46,7 @@ export class StartScreenScene extends Phaser.Scene {
     this.dustSpawnTimer = 0;
     this.dustPuffs = [];
     this.isTransitioning = false;
+    this.isTripping = false;
     this.prevPadConfirm = false;
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
@@ -342,13 +349,91 @@ export class StartScreenScene extends Phaser.Scene {
       return;
     }
     this.isTransitioning = true;
+    this.isTripping = true;
     this.audio.unlock();
     this.audio.playSfx('collect');
 
+    if (this.promptEl) {
+      this.promptEl.style.opacity = '1';
+    }
+
+    const plan = resolveTripStartPlan(
+      this.chaseState.professorX,
+      this.chaseState.direction,
+      { width: CANVAS_WIDTH }
+    );
+
+    const runFaceplant = () => {
+      if (!this.professorSprite || !this.professorSprite.active) {
+        this.enterRoomZero();
+        return;
+      }
+
+      this.professorSprite.setFlipX(plan.direction < 0);
+      if (this.anims.exists('professor-trip')) {
+        this.professorSprite.play('professor-trip', true);
+      }
+
+      const slideTargetX = Math.max(
+        24,
+        Math.min(CANVAS_WIDTH - 24, this.professorSprite.x + plan.direction * 18)
+      );
+      this.tweens.add({
+        targets: this.professorSprite,
+        x: slideTargetX,
+        duration: 420,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          this.audio.playSfx('block');
+          this.spawnDustPuff(
+            this.professorSprite.x + plan.direction * 10,
+            RUN_FLOOR_Y,
+            -plan.direction
+          );
+          this.spawnDustPuff(
+            this.professorSprite.x + plan.direction * 6,
+            RUN_FLOOR_Y - 1,
+            plan.direction
+          );
+        }
+      });
+
+      this.time.delayedCall(920, () => {
+        this.enterRoomZero();
+      });
+    };
+
+    if (plan.needsEntry && this.professorSprite && this.professorSprite.active) {
+      this.professorSprite.setPosition(plan.startX, RUN_FLOOR_Y);
+      this.professorSprite.setFlipX(plan.direction < 0);
+      if (this.anims.exists('professor-run')) {
+        this.professorSprite.play('professor-run', true);
+      }
+      this.tweens.add({
+        targets: this.professorSprite,
+        x: plan.tripX,
+        duration: 280,
+        ease: 'Linear',
+        onComplete: () => runFaceplant()
+      });
+    } else {
+      runFaceplant();
+    }
+  }
+
+  enterRoomZero() {
+    const center = this.professorSprite?.active
+      ? getPhaserPointViewportCenter(
+          this,
+          this.professorSprite.x,
+          this.professorSprite.y - 10
+        )
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+
     playIrisClose({
-      x: window.innerWidth / 2,
-      y: window.innerHeight / 2,
-      durationMs: 360,
+      x: center.x,
+      y: center.y,
+      durationMs: 380,
       onComplete: () => {
         this.scene.start('RoomZeroScene', { irisOpen: true });
       }
@@ -359,47 +444,53 @@ export class StartScreenScene extends Phaser.Scene {
     const dtSec = Math.min(0.05, (delta || 16.67) / 1000);
     this.elapsedSec += dtSec;
 
-    const stepResult = stepChaseActors(this.chaseState, dtSec, {
-      width: CANVAS_WIDTH,
-      comfortMode: Boolean(this.prefs?.confortoVisual)
-    });
-    this.chaseState = stepResult.state;
+    if (!this.isTripping) {
+      const stepResult = stepChaseActors(this.chaseState, dtSec, {
+        width: CANVAS_WIDTH,
+        comfortMode: Boolean(this.prefs?.confortoVisual)
+      });
+      this.chaseState = stepResult.state;
 
-    if (stepResult.roundChanged) {
-      this.applyRoundVisuals();
-    } else {
-      if (this.professorSprite && this.professorSprite.active) {
-        this.professorSprite.x = this.chaseState.professorX;
+      if (stepResult.roundChanged) {
+        this.applyRoundVisuals();
+      } else {
+        if (this.professorSprite && this.professorSprite.active) {
+          this.professorSprite.x = this.chaseState.professorX;
+        }
+        if (this.characterSprite && this.characterSprite.active) {
+          this.characterSprite.x = this.chaseState.characterX;
+        }
       }
-      if (this.characterSprite && this.characterSprite.active) {
-        this.characterSprite.x = this.chaseState.characterX;
+
+      this.dustSpawnTimer += dtSec;
+      if (this.dustSpawnTimer >= 0.16) {
+        this.dustSpawnTimer = 0;
+        if (
+          this.chaseState.professorX > -8 &&
+          this.chaseState.professorX < CANVAS_WIDTH + 8
+        ) {
+          this.spawnDustPuff(
+            this.chaseState.professorX,
+            RUN_FLOOR_Y,
+            this.chaseState.direction
+          );
+        }
+        if (
+          this.chaseState.characterX > -8 &&
+          this.chaseState.characterX < CANVAS_WIDTH + 8
+        ) {
+          this.spawnDustPuff(
+            this.chaseState.characterX,
+            RUN_FLOOR_Y,
+            this.chaseState.direction
+          );
+        }
       }
+    } else if (this.characterSprite && this.characterSprite.active) {
+      // Enquanto o professor cai de cara, o outro personagem continua correndo para fora da tela
+      this.characterSprite.x += this.chaseState.direction * 112 * dtSec;
     }
 
-    this.dustSpawnTimer += dtSec;
-    if (this.dustSpawnTimer >= 0.16) {
-      this.dustSpawnTimer = 0;
-      if (
-        this.chaseState.professorX > -8 &&
-        this.chaseState.professorX < CANVAS_WIDTH + 8
-      ) {
-        this.spawnDustPuff(
-          this.chaseState.professorX,
-          RUN_FLOOR_Y,
-          this.chaseState.direction
-        );
-      }
-      if (
-        this.chaseState.characterX > -8 &&
-        this.chaseState.characterX < CANVAS_WIDTH + 8
-      ) {
-        this.spawnDustPuff(
-          this.chaseState.characterX,
-          RUN_FLOOR_Y,
-          this.chaseState.direction
-        );
-      }
-    }
     this.updateDust(dtSec);
 
     // Pulso suave no texto de início (<= 1 Hz; estático no modo conforto visual)

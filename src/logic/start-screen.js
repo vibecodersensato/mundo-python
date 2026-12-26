@@ -95,3 +95,37 @@ export function stepChaseActors(
     roundChanged: false
   };
 }
+
+export function resolveTripStartPlan(
+  professorX,
+  direction,
+  { width = DEFAULT_WIDTH, margin = 28 } = {}
+) {
+  const safeDir = direction < 0 ? -1 : 1;
+  const isVisible =
+    Number.isFinite(professorX) &&
+    professorX >= margin &&
+    professorX <= width - margin;
+
+  if (isVisible) {
+    return {
+      needsEntry: false,
+      startX: professorX,
+      tripX: professorX,
+      direction: safeDir
+    };
+  }
+
+  // Se estiver fora da tela, entra rapidamente pela borda mais próxima olhando para dentro
+  const enterFromLeft = !Number.isFinite(professorX) || professorX < width / 2;
+  const entryDir = enterFromLeft ? 1 : -1;
+  const startX = enterFromLeft ? -16 : width + 16;
+  const tripX = enterFromLeft ? 84 : width - 84;
+
+  return {
+    needsEntry: true,
+    startX,
+    tripX,
+    direction: entryDir
+  };
+}
