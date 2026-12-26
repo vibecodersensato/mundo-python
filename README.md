@@ -14,7 +14,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.2.0** (2026-12-26) — Fase 2-1 (cachoeiras dinâmicas emolduradas, pontes pisáveis, ilhotas e chão de ruína com musgo), modo desenvolvedor nos Créditos (liberando as fases no mapa e mantido após Zerar Tudo), fase 1-2 com chefe e correção no reinício de fase.
+**v1.3.0** (2026-12-26) — Fase 2-2 subaquática completa (introdução na ponte sobre a cachoeira, física de nado com múltiplos saltos, fundo oceânico animado, 4 inimigos marinhos, 4 plataformas de coral, abismos com correnteza e batalha contra o chefão Laço Infinito com alavanca `break;`), novo chão de pedra com musgo na fase 2-1 e menu de pausa padrão em todas as cenas.
 
 ## O que já funciona
 
@@ -35,7 +35,8 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 - **Fase 0 — Casa do Professor:** cômodo inicial fechado sem rolagem de tela com interação pelo botão de pulo (sofá que recarrega a vida e solta corações em 100%, abajour que alterna iluminação, porta com transição de íris para o mapa e computador reservado).
 - **Estado global unificado:** vidas (4 iniciais), barra vermelha (HP com fundo preto, sem recarga automática entre fases), barra azul (100 linhas = +1 vida), pontuação global acumulada, tiros de teclado, crachá (+15% HP e proteção de 1 golpe), pendrives por fase e itens especiais únicos; apenas o cronômetro (300 s) é local por fase.
 - **Mapa dos mundos e trilha animada:** mapa em alta resolução nativa (`WebP` 1600×900) com 9 nós (`0` Casa e `1-1` a `4-2`, 24 pendrives no total), sprite animado andando/nadando, ícones de estado, menu de pausa, barra global de vida e trilha amarela 8-bits revelada com animação na primeira liberação de cada trecho.
-- **Fase 2-1 (Mundo 2 — Cachoeiras e Pontes):** fase aquática sobre cachoeiras emolduradas dinâmicas em parallax, com pontes quebradas reais pisáveis, ilhotas dentro das quedas d'água, montanhas de segundo plano e tileset de ruína com musgo.
+- **Fase 2-1 (Mundo 2 — Cachoeiras e Pontes):** fase aquática sobre cachoeiras emolduradas dinâmicas em parallax, com pontes quebradas reais pisáveis, ilhotas dentro das quedas d'água, montanhas de segundo plano e chão de pedra com musgo compartilhado com o fundo do mar.
+- **Fase 2-2 (Mundo 2 — Subaquática e Chefão Laço Infinito):** começa em um abismo com cachoeira e pontes que quebram ao pisar, levando o professor a mergulhar na fase subaquática com física própria (movimento cadenciado, queda lenta e nado subindo a cada aperto no pulo), animação do professor nadando, ondas e raios de luz animados no fundo, 4 tipos de plataformas de coral, blocos quebráveis e com itens (incluindo teclado escondido, disparos de teclas e crachá), 4 inimigos aquáticos (Caranguejo Rust, Golfinho MySQL, Gato GitHub e Baleia Docker), abismos escuros com correnteza descendente, checkpoint, 3 pendrives e batalha final contra o chefão **Laço Infinito** com alavanca `break;` aleatória sobre as plataformas.
 - **Modo desenvolvedor:** botão de cadeado no canto inferior direito da janela de **Créditos** (disponível também na Fase 0) que alterna a liberação de todas as fases do mapa e permanece ativo mesmo após **"Zerar Tudo"**.
 
 ## Tecnologias

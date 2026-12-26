@@ -4,6 +4,21 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.3.0] - 2026-12-26
+
+### Adicionado
+
+- **Fase 2-2 (Mundo 2 — Subaquática):** entrada jogável sobre abismo com grande cachoeira e pontes de madeira que rangem e quebram ao pisar, levando o professor a mergulhar na água sem morrer e iniciar o trecho subaquático caindo do topo da tela.
+- **Física e visual subaquáticos:** movimento horizontal mais cadenciado com arrasto da água, queda mais lenta, nado subindo a cada aperto no botão de pulo, sprite animado do professor nadando em ciclo, camadas de fundo sem emenda (oceano, ruínas e corais) com animação suave de ondas e raios de luz, 4 tipos de plataformas de coral, blocos quebráveis/itens (com teclado escondido no primeiro bloco, disparos de teclas e crachá padrão), bandeira de checkpoint e 3 pendrives escondidos.
+- **4 inimigos aquáticos e abismos com correnteza:** Caranguejo Rust no fundo (alternando patrulha e guarda de garras levantadas), Golfinho MySQL e Baleia Docker nadando e disparando bolhas translúcidas animadas, Gato GitHub com investida de tentáculos, e abismos escuros com fluxo descendente de água que puxa o jogador.
+- **Chefão Laço Infinito (arena final da 2-2):** chegada cinematográfica com placas de bloqueio subindo do chão nas duas laterais, 4 plataformas na arena, alavanca submarina `break;` surgindo aleatoriamente em uma plataforma por vez (acionada pelo botão de ação) para pausar o giro em `∞` do Kraken e deixá-lo vulnerável a 3 pulos certos (+2.000 pontos), encerrando com a estrela subindo do chão com raios dourados e comemoração no cumprimento vulcano.
+
+### Alterado
+
+- **Chão da Fase 2-1:** atualizado o tileset de terreno do Mundo 2 com o novo visual de pedra com musgo da fase 2-2, alternando as 4 variações horizontais de pedra.
+- **Menu de pausa global:** padronizado o comportamento em todos os momentos do jogo para que `ESC`, o botão equivalente no joystick (`Start`) ou o botão na tela sempre abram o menu de pausa padrão.
+- **Morte subaquática:** ao perder uma vida debaixo d'água, o corpo do professor afunda desaparecendo enquanto o fantasminha sobe normalmente até o topo da tela.
+
 ## [1.2.0] - 2026-12-26
 
 ### Adicionado
