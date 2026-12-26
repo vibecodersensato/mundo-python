@@ -274,7 +274,7 @@ export class YoutubeOverlay {
     this.professorEl.style.backgroundPosition = `${pos.xPercent.toFixed(4)}% ${pos.yPercent.toFixed(4)}%`;
   }
 
-  show({ comfortMode = false, lockClose = false } = {}) {
+  show({ comfortMode = false, lockClose = false, initialBuffering = false } = {}) {
     this.comfortMode = Boolean(comfortMode);
     this.lockClose = Boolean(lockClose);
     this.ensureElements();
@@ -288,10 +288,10 @@ export class YoutubeOverlay {
     }
 
     this.visible = true;
-    this.currentFrame = 0;
+    this.currentFrame = initialBuffering ? 3 : 0;
     this.openGuardUntil = Date.now() + 320;
-    this.applyFrame(0);
-    this.setBuffering(false);
+    this.applyFrame(this.currentFrame);
+    this.setBuffering(Boolean(initialBuffering));
     if (this.closeBtnEl) {
       this.closeBtnEl.style.display = this.lockClose ? 'none' : 'block';
     }
@@ -318,12 +318,14 @@ export class YoutubeOverlay {
     });
 
     this.stopAnimation();
-    const frameMs = this.comfortMode ? COMFORT_FRAME_MS : NORMAL_FRAME_MS;
-    this.animTimer = setInterval(() => {
-      this.currentFrame =
-        (this.currentFrame + 1) % YOUTUBE_PROFESSOR_GRID.totalFrames;
-      this.applyFrame(this.currentFrame);
-    }, frameMs);
+    if (!initialBuffering) {
+      const frameMs = this.comfortMode ? COMFORT_FRAME_MS : NORMAL_FRAME_MS;
+      this.animTimer = setInterval(() => {
+        this.currentFrame =
+          (this.currentFrame + 1) % YOUTUBE_PROFESSOR_GRID.totalFrames;
+        this.applyFrame(this.currentFrame);
+      }, frameMs);
+    }
 
     if (!this.keydownHandler && typeof window !== 'undefined') {
       this.keydownHandler = (event) => {

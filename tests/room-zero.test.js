@@ -4,12 +4,14 @@ import {
   clampRoomZeroX,
   COMPUTER_INTRO_DIALOGUE_PART1,
   COMPUTER_INTRO_DIALOGUE_PART2,
+  COMPUTER_STILL_DOWN_LINES,
   createDialogueState,
   DOOR_BLOCKED_LINES,
   findNearestInteractable,
   getInteractHintMessage,
   getYoutubeProfessorFramePosition,
   HINT_IDLE_DELAY_MS,
+  nextComputerStillDownMessage,
   nextDoorBlockedMessage,
   ROOM_ZERO_BOUNDS,
   ROOM_ZERO_INTERACTABLES,
@@ -136,5 +138,25 @@ describe('room-zero', () => {
       'Vixe! Travou?',
       'A Internet caiu de novo?'
     ]);
+  });
+
+  it('cicla corretamente as 5 falas nas visitas seguintes ao computador travado', () => {
+    expect(COMPUTER_STILL_DOWN_LINES).toEqual([
+      'Nada ainda... Continua travado',
+      'Acho que não vai voltar tão cedo...',
+      'Meu Deus do céu, quando vou poder continuar?',
+      'Gafanhoto dos céus, me ajuda!',
+      'Acho que vou assinar outra Internet'
+    ]);
+
+    let idx = 0;
+    const seen = [];
+    for (let i = 0; i < COMPUTER_STILL_DOWN_LINES.length + 1; i += 1) {
+      const res = nextComputerStillDownMessage(idx);
+      seen.push(res.text);
+      idx = res.nextIndex;
+    }
+    expect(seen.slice(0, 5)).toEqual(COMPUTER_STILL_DOWN_LINES);
+    expect(seen[5]).toBe(COMPUTER_STILL_DOWN_LINES[0]);
   });
 });

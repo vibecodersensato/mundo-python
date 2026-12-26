@@ -19,6 +19,7 @@ import {
   getInteractHintMessage,
   HINT_DURATION_MS,
   HINT_IDLE_DELAY_MS,
+  nextComputerStillDownMessage,
   nextDoorBlockedMessage,
   ROOM_ZERO_BOUNDS,
   ROOM_ZERO_INTERACTABLES,
@@ -136,6 +137,8 @@ export class RoomZeroScene extends Phaser.Scene {
     this.prefs = loadPrefs(storage);
     this.saveState = loadSave(storage).save;
     this.globalPlayerState = loadGlobalPlayerState(storage);
+    this.doorBlockedUntilStudy =
+      this.startSleepingOnSofa && !this.globalPlayerState.computerInternetDown;
     this.hp = this.globalPlayerState.hp;
     this.lastSavedHp = Math.round(this.hp);
 
@@ -756,9 +759,10 @@ export class RoomZeroScene extends Phaser.Scene {
     if (this.youtubeOpen || this.isTransitioning) {
       return;
     }
-    const runIntroCutscene = Boolean(this.doorBlockedUntilStudy);
+    const alreadyDown = Boolean(this.globalPlayerState?.computerInternetDown);
+    const runIntroCutscene = !alreadyDown;
     this.youtubeOpen = true;
-    this.computerCutsceneActive = runIntroCutscene;
+    this.computerCutsceneActive = true;
     this.isTransitioning = true;
     this.hideInteractHint();
     this.player.body.setVelocity(0, 0);
@@ -773,14 +777,17 @@ export class RoomZeroScene extends Phaser.Scene {
       if (this.youtubeOverlay) {
         this.youtubeOverlay.show({
           comfortMode: comfort,
-          lockClose: runIntroCutscene
+          lockClose: true,
+          initialBuffering: alreadyDown
         });
       }
-      if (runIntroCutscene) {
-        this.time.delayedCall(comfort ? 200 : 380, () => {
+      this.time.delayedCall(comfort ? 200 : 380, () => {
+        if (runIntroCutscene) {
           this.startComputerIntroCutscene();
-        });
-      }
+        } else {
+          this.startComputerStillDownDialogue();
+        }
+      });
     };
 
     if (!cam || comfort) {
@@ -844,12 +851,44 @@ export class RoomZeroScene extends Phaser.Scene {
             onComplete: () => {
               this.computerCutsceneActive = false;
               this.doorBlockedUntilStudy = false;
+              const storage =
+                typeof window !== 'undefined' ? window.localStorage : null;
+              const saved = saveGlobalPlayerState(storage, {
+                ...this.globalPlayerState,
+                computerInternetDown: true
+              });
+              this.globalPlayerState = saved.state;
               if (this.youtubeOverlay) {
                 this.youtubeOverlay.close({ force: true });
               }
             }
           });
         });
+      }
+    });
+  }
+
+  startComputerStillDownDialogue() {
+    if (!this.youtubeOpen || !this.computerCutsceneActive) {
+      return;
+    }
+    const currentIdx = this.globalPlayerState?.computerStillDownIndex ?? 0;
+    const { text, nextIndex } = nextComputerStillDownMessage(currentIdx);
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    const saved = saveGlobalPlayerState(storage, {
+      ...this.globalPlayerState,
+      computerInternetDown: true,
+      computerStillDownIndex: nextIndex
+    });
+    this.globalPlayerState = saved.state;
+
+    this.startDialogueLines([text], {
+      mode: 'bottom',
+      onComplete: () => {
+        this.computerCutsceneActive = false;
+        if (this.youtubeOverlay) {
+          this.youtubeOverlay.close({ force: true });
+        }
       }
     });
   }

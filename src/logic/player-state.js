@@ -19,7 +19,9 @@ export function createDefaultPlayerState() {
     collectedSpecialItems: [],
     houseTrailRevealed: false,
     revealedTrails: [],
-    devMode: false
+    devMode: false,
+    computerInternetDown: false,
+    computerStillDownIndex: 0
   };
 }
 
@@ -204,6 +206,11 @@ export function sanitizePlayerState(raw) {
   const houseTrailRevealed = Boolean(raw.houseTrailRevealed);
   const revealedTrails = sanitizeRevealedTrails(raw.revealedTrails, houseTrailRevealed);
   const devMode = Boolean(raw.devMode);
+  const computerInternetDown = Boolean(raw.computerInternetDown);
+  const computerStillDownIndex =
+    Number.isInteger(raw.computerStillDownIndex) && raw.computerStillDownIndex >= 0
+      ? raw.computerStillDownIndex
+      : 0;
 
   return {
     lives,
@@ -218,7 +225,9 @@ export function sanitizePlayerState(raw) {
     collectedSpecialItems,
     houseTrailRevealed: houseTrailRevealed || revealedTrails.includes('0-1'),
     revealedTrails,
-    devMode
+    devMode,
+    computerInternetDown,
+    computerStillDownIndex
   };
 }
 

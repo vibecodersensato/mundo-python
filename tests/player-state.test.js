@@ -44,7 +44,9 @@ describe('global player state', () => {
       collectedSpecialItems: [],
       houseTrailRevealed: false,
       revealedTrails: [],
-      devMode: false
+      devMode: false,
+      computerInternetDown: false,
+      computerStillDownIndex: 0
     });
   });
 
@@ -75,7 +77,9 @@ describe('global player state', () => {
       collectedSpecialItems: ['1-1:framboesa'],
       houseTrailRevealed: true,
       revealedTrails: ['0-1'],
-      devMode: false
+      devMode: false,
+      computerInternetDown: false,
+      computerStillDownIndex: 0
     });
   });
 
@@ -111,7 +115,9 @@ describe('global player state', () => {
       collectedSpecialItems: ['1-1:framboesa'],
       houseTrailRevealed: true,
       revealedTrails: ['0-1'],
-      devMode: false
+      devMode: false,
+      computerInternetDown: false,
+      computerStillDownIndex: 0
     });
 
     const withSpecial = addCollectedSpecialItem(loaded, '1-2:item-secreto');

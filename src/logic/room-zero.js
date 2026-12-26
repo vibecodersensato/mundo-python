@@ -27,6 +27,24 @@ export const COMPUTER_INTRO_DIALOGUE_PART2 = Object.freeze([
   'A Internet caiu de novo?'
 ]);
 
+export const COMPUTER_STILL_DOWN_LINES = Object.freeze([
+  'Nada ainda... Continua travado',
+  'Acho que não vai voltar tão cedo...',
+  'Meu Deus do céu, quando vou poder continuar?',
+  'Gafanhoto dos céus, me ajuda!',
+  'Acho que vou assinar outra Internet'
+]);
+
+export function nextComputerStillDownMessage(currentIndex = 0) {
+  const count = COMPUTER_STILL_DOWN_LINES.length;
+  const safeIdx =
+    Number.isInteger(currentIndex) && currentIndex >= 0 ? currentIndex % count : 0;
+  return {
+    text: COMPUTER_STILL_DOWN_LINES[safeIdx],
+    nextIndex: (safeIdx + 1) % count
+  };
+}
+
 export const DOOR_BLOCKED_LINES = Object.freeze([
   'Nada de sair, preciso estudar',
   'Estudo em primeiro lugar',
