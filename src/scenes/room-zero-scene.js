@@ -137,8 +137,12 @@ export class RoomZeroScene extends Phaser.Scene {
     this.prefs = loadPrefs(storage);
     this.saveState = loadSave(storage).save;
     this.globalPlayerState = loadGlobalPlayerState(storage);
-    this.doorBlockedUntilStudy =
-      this.startSleepingOnSofa && !this.globalPlayerState.computerInternetDown;
+    // Toda a introdução (dormir no sofá -> diálogos -> porta bloqueada -> PC travando)
+    // acontece apenas uma vez no início do jogo, voltando a ocorrer após "Zerar Tudo" ou "REINICIAR"
+    const isIntroPending = !this.globalPlayerState.computerInternetDown;
+    this.startSleepingOnSofa = isIntroPending;
+    this.pendingWakeupDialogue = isIntroPending;
+    this.doorBlockedUntilStudy = isIntroPending;
     this.hp = this.globalPlayerState.hp;
     this.lastSavedHp = Math.round(this.hp);
 
