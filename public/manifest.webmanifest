@@ -1,0 +1,25 @@
+{
+  "name": "Mundo Python — O Jogo do Professor Guanabara",
+  "short_name": "Mundo Python",
+  "description": "Jogo gratuito de plataforma 2D em estilo 8 bits estrelado pelo professor Guanabara.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#181B27",
+  "theme_color": "#181B27",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "assets/logo.png",
+      "sizes": "2048x2048",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    }
+  ]
+}

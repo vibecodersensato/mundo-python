@@ -4,6 +4,12 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Modo offline instalável (PWA):** o jogo agora funciona 100% sem internet após o primeiro carregamento completo (com Service Worker versionado e atualização automática sem apagar o progresso salvo) e pode ser instalado na tela inicial do celular em modo paisagem.
+- **Carregamento inicial enxuto e pré-carregamento em segundo plano:** a abertura inicial carrega apenas o essencial da Tela de Start e a imagem do Mapa dos mundos, enquanto as fases (Fase 0, Mundo 1 e Mundo 2) são baixadas em segundo plano durante a abertura, os diálogos, a cena do computador e a navegação no mapa, com priorização imediata caso o jogador entre direto em uma fase ainda não baixada.
+- **Barra discreta de progresso na borda inferior:** acompanha o download em segundo plano (`Preparando modo offline… XX%` → `Pronto para jogar offline ✓`) sem bloquear cliques, toques ou diálogos, respeitando o modo de conforto visual, pausando e retomando sozinha em quedas de conexão e desaparecendo após concluída.
+
 ## [1.4.0] - 2026-12-26
 
 ### Adicionado

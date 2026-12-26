@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { RetroAudio } from '../audio/retro-audio.js';
+import { getBundleManager } from '../objects/bundle-loader.js';
 import { loadGlobalPlayerState } from '../logic/player-state.js';
 import { loadPrefs } from '../logic/prefs.js';
 import { loadSave } from '../logic/save-storage.js';
@@ -57,6 +58,7 @@ export class StartScreenScene extends Phaser.Scene {
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     this.prefs = loadPrefs(storage);
     this.controlSource = this.detectInitialControlSource();
+    getBundleManager(this.game)?.startBackground();
 
     this.audio = new RetroAudio({
       musicVolume: this.prefs.musicVolume,
@@ -66,6 +68,10 @@ export class StartScreenScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#000000');
     this.cameras.main.setBounds(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     this.cameras.main.setScroll(0, 0);
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('mp-start-screen-active');
+      document.body.classList.add('mp-start-screen-active');
+    }
 
     this.chaseState = createChaseSequenceState({ width: CANVAS_WIDTH });
     this.createRunners();
@@ -453,7 +459,13 @@ export class StartScreenScene extends Phaser.Scene {
       x: center.x,
       y: center.y,
       durationMs,
-      onComplete: () => {
+      onComplete: async () => {
+        const mgr = getBundleManager(this.game);
+        const ready = mgr ? await mgr.ensureStageReady(dest.sceneKey) : true;
+        if (!ready) {
+          this.isTransitioning = false;
+          return;
+        }
         this.scene.start(dest.sceneKey, {
           ...dest.data,
           irisDurationMs: durationMs
@@ -605,6 +617,10 @@ export class StartScreenScene extends Phaser.Scene {
   }
 
   cleanup() {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('mp-start-screen-active');
+      document.body.classList.remove('mp-start-screen-active');
+    }
     if (this.keydownHandler && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownHandler);
       this.keydownHandler = null;
