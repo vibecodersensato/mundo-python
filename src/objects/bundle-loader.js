@@ -415,8 +415,12 @@ function createBundleManager(game) {
 
   const listeners = new Set();
   let isClearingAndReloading = false;
+  let overrideStatus = null;
 
   function buildOfflineStatus() {
+    if (overrideStatus) {
+      return { ...overrideStatus };
+    }
     const percent = computeOverallProgress(state);
     const allIds = Object.keys(ASSET_BUNDLES);
     const totalBundles = allIds.length;
@@ -427,7 +431,8 @@ function createBundleManager(game) {
       totalBundles,
       allReady: isAllBundlesReady(state),
       pausedOffline: Boolean(state.pausedOffline),
-      reloading: isClearingAndReloading
+      reloading: isClearingAndReloading,
+      phase: isAllBundlesReady(state) ? 'ready' : 'loading'
     };
   }
 
@@ -589,12 +594,34 @@ function createBundleManager(game) {
         return;
       }
       isClearingAndReloading = true;
-      notifyListeners();
+      const allIds = Object.keys(ASSET_BUNDLES);
+      const totalBundles = allIds.length;
+      const startPercent = computeOverallProgress(state);
 
       try {
         if (activeLoadPromise) {
           await activeLoadPromise.catch(() => {});
         }
+
+        // 1. Animação rápida esvaziando a barra do valor atual até 0%
+        const drainSteps = startPercent > 0 ? 10 : 0;
+        for (let step = 1; step <= drainSteps; step += 1) {
+          const pct = Math.max(0, Math.round(startPercent * (1 - step / drainSteps)));
+          overrideStatus = {
+            percent: pct,
+            readyCount: Math.round((pct / 100) * totalBundles),
+            totalBundles,
+            allReady: false,
+            pausedOffline: false,
+            reloading: true,
+            phase: 'clearing'
+          };
+          bar.updateProgress(pct);
+          notifyListeners();
+          await yieldIdle(28);
+        }
+
+        // 2. Apaga o cache offline real
         clearOfflineCacheState(storage);
         if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
           const keys = await caches.keys();
@@ -602,21 +629,79 @@ function createBundleManager(game) {
         }
 
         state = createPreloadQueueState({ initialReady: [] });
+        overrideStatus = {
+          percent: 0,
+          readyCount: 0,
+          totalBundles,
+          allReady: false,
+          pausedOffline: false,
+          reloading: true,
+          phase: 'loading'
+        };
         bar.updateProgress(0);
         notifyListeners();
 
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           state = setOfflinePaused(state, true);
+          overrideStatus = null;
           bar.setPausedOffline();
           notifyListeners();
           return;
         }
 
-        for (const bundleId of Object.keys(ASSET_BUNDLES)) {
-          await loadSingleBundle(bundleId, { forceRefetch: true });
-          await yieldIdle(30);
+        // 3. Recarrega arquivo por arquivo reportando o progresso real de rede
+        const bundleUrlLists = allIds.map((id) => {
+          const b = ASSET_BUNDLES[id];
+          return [
+            ...(b?.assets || []).map((a) => a.path),
+            ...(b?.cacheOnlyUrls || [])
+          ];
+        });
+        const totalFiles = Math.max(
+          1,
+          bundleUrlLists.reduce((acc, list) => acc + list.length, 0)
+        );
+        let loadedFiles = 0;
+        let completedBundles = 0;
+
+        for (let i = 0; i < allIds.length; i += 1) {
+          const bundleId = allIds[i];
+          const urls = bundleUrlLists[i];
+          let bundleLoaded = 0;
+          for (const url of urls) {
+            if (typeof fetch === 'function') {
+              try {
+                await fetch(url, { cache: 'reload' });
+              } catch {
+                // Ignora erro individual se offline
+              }
+            }
+            loadedFiles += 1;
+            bundleLoaded += 1;
+            const realPct = Math.min(99, Math.round((loadedFiles / totalFiles) * 100));
+            state = markBundleProgress(state, bundleId, bundleLoaded, Math.max(1, urls.length));
+            overrideStatus = {
+              percent: realPct,
+              readyCount: completedBundles,
+              totalBundles,
+              allReady: false,
+              pausedOffline: false,
+              reloading: true,
+              phase: 'loading'
+            };
+            bar.updateProgress(realPct);
+            notifyListeners();
+          }
+          state = markBundleCompleted(state, bundleId);
+          completedBundles += 1;
         }
+
+        markOfflineCacheReady(storage, APP_CACHE_VERSION);
+        overrideStatus = null;
+        bar.updateProgress(100);
+        bar.markComplete();
       } finally {
+        overrideStatus = null;
         isClearingAndReloading = false;
         notifyListeners();
       }

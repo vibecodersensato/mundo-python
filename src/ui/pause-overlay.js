@@ -471,7 +471,7 @@ export class PauseOverlay {
 
     this.reloadOfflineBtn = this.createMenuButton({
       id: 'reload-offline-cache',
-      label: 'Apagar e recarregar tudo',
+      label: 'Apagar e Recarregar',
       kind: 'danger',
       onClick: () => this.showConfirm('offline-reload')
     });
@@ -496,7 +496,10 @@ export class PauseOverlay {
     this.loadingFillEl.style.width = `${pct}%`;
     this.loadingFillEl.classList.toggle('is-ready', Boolean(status.allReady));
 
-    if (status.pausedOffline) {
+    if (status.phase === 'clearing') {
+      this.loadingStatusEl.textContent = 'Apagando cache…';
+      this.loadingDetailEl.textContent = 'Removendo arquivos salvos neste aparelho…';
+    } else if (status.pausedOffline) {
       this.loadingStatusEl.textContent = 'Sem conexão';
       this.loadingDetailEl.textContent = `Aguardando internet (${status.readyCount}/${status.totalBundles} pacotes).`;
     } else if (status.allReady && !status.reloading) {
@@ -504,7 +507,7 @@ export class PauseOverlay {
       this.loadingDetailEl.textContent = `Todos os ${status.totalBundles} pacotes estão salvos neste aparelho.`;
     } else {
       this.loadingStatusEl.textContent = status.reloading
-        ? 'Recarregando tudo…'
+        ? 'Recarregando…'
         : 'Baixando recursos…';
       this.loadingDetailEl.textContent = `${status.readyCount} de ${status.totalBundles} pacotes salvos para modo offline.`;
     }
