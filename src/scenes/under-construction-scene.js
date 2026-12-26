@@ -65,6 +65,8 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.runnerTouchTap = false;
     this.prevOverlayDir = 0;
     this.prevOverlayConfirm = false;
+    this.prevRoomJumpHeld = false;
+    this.roomJumpCutApplied = false;
     this.gridOffsetX = 0;
     this.obstacleSprites = new Map();
     this.collectibleSprites = new Map();
@@ -914,7 +916,7 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.updateParticles(dtSec);
 
     if (this.dialogActive) {
-      if (sample?.jumpJustPressed || sample?.shoot) {
+      if (sample?.jumpJustPressed || sample?.fireJustPressed) {
         this.advanceStageDialogue();
       }
       return;
@@ -949,11 +951,23 @@ export class UnderConstructionScene extends Phaser.Scene {
     if (sample?.jumpJustPressed && this.player.body.blocked.down) {
       this.player.body.setVelocityY(ROOM_JUMP_VELOCITY);
       this.player.setFrame(12);
+      this.roomJumpCutApplied = false;
     }
 
-    if (!sample?.jump && this.player.body.velocity.y < -80) {
-      this.player.body.setVelocityY(this.player.body.velocity.y * 0.6);
+    const jumpHeldNow = Boolean(sample?.jumpHeld);
+    if (
+      !jumpHeldNow &&
+      this.prevRoomJumpHeld &&
+      !this.roomJumpCutApplied &&
+      this.player.body.velocity.y < 0
+    ) {
+      this.player.body.setVelocityY(this.player.body.velocity.y * 0.45);
+      this.roomJumpCutApplied = true;
     }
+    if (this.player.body.blocked.down) {
+      this.roomJumpCutApplied = false;
+    }
+    this.prevRoomJumpHeld = jumpHeldNow;
 
     // Impede sair pela borda direita; sair pela esquerda volta ao mapa
     if (this.player.x > SCENE_WIDTH - 12) {
@@ -984,7 +998,7 @@ export class UnderConstructionScene extends Phaser.Scene {
     }
 
     const jumpJustPressed = Boolean(sample?.jumpJustPressed || this.runnerTouchTap);
-    const jumpPressed = Boolean(sample?.jump || this.runnerTouchTap);
+    const jumpPressed = Boolean(sample?.jumpHeld || this.runnerTouchTap);
     this.runnerTouchTap = false;
 
     this.runnerAccumulator += dtSec;
