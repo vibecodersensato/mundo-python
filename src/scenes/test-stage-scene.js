@@ -2257,7 +2257,10 @@ export class TestStageScene extends Phaser.Scene {
 
     this.victoryRays = rays;
 
-    const starRestY = Math.min(y, groundY - 14);
+    const starRestY =
+      this.stageId === '2-1'
+        ? groundY - 32
+        : Math.min(y, groundY - 14);
     const star = this.collectiblesGroup.create(x, starRestY, 'item-estrela', 0);
     star.setData('kind', 'fim-fase');
     star.setDepth(5.8);
