@@ -124,7 +124,7 @@ export class StartScreenScene extends Phaser.Scene {
         6
       )
       .setOrigin(0.5, 1)
-      .setDepth(19);
+      .setDepth(24);
 
     this.applyRoundVisuals();
   }
