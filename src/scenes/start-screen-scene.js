@@ -34,6 +34,7 @@ export class StartScreenScene extends Phaser.Scene {
     this.controlSource = 'keyboard';
     this.isTransitioning = false;
     this.isTripping = false;
+    this.enemyHoppedProfessor = false;
     this.overlayEl = null;
     this.promptEl = null;
     this.keydownHandler = null;
@@ -47,6 +48,7 @@ export class StartScreenScene extends Phaser.Scene {
     this.dustPuffs = [];
     this.isTransitioning = false;
     this.isTripping = false;
+    this.enemyHoppedProfessor = false;
     this.prevPadConfirm = false;
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
@@ -455,6 +457,74 @@ export class StartScreenScene extends Phaser.Scene {
     });
   }
 
+  playEnemyHopOnProfessor() {
+    if (!this.characterSprite || !this.characterSprite.active) {
+      return;
+    }
+    const baseY = RUN_FLOOR_Y + 2;
+
+    // 1. Subidinha rápida até as costas do professor
+    this.tweens.add({
+      targets: this.characterSprite,
+      y: baseY - 12,
+      duration: 110,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        if (!this.characterSprite || !this.characterSprite.active) {
+          return;
+        }
+        // 2. Pousa nas costas do professor (pisão rápido)
+        this.tweens.add({
+          targets: this.characterSprite,
+          y: baseY - 7,
+          duration: 75,
+          ease: 'Quad.easeIn',
+          onComplete: () => {
+            this.audio.playSfx('stomp');
+            if (this.professorSprite && this.professorSprite.active) {
+              this.spawnDustPuff(
+                this.professorSprite.x,
+                RUN_FLOOR_Y - 4,
+                this.chaseState.direction
+              );
+              // Pequeno amassadinho cômico no professor
+              this.tweens.add({
+                targets: this.professorSprite,
+                scaleX: 1.14,
+                scaleY: 0.82,
+                duration: 75,
+                yoyo: true,
+                ease: 'Quad.easeOut'
+              });
+            }
+
+            if (!this.characterSprite || !this.characterSprite.active) {
+              return;
+            }
+            // 3. Impulso alegre saindo das costas e voltando ao chão
+            this.tweens.add({
+              targets: this.characterSprite,
+              y: baseY - 22,
+              duration: 150,
+              ease: 'Quad.easeOut',
+              onComplete: () => {
+                if (!this.characterSprite || !this.characterSprite.active) {
+                  return;
+                }
+                this.tweens.add({
+                  targets: this.characterSprite,
+                  y: baseY,
+                  duration: 165,
+                  ease: 'Quad.easeIn'
+                });
+              }
+            });
+          }
+        });
+      }
+    });
+  }
+
   update(_time, delta) {
     const dtSec = Math.min(0.05, (delta || 16.67) / 1000);
     this.elapsedSec += dtSec;
@@ -503,7 +573,17 @@ export class StartScreenScene extends Phaser.Scene {
       }
     } else if (this.characterSprite && this.characterSprite.active) {
       // Enquanto o professor cai de cara, o outro personagem continua correndo para fora da tela
-      this.characterSprite.x += this.chaseState.direction * 112 * dtSec;
+      const dir = this.chaseState.direction;
+      this.characterSprite.x += dir * 112 * dtSec;
+
+      // Se o inimigo alcançar o professor caído, dá um pulinho nas costas dele e segue caminho
+      if (!this.enemyHoppedProfessor && this.professorSprite?.active) {
+        const deltaToProf = (this.professorSprite.x - this.characterSprite.x) * dir;
+        if (deltaToProf >= 4 && deltaToProf <= 24) {
+          this.enemyHoppedProfessor = true;
+          this.playEnemyHopOnProfessor();
+        }
+      }
     }
 
     this.updateDust(dtSec);
