@@ -122,6 +122,9 @@ export class WorldMapScene extends Phaser.Scene {
     this.idleElapsed = 0;
     this.facingRight = true;
     this.lastNormPos = null;
+    this.nodeArrowsEl = null;
+    this.prevArrowEl = null;
+    this.nextArrowEl = null;
   }
 
   init(data) {
@@ -429,6 +432,58 @@ export class WorldMapScene extends Phaser.Scene {
     this.stageEl = stage;
     this.refreshCompletedChecks();
     stage.appendChild(marker);
+
+    // Setas triangulares aos lados do personagem indicando direções disponíveis na trilha
+    const nodeArrows = document.createElement('div');
+    nodeArrows.id = 'world-map-node-arrows';
+    nodeArrows.style.position = 'absolute';
+    nodeArrows.style.transform = 'translate(-50%, -62%)';
+    nodeArrows.style.width = 'clamp(58px, 8.8%, 108px)';
+    nodeArrows.style.display = 'flex';
+    nodeArrows.style.alignItems = 'center';
+    nodeArrows.style.justifyContent = 'space-between';
+    nodeArrows.style.pointerEvents = 'none';
+    nodeArrows.style.zIndex = '5';
+
+    const prevArrow = document.createElement('button');
+    prevArrow.type = 'button';
+    prevArrow.className = 'world-map-node-arrow world-map-node-arrow--left';
+    prevArrow.setAttribute('aria-label', 'Voltar para a fase anterior');
+    prevArrow.innerHTML = `
+      <svg viewBox="0 0 16 16" width="100%" height="100%" shape-rendering="crispEdges" aria-hidden="true">
+        <polygon points="13,2 3,8 13,14" fill="#f6b94e" stroke="#090a10" stroke-width="2" stroke-linejoin="miter"/>
+      </svg>
+    `;
+    prevArrow.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!this.isMoving && !this.menuOpen && !this.isTransitioning) {
+        this.startStep(-1);
+      }
+    });
+
+    const nextArrow = document.createElement('button');
+    nextArrow.type = 'button';
+    nextArrow.className = 'world-map-node-arrow world-map-node-arrow--right';
+    nextArrow.setAttribute('aria-label', 'Avançar para a próxima fase');
+    nextArrow.innerHTML = `
+      <svg viewBox="0 0 16 16" width="100%" height="100%" shape-rendering="crispEdges" aria-hidden="true">
+        <polygon points="3,2 13,8 3,14" fill="#f6b94e" stroke="#090a10" stroke-width="2" stroke-linejoin="miter"/>
+      </svg>
+    `;
+    nextArrow.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!this.isMoving && !this.menuOpen && !this.isTransitioning) {
+        this.startStep(1);
+      }
+    });
+
+    nodeArrows.append(prevArrow, nextArrow);
+    stage.appendChild(nodeArrows);
+    this.nodeArrowsEl = nodeArrows;
+    this.prevArrowEl = prevArrow;
+    this.nextArrowEl = nextArrow;
 
     // Controles e rótulo presos dentro dos limites exatos do mapa (16:9)
     const controls = document.createElement('div');
@@ -913,6 +968,44 @@ export class WorldMapScene extends Phaser.Scene {
         this.actionBtnEl.textContent = playable.label;
       }
     }
+    this.updateNodeArrows();
+  }
+
+  updateNodeArrows() {
+    if (!this.nodeArrowsEl || !this.prevArrowEl || !this.nextArrowEl) {
+      return;
+    }
+    if (this.isMoving || this.isTransitioning || this.menuOpen) {
+      this.nodeArrowsEl.hidden = true;
+      return;
+    }
+    const completed = this.saveState?.completedStages || {};
+    const devMode = Boolean(this.globalPlayerState?.devMode);
+    const canGoPrev =
+      getNextUnlockedNodeIndex(this.currentNode, -1, completed, { devMode }) !==
+      this.currentNode;
+    const canGoNext =
+      getNextUnlockedNodeIndex(this.currentNode, 1, completed, { devMode }) !==
+      this.currentNode;
+
+    if (!canGoPrev && !canGoNext) {
+      this.nodeArrowsEl.hidden = true;
+      return;
+    }
+
+    const pt = getTrailNodePosition(this.currentNode);
+    this.nodeArrowsEl.style.left = `${pt.x * 100}%`;
+    this.nodeArrowsEl.style.top = `${pt.y * 100}%`;
+    this.nodeArrowsEl.classList.toggle(
+      'world-map-node-arrows--comfort',
+      Boolean(this.prefs?.confortoVisual)
+    );
+    this.nodeArrowsEl.hidden = false;
+
+    this.prevArrowEl.style.visibility = canGoPrev ? 'visible' : 'hidden';
+    this.prevArrowEl.style.pointerEvents = canGoPrev ? 'auto' : 'none';
+    this.nextArrowEl.style.visibility = canGoNext ? 'visible' : 'hidden';
+    this.nextArrowEl.style.pointerEvents = canGoNext ? 'auto' : 'none';
   }
 
   placeMarker(normPos) {

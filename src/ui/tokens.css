@@ -708,6 +708,49 @@ html.mp-black-stage-active {
   background-color: var(--color-mundo-1);
 }
 
+@keyframes mpMapArrowBobLeft {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-3px);
+  }
+}
+
+@keyframes mpMapArrowBobRight {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+.world-map-node-arrow {
+  width: clamp(14px, 2.2vw, 22px);
+  height: clamp(14px, 2.2vw, 22px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.75));
+}
+
+.world-map-node-arrow--left {
+  animation: mpMapArrowBobLeft 900ms ease-in-out infinite;
+}
+
+.world-map-node-arrow--right {
+  animation: mpMapArrowBobRight 900ms ease-in-out infinite;
+}
+
+.world-map-node-arrows--comfort .world-map-node-arrow {
+  animation: none;
+}
+
 .pause-help-card {
   display: flex;
   flex-direction: column;
