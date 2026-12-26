@@ -10,6 +10,10 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - **Carregamento inicial enxuto e pré-carregamento em segundo plano:** a abertura inicial carrega apenas o essencial da Tela de Start e a imagem do Mapa dos mundos, enquanto as fases (Fase 0, Mundo 1 e Mundo 2) são baixadas em segundo plano durante a abertura, os diálogos, a cena do computador e a navegação no mapa, com priorização imediata caso o jogador entre direto em uma fase ainda não baixada.
 - **Barra discreta de progresso na borda inferior:** acompanha o download em segundo plano (`Preparando modo offline… XX%` → `Pronto para jogar offline ✓`) sem bloquear cliques, toques ou diálogos, respeitando o modo de conforto visual, pausando e retomando sozinha em quedas de conexão e desaparecendo após concluída.
 
+### Alterado
+
+- **Menu vertical de pausa por assunto:** a tela de pausa foi redesenhada em coluna vertical limpa com ações rápidas no topo (**Retomar**, **Reiniciar fase** e **Voltar ao mapa**, exibidas apenas quando aplicáveis à cena) e submenus dedicados (**Áudio e Visual**, **Controles e Ajuda**, **Progresso** com ações de reinício protegidas por confirmação, e **Créditos**), com retorno por nível via `Esc`, `Backspace`, botão `B` do controle ou **← Voltar**.
+
 ## [1.4.0] - 2026-12-26
 
 ### Adicionado
