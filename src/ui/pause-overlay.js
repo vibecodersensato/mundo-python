@@ -1,7 +1,18 @@
+import {
+  closePauseSubmenu,
+  createPauseMenuState,
+  getMainMenuItems,
+  getProgressMenuItems,
+  openPauseSubmenu,
+  PAUSE_VIEWS,
+  resetPauseMenuState,
+  SUBMENU_TITLES
+} from '../logic/pause-menu.js';
+
 const REASON_COPY = Object.freeze({
   manual: {
     title: 'Jogo pausado',
-    message: 'A ação e o cronômetro estão congelados. Retome quando estiver pronto.'
+    message: 'A ação e o cronômetro estão congelados.'
   },
   blur: {
     title: 'Pausado automaticamente',
@@ -9,13 +20,11 @@ const REASON_COPY = Object.freeze({
   },
   'gamepad-disconnect': {
     title: 'Joystick desconectado',
-    message:
-      'O controle foi desconectado durante a fase. Reconecte-o ou retome usando teclado ou toque.'
+    message: 'Reconecte o controle ou retome usando teclado ou toque.'
   },
   portrait: {
-    title: 'Vire o aparelho para a horizontal',
-    message:
-      'Para enxergar bem toda a fase, gire o celular para o modo paisagem e retome a partida.'
+    title: 'Vire para a horizontal',
+    message: 'Gire o celular para o modo paisagem para continuar a partida.'
   }
 });
 
@@ -47,8 +56,13 @@ export class PauseOverlay {
     if (existing) {
       existing.remove();
     }
+    const existingConfirm = document.getElementById('pause-confirm-overlay');
+    if (existingConfirm) {
+      existingConfirm.remove();
+    }
 
     this.onResume = onResume;
+    this.onRestart = onRestart;
     this.onResetStageProgress = onResetStageProgress;
     this.onResetAllProgress = onResetAllProgress;
     this.onToggleComfort = onToggleComfort;
@@ -56,8 +70,20 @@ export class PauseOverlay {
     this.onChangeVolumes = onChangeVolumes;
     this.onOpenCredits = onOpenCredits;
     this.onOpenMap = onOpenMap;
+
+    this.capabilities = {
+      canRestart: typeof onRestart === 'function',
+      canOpenMap: typeof onOpenMap === 'function',
+      canResetStage: typeof onResetStageProgress === 'function',
+      canResetAll: typeof onResetAllProgress === 'function',
+      canOpenCredits: typeof onOpenCredits === 'function'
+    };
+
+    this.menuState = createPauseMenuState();
+    this.currentReason = 'manual';
     this.sizeButtons = [];
     this.posButtons = [];
+    this.mainButtonsById = new Map();
     this.pendingConfirm = null;
     this.isMenuVisible = false;
     this.navRafId = null;
@@ -70,40 +96,198 @@ export class PauseOverlay {
     this.backdrop.hidden = true;
 
     this.dialog = document.createElement('section');
-    this.dialog.className = 'modal-dialog';
+    this.dialog.className = 'modal-dialog pause-dialog';
     this.dialog.setAttribute('role', 'dialog');
     this.dialog.setAttribute('aria-modal', 'true');
     this.dialog.setAttribute('aria-labelledby', 'pause-overlay-title');
+
+    const header = document.createElement('div');
+    header.className = 'pause-dialog__header';
 
     this.titleEl = document.createElement('h2');
     this.titleEl.id = 'pause-overlay-title';
     this.titleEl.className = 'modal-dialog__title';
 
     this.messageEl = document.createElement('p');
-    this.messageEl.className = 'modal-dialog__message';
+    this.messageEl.className = 'pause-dialog__subtitle';
 
-    const prefsSection = document.createElement('div');
-    prefsSection.className = 'modal-dialog__section';
+    header.append(this.titleEl, this.messageEl);
 
+    this.mainViewEl = this.buildMainView();
+    this.audioVisualViewEl = this.buildAudioVisualView();
+    this.controlsHelpViewEl = this.buildControlsHelpView();
+    this.progressViewEl = this.buildProgressView();
+
+    this.dialog.append(
+      header,
+      this.mainViewEl,
+      this.audioVisualViewEl,
+      this.controlsHelpViewEl,
+      this.progressViewEl
+    );
+    this.backdrop.appendChild(this.dialog);
+
+    this.confirmBackdrop = this.buildConfirmModal();
+
+    const root = document.getElementById('app') || document.body;
+    root.appendChild(this.backdrop);
+    root.appendChild(this.confirmBackdrop);
+
+    this.syncActiveView();
+  }
+
+  createMenuButton({ id, label, kind = 'action', onClick }) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.menuId = id;
+    btn.className = 'pause-menu__btn';
+    if (kind === 'primary') {
+      btn.classList.add('pause-menu__btn--primary');
+    } else if (kind === 'danger') {
+      btn.classList.add('pause-menu__btn--danger', 'pause-menu__btn--center');
+    } else if (kind === 'back') {
+      btn.classList.add('pause-menu__btn--back');
+    } else if (kind !== 'submenu') {
+      btn.classList.add('pause-menu__btn--center');
+    }
+
+    const textSpan = document.createElement('span');
+    textSpan.textContent = label;
+    btn.appendChild(textSpan);
+
+    if (kind === 'submenu') {
+      const chevron = document.createElement('span');
+      chevron.className = 'pause-menu__chevron';
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.textContent = '▸';
+      btn.appendChild(chevron);
+    }
+
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  buildMainView() {
+    const list = document.createElement('div');
+    list.className = 'pause-menu__list';
+
+    const items = getMainMenuItems(this.capabilities);
+    for (const item of items) {
+      const btn = this.createMenuButton({
+        id: item.id,
+        label: item.label,
+        kind: item.kind,
+        onClick: () => this.handleMainItemClick(item.id)
+      });
+      this.mainButtonsById.set(item.id, btn);
+      list.appendChild(btn);
+    }
+
+    this.resumeBtn = this.mainButtonsById.get('resume') || null;
+    this.restartBtn = this.mainButtonsById.get('restart') || null;
+    this.mapBtn = this.mainButtonsById.get('map') || null;
+    this.creditsBtn = this.mainButtonsById.get('credits') || null;
+    return list;
+  }
+
+  buildAudioVisualView() {
+    const panel = document.createElement('div');
+    panel.className = 'pause-submenu__panel';
+    panel.hidden = true;
+
+    const musicGroup = document.createElement('div');
+    musicGroup.className = 'pause-submenu__group';
+    const musicRow = document.createElement('div');
+    musicRow.className = 'pause-slider-row';
+    const musicLabel = document.createElement('label');
+    musicLabel.className = 'modal-dialog__label';
+    musicLabel.textContent = 'Volume da música';
+    musicLabel.htmlFor = 'pause-music-slider';
+    this.musicValueEl = document.createElement('span');
+    this.musicValueEl.className = 'pause-slider-value';
+    this.musicValueEl.textContent = '100%';
+    musicRow.append(musicLabel, this.musicValueEl);
+
+    this.musicSlider = document.createElement('input');
+    this.musicSlider.id = 'pause-music-slider';
+    this.musicSlider.type = 'range';
+    this.musicSlider.min = '0';
+    this.musicSlider.max = '1';
+    this.musicSlider.step = '0.1';
+    this.musicSlider.style.width = '100%';
+    this.musicSlider.addEventListener('input', () => {
+      const val = Number(this.musicSlider.value);
+      this.musicValueEl.textContent = `${Math.round(val * 100)}%`;
+      if (typeof this.onChangeVolumes === 'function') {
+        this.onChangeVolumes({ volumeMusica: val });
+      }
+    });
+    musicGroup.append(musicRow, this.musicSlider);
+
+    const sfxGroup = document.createElement('div');
+    sfxGroup.className = 'pause-submenu__group';
+    const sfxRow = document.createElement('div');
+    sfxRow.className = 'pause-slider-row';
+    const sfxLabel = document.createElement('label');
+    sfxLabel.className = 'modal-dialog__label';
+    sfxLabel.textContent = 'Volume dos efeitos';
+    sfxLabel.htmlFor = 'pause-sfx-slider';
+    this.sfxValueEl = document.createElement('span');
+    this.sfxValueEl.className = 'pause-slider-value';
+    this.sfxValueEl.textContent = '100%';
+    sfxRow.append(sfxLabel, this.sfxValueEl);
+
+    this.sfxSlider = document.createElement('input');
+    this.sfxSlider.id = 'pause-sfx-slider';
+    this.sfxSlider.type = 'range';
+    this.sfxSlider.min = '0';
+    this.sfxSlider.max = '1';
+    this.sfxSlider.step = '0.1';
+    this.sfxSlider.style.width = '100%';
+    this.sfxSlider.addEventListener('input', () => {
+      const val = Number(this.sfxSlider.value);
+      this.sfxValueEl.textContent = `${Math.round(val * 100)}%`;
+      if (typeof this.onChangeVolumes === 'function') {
+        this.onChangeVolumes({ volumeEfeitos: val });
+      }
+    });
+    sfxGroup.append(sfxRow, this.sfxSlider);
+
+    const comfortGroup = document.createElement('div');
+    comfortGroup.className = 'pause-submenu__group';
     const comfortLabel = document.createElement('span');
     comfortLabel.className = 'modal-dialog__label';
     comfortLabel.textContent = 'Conforto visual';
-
     this.comfortBtn = document.createElement('button');
     this.comfortBtn.type = 'button';
     this.comfortBtn.className = 'button-chip';
+    this.comfortBtn.style.width = '100%';
     this.comfortBtn.setAttribute('aria-pressed', 'false');
     this.comfortBtn.addEventListener('click', () => {
       if (typeof this.onToggleComfort === 'function') {
         this.onToggleComfort();
       }
     });
+    comfortGroup.append(comfortLabel, this.comfortBtn);
+
+    const backBtn = this.createMenuButton({
+      id: 'back-audio-visual',
+      label: '← Voltar',
+      kind: 'back',
+      onClick: () => this.goBack()
+    });
+
+    panel.append(musicGroup, sfxGroup, comfortGroup, backBtn);
+    return panel;
+  }
+
+  buildControlsHelpView() {
+    const panel = document.createElement('div');
+    panel.className = 'pause-submenu__panel';
+    panel.hidden = true;
 
     this.touchControlsSection = document.createElement('div');
-    this.touchControlsSection.className = 'modal-dialog__section';
-    this.touchControlsSection.style.padding = '0';
-    this.touchControlsSection.style.border = 'none';
-    this.touchControlsSection.style.margin = '0';
+    this.touchControlsSection.className = 'pause-submenu__group';
 
     const sizeLabel = document.createElement('span');
     sizeLabel.className = 'modal-dialog__label';
@@ -149,163 +333,100 @@ export class PauseOverlay {
 
     this.touchControlsSection.append(sizeLabel, sizeRow, posLabel, posRow);
 
-    this.controlInfoLabel = document.createElement('span');
-    this.controlInfoLabel.className = 'modal-dialog__label';
-    this.controlInfoText = document.createElement('p');
-    this.controlInfoText.className = 'modal-dialog__message';
-    this.controlInfoText.style.margin = '0';
-    this.controlInfoSection = document.createElement('div');
-    this.controlInfoSection.append(this.controlInfoLabel, this.controlInfoText);
-
-    const musicLabel = document.createElement('label');
-    musicLabel.className = 'modal-dialog__label';
-    musicLabel.textContent = 'Volume da música';
-    this.musicSlider = document.createElement('input');
-    this.musicSlider.type = 'range';
-    this.musicSlider.min = '0';
-    this.musicSlider.max = '1';
-    this.musicSlider.step = '0.1';
-    this.musicSlider.style.width = '100%';
-    this.musicSlider.addEventListener('input', () => {
-      if (typeof this.onChangeVolumes === 'function') {
-        this.onChangeVolumes({ volumeMusica: Number(this.musicSlider.value) });
-      }
-    });
-
-    const sfxLabel = document.createElement('label');
-    sfxLabel.className = 'modal-dialog__label';
-    sfxLabel.textContent = 'Volume dos efeitos';
-    this.sfxSlider = document.createElement('input');
-    this.sfxSlider.type = 'range';
-    this.sfxSlider.min = '0';
-    this.sfxSlider.max = '1';
-    this.sfxSlider.step = '0.1';
-    this.sfxSlider.style.width = '100%';
-    this.sfxSlider.addEventListener('input', () => {
-      if (typeof this.onChangeVolumes === 'function') {
-        this.onChangeVolumes({ volumeEfeitos: Number(this.sfxSlider.value) });
-      }
-    });
-
-    prefsSection.append(
-      comfortLabel,
-      this.comfortBtn,
-      this.touchControlsSection,
-      this.controlInfoSection,
-      musicLabel,
-      this.musicSlider,
-      sfxLabel,
-      this.sfxSlider
-    );
-
-    const actions = document.createElement('div');
-    actions.className = 'modal-dialog__actions';
-
-    this.resumeBtn = document.createElement('button');
-    this.resumeBtn.type = 'button';
-    this.resumeBtn.className = 'button-primary';
-    this.resumeBtn.textContent = 'Retomar';
-    this.resumeBtn.addEventListener('click', () => {
-      if (typeof onResume === 'function') {
-        onResume();
-      }
-    });
-
-    this.restartBtn = document.createElement('button');
-    this.restartBtn.type = 'button';
-    this.restartBtn.className = 'button-secondary';
-    this.restartBtn.textContent = 'Reiniciar fase';
-    this.restartBtn.addEventListener('click', () => {
-      if (typeof onRestart === 'function') {
-        onRestart();
-      }
-    });
-
-    this.resetStageBtn = document.createElement('button');
-    this.resetStageBtn.type = 'button';
-    this.resetStageBtn.className = 'button-secondary';
-    this.resetStageBtn.textContent = 'Zerar Fase';
-    this.resetStageBtn.addEventListener('click', () => {
-      this.showConfirm('stage');
-    });
-
-    this.resetAllBtn = document.createElement('button');
-    this.resetAllBtn.type = 'button';
-    this.resetAllBtn.className = 'button-secondary';
-    this.resetAllBtn.textContent = 'Zerar Tudo';
-    this.resetAllBtn.addEventListener('click', () => {
-      this.showConfirm('all');
-    });
-
-    this.prefsSection = prefsSection;
-
-    this.helpSection = document.createElement('div');
-    this.helpSection.className = 'modal-dialog__section';
-    this.helpSection.hidden = true;
-    const helpEntries = [
-      ['Teclado', 'AD/Setas mover · Shift correr · Espaço pular · X lançar tecla · V conforto · Esc pausar.'],
-      ['Toque', 'Use os botões na tela. Ajuste tamanho e altura na pausa quando estiver no modo toque.'],
-      ['Joystick', 'Analógico/D-pad mover · A/B pular · X/Y lançar tecla · Start pausar.'],
-      ['Itens', 'Café: velocidade extra · Crachá: proteção de 1 golpe · Teclado: munição · Pendrive: 3 por fase.']
+    this.helpCards = {};
+    const cards = [
+      [
+        'keyboard',
+        'Teclado',
+        'Setas ou A/D mover · Shift correr · Espaço pular · X lançar tecla · V conforto · Esc pausar.'
+      ],
+      [
+        'gamepad',
+        'Joystick',
+        'Analógico/D-pad mover · A/B pular · X/Y lançar tecla · Start pausar.'
+      ],
+      [
+        'items',
+        'Itens',
+        'Café: velocidade extra · Crachá: proteção de 1 golpe · Teclado: teclas lançáveis · Pendrive: 3 por fase.'
+      ]
     ];
-    for (const [label, text] of helpEntries) {
-      const lbl = document.createElement('span');
-      lbl.className = 'modal-dialog__label';
-      lbl.textContent = label;
-      const p = document.createElement('p');
-      p.className = 'modal-dialog__message';
-      p.style.margin = '0';
-      p.textContent = text;
-      this.helpSection.append(lbl, p);
+
+    panel.appendChild(this.touchControlsSection);
+    for (const [id, title, text] of cards) {
+      const card = document.createElement('div');
+      card.className = 'pause-help-card';
+      const titleEl = document.createElement('span');
+      titleEl.className = 'pause-help-card__title';
+      titleEl.textContent = title;
+      const textEl = document.createElement('p');
+      textEl.className = 'pause-help-card__text';
+      textEl.textContent = text;
+      card.append(titleEl, textEl);
+      this.helpCards[id] = card;
+      panel.appendChild(card);
     }
-    this.helpBackBtn = document.createElement('button');
-    this.helpBackBtn.type = 'button';
-    this.helpBackBtn.className = 'button-primary';
-    this.helpBackBtn.textContent = 'Voltar';
-    this.helpBackBtn.addEventListener('click', () => {
-      this.hideHelp();
-    });
-    const helpActions = document.createElement('div');
-    helpActions.className = 'modal-dialog__actions';
-    helpActions.appendChild(this.helpBackBtn);
-    this.helpSection.appendChild(helpActions);
 
-    this.creditsBtn = document.createElement('button');
-    this.creditsBtn.type = 'button';
-    this.creditsBtn.className = 'button-secondary';
-    this.creditsBtn.textContent = 'Créditos';
-    this.creditsBtn.addEventListener('click', () => {
-      if (typeof this.onOpenCredits === 'function') {
-        this.onOpenCredits();
+    const backBtn = this.createMenuButton({
+      id: 'back-controls-help',
+      label: '← Voltar',
+      kind: 'back',
+      onClick: () => this.goBack()
+    });
+    panel.appendChild(backBtn);
+    return panel;
+  }
+
+  buildProgressView() {
+    const panel = document.createElement('div');
+    panel.className = 'pause-submenu__panel';
+    panel.hidden = true;
+
+    const note = document.createElement('p');
+    note.className = 'pause-dialog__subtitle';
+    note.textContent = 'Estas ações apagam progresso salvo e pedem confirmação antes de continuar.';
+    panel.appendChild(note);
+
+    const list = document.createElement('div');
+    list.className = 'pause-menu__list';
+
+    const items = getProgressMenuItems(this.capabilities);
+    for (const item of items) {
+      const btn = this.createMenuButton({
+        id: item.id,
+        label: item.label,
+        kind: item.kind,
+        onClick: () => this.showConfirm(item.id === 'reset-all' ? 'all' : 'stage')
+      });
+      if (item.id === 'reset-stage') {
+        this.resetStageBtn = btn;
+      } else if (item.id === 'reset-all') {
+        this.resetAllBtn = btn;
       }
-    });
+      list.appendChild(btn);
+    }
 
-    this.helpBtn = document.createElement('button');
-    this.helpBtn.type = 'button';
-    this.helpBtn.className = 'button-secondary';
-    this.helpBtn.textContent = 'Ajuda';
-    this.helpBtn.addEventListener('click', () => {
-      this.showHelp();
+    const backBtn = this.createMenuButton({
+      id: 'back-progress',
+      label: '← Voltar',
+      kind: 'back',
+      onClick: () => this.goBack()
     });
+    list.appendChild(backBtn);
 
-    this.mapBtn = document.createElement('button');
-    this.mapBtn.type = 'button';
-    this.mapBtn.className = 'button-secondary';
-    this.mapBtn.textContent = 'Mapa';
-    this.mapBtn.addEventListener('click', () => {
-      if (typeof this.onOpenMap === 'function') {
-        this.onOpenMap();
-      }
-    });
+    panel.appendChild(list);
+    return panel;
+  }
 
-    this.confirmBackdrop = document.createElement('div');
-    this.confirmBackdrop.id = 'pause-confirm-overlay';
-    this.confirmBackdrop.className = 'modal-backdrop';
-    this.confirmBackdrop.style.zIndex = '1002';
-    this.confirmBackdrop.hidden = true;
+  buildConfirmModal() {
+    const backdrop = document.createElement('div');
+    backdrop.id = 'pause-confirm-overlay';
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.zIndex = '1002';
+    backdrop.hidden = true;
 
     const confirmDialog = document.createElement('section');
-    confirmDialog.className = 'modal-dialog';
+    confirmDialog.className = 'modal-dialog pause-dialog';
     confirmDialog.setAttribute('role', 'alertdialog');
     confirmDialog.setAttribute('aria-modal', 'true');
     confirmDialog.setAttribute('aria-labelledby', 'pause-confirm-title');
@@ -315,90 +436,132 @@ export class PauseOverlay {
     this.confirmTitle.className = 'modal-dialog__title';
 
     this.confirmText = document.createElement('p');
-    this.confirmText.className = 'modal-dialog__message';
-    this.confirmText.style.margin = '0';
+    this.confirmText.className = 'pause-dialog__subtitle';
 
     const confirmActions = document.createElement('div');
-    confirmActions.className = 'modal-dialog__actions';
+    confirmActions.className = 'pause-menu__list';
 
-    this.confirmOkBtn = document.createElement('button');
-    this.confirmOkBtn.type = 'button';
-    this.confirmOkBtn.className = 'button-primary';
-    this.confirmOkBtn.textContent = 'Confirmar';
-    this.confirmOkBtn.addEventListener('click', () => {
-      const target = this.pendingConfirm;
-      this.hideConfirm();
-      if (target === 'stage' && typeof this.onResetStageProgress === 'function') {
-        this.onResetStageProgress();
-      } else if (target === 'all' && typeof this.onResetAllProgress === 'function') {
-        this.onResetAllProgress();
+    this.confirmOkBtn = this.createMenuButton({
+      id: 'confirm-ok',
+      label: 'Confirmar',
+      kind: 'danger',
+      onClick: () => {
+        const target = this.pendingConfirm;
+        this.hideConfirm();
+        if (target === 'stage' && typeof this.onResetStageProgress === 'function') {
+          this.onResetStageProgress();
+        } else if (target === 'all' && typeof this.onResetAllProgress === 'function') {
+          this.onResetAllProgress();
+        }
       }
     });
 
-    this.confirmCancelBtn = document.createElement('button');
-    this.confirmCancelBtn.type = 'button';
-    this.confirmCancelBtn.className = 'button-secondary';
-    this.confirmCancelBtn.textContent = 'Cancelar';
-    this.confirmCancelBtn.addEventListener('click', () => {
-      this.hideConfirm();
+    this.confirmCancelBtn = this.createMenuButton({
+      id: 'confirm-cancel',
+      label: 'Cancelar',
+      kind: 'back',
+      onClick: () => {
+        this.hideConfirm();
+        this.focusFirstVisibleItem();
+      }
     });
 
     confirmActions.append(this.confirmOkBtn, this.confirmCancelBtn);
     confirmDialog.append(this.confirmTitle, this.confirmText, confirmActions);
-    this.confirmBackdrop.appendChild(confirmDialog);
-
-    this.actionsEl = actions;
-    actions.append(
-      this.resumeBtn,
-      this.restartBtn,
-      this.mapBtn,
-      this.helpBtn,
-      this.resetStageBtn,
-      this.resetAllBtn,
-      this.creditsBtn
-    );
-    this.dialog.append(
-      this.titleEl,
-      this.messageEl,
-      prefsSection,
-      this.helpSection,
-      actions
-    );
-    this.backdrop.appendChild(this.dialog);
-
-    const root = document.getElementById('app') || document.body;
-    root.appendChild(this.backdrop);
-    root.appendChild(this.confirmBackdrop);
+    backdrop.appendChild(confirmDialog);
+    return backdrop;
   }
 
-  showHelp() {
+  handleMainItemClick(id) {
+    if (id === 'resume') {
+      if (typeof this.onResume === 'function' && !this.resumeBtn?.disabled) {
+        this.onResume();
+      }
+      return;
+    }
+    if (id === 'restart') {
+      if (typeof this.onRestart === 'function') {
+        this.onRestart();
+      }
+      return;
+    }
+    if (id === 'map') {
+      if (typeof this.onOpenMap === 'function') {
+        this.onOpenMap();
+      }
+      return;
+    }
+    if (id === 'credits') {
+      if (typeof this.onOpenCredits === 'function') {
+        this.onOpenCredits();
+      }
+      return;
+    }
+    if (
+      id === PAUSE_VIEWS.audioVisual ||
+      id === PAUSE_VIEWS.controlsHelp ||
+      id === PAUSE_VIEWS.progress
+    ) {
+      this.openSubmenu(id);
+    }
+  }
+
+  openSubmenu(view) {
     this.hideConfirm();
-    this.prefsSection.hidden = true;
-    this.actionsEl.hidden = true;
-    this.helpSection.hidden = false;
-    this.helpBackBtn.focus();
+    this.menuState = openPauseSubmenu(this.menuState, view, view);
+    this.syncActiveView();
+    this.focusFirstVisibleItem();
   }
 
-  hideHelp() {
-    if (this.helpSection) {
-      this.helpSection.hidden = true;
+  goBack() {
+    if (this.confirmBackdrop && !this.confirmBackdrop.hidden) {
+      this.hideConfirm();
+      this.focusFirstVisibleItem();
+      return;
     }
-    if (this.prefsSection) {
-      this.prefsSection.hidden = false;
+    const result = closePauseSubmenu(this.menuState);
+    this.menuState = result.state;
+    if (result.shouldResume) {
+      if (typeof this.onResume === 'function' && !this.resumeBtn?.disabled) {
+        this.onResume();
+      }
+      return;
     }
-    if (this.actionsEl) {
-      this.actionsEl.hidden = false;
+    this.syncActiveView();
+    const triggerBtn = result.focusTarget ? this.mainButtonsById.get(result.focusTarget) : null;
+    if (triggerBtn && !triggerBtn.disabled) {
+      triggerBtn.focus();
+    } else {
+      this.focusFirstVisibleItem();
+    }
+  }
+
+  syncActiveView() {
+    const view = this.menuState.view;
+    this.mainViewEl.hidden = view !== PAUSE_VIEWS.main;
+    this.audioVisualViewEl.hidden = view !== PAUSE_VIEWS.audioVisual;
+    this.controlsHelpViewEl.hidden = view !== PAUSE_VIEWS.controlsHelp;
+    this.progressViewEl.hidden = view !== PAUSE_VIEWS.progress;
+
+    if (view === PAUSE_VIEWS.main) {
+      const copy = REASON_COPY[this.currentReason] || REASON_COPY.manual;
+      this.titleEl.textContent = copy.title;
+      this.messageEl.textContent = copy.message;
+      this.messageEl.hidden = false;
+    } else {
+      this.titleEl.textContent = SUBMENU_TITLES[view] || 'Opções';
+      this.messageEl.textContent = '';
+      this.messageEl.hidden = true;
     }
   }
 
   showConfirm(kind) {
-    this.hideHelp();
     this.pendingConfirm = kind;
-    this.confirmTitle.textContent = kind === 'all' ? 'Zerar Tudo?' : 'Zerar Fase?';
+    this.confirmTitle.textContent = kind === 'all' ? 'Zerar tudo?' : 'Zerar fase?';
     this.confirmText.textContent =
       kind === 'all'
-        ? 'Tem certeza? Isso apaga todo o progresso salvo e reinicia o jogo do início absoluto.'
-        : 'Tem certeza? Isso limpa tudo o que foi pego nesta fase e reinicia do começo.';
+        ? 'Isso apaga todo o progresso salvo e volta para a tela inicial do jogo.'
+        : 'Isso limpa o progresso desta fase e recomeça do início.';
     this.confirmBackdrop.hidden = false;
     this.confirmCancelBtn.focus();
   }
@@ -407,6 +570,13 @@ export class PauseOverlay {
     this.pendingConfirm = null;
     if (this.confirmBackdrop) {
       this.confirmBackdrop.hidden = true;
+    }
+  }
+
+  focusFirstVisibleItem() {
+    const items = this.getFocusableItems();
+    if (items[0]) {
+      items[0].focus();
     }
   }
 
@@ -422,18 +592,22 @@ export class PauseOverlay {
       this.isMenuVisible = false;
       this.stopNavListeners();
       this.hideConfirm();
-      this.hideHelp();
+      this.menuState = resetPauseMenuState();
+      this.syncActiveView();
       return;
     }
 
     const wasVisible = this.isMenuVisible;
     this.isMenuVisible = true;
+    this.currentReason = reason;
+    if (!wasVisible) {
+      this.menuState = resetPauseMenuState();
+    }
     this.startNavListeners();
 
-    const copy = REASON_COPY[reason] || REASON_COPY.manual;
-    this.titleEl.textContent = copy.title;
-    this.messageEl.textContent = copy.message;
-    this.resumeBtn.disabled = !canResume;
+    if (this.resumeBtn) {
+      this.resumeBtn.disabled = !canResume;
+    }
 
     const comfortOn = Boolean(prefs.confortoVisual);
     this.comfortBtn.setAttribute('aria-pressed', String(comfortOn));
@@ -443,17 +617,11 @@ export class PauseOverlay {
 
     const isTouch = controlMode === 'touch';
     this.touchControlsSection.hidden = !isTouch;
-    this.controlInfoSection.hidden = isTouch;
-    if (!isTouch) {
-      if (controlMode === 'gamepad') {
-        this.controlInfoLabel.textContent = 'Modo atual: Joystick';
-        this.controlInfoText.textContent =
-          'Analógico/D-pad mover · A/B pular · X/Y lançar tecla · Start pausar.';
-      } else {
-        this.controlInfoLabel.textContent = 'Modo atual: Teclado';
-        this.controlInfoText.textContent =
-          'AD/Setas mover · Shift correr · Espaço pular · X lançar tecla · V conforto · Esc pausar.';
-      }
+    if (this.helpCards.keyboard) {
+      this.helpCards.keyboard.classList.toggle('is-active', controlMode === 'keyboard');
+    }
+    if (this.helpCards.gamepad) {
+      this.helpCards.gamepad.classList.toggle('is-active', controlMode === 'gamepad');
     }
 
     const tamanho = prefs.toqueTamanho || 'medio';
@@ -468,17 +636,20 @@ export class PauseOverlay {
 
     if (this.musicSlider && typeof prefs.volumeMusica === 'number') {
       this.musicSlider.value = String(prefs.volumeMusica);
+      this.musicValueEl.textContent = `${Math.round(prefs.volumeMusica * 100)}%`;
     }
     if (this.sfxSlider && typeof prefs.volumeEfeitos === 'number') {
       this.sfxSlider.value = String(prefs.volumeEfeitos);
+      this.sfxValueEl.textContent = `${Math.round(prefs.volumeEfeitos * 100)}%`;
     }
 
-    if (!wasVisible && !this.resumeBtn.disabled) {
-      this.resumeBtn.focus();
-    } else if (!wasVisible) {
-      const items = this.getFocusableItems();
-      if (items[0]) {
-        items[0].focus();
+    this.syncActiveView();
+
+    if (!wasVisible) {
+      if (this.resumeBtn && !this.resumeBtn.disabled) {
+        this.resumeBtn.focus();
+      } else {
+        this.focusFirstVisibleItem();
       }
     }
   }
@@ -541,27 +712,22 @@ export class PauseOverlay {
     }
   }
 
-  handleCancelOrBack() {
-    if (this.confirmBackdrop && !this.confirmBackdrop.hidden) {
-      this.hideConfirm();
-      this.resumeBtn?.focus();
-      return;
-    }
-    if (this.helpSection && !this.helpSection.hidden) {
-      this.hideHelp();
-      this.helpBtn?.focus();
-      return;
-    }
-    if (typeof this.onResume === 'function' && !this.resumeBtn?.disabled) {
-      this.onResume();
-    }
-  }
-
   handleKeyNav(event) {
     if (!this.isMenuVisible) {
       return;
     }
     const code = event.code || event.key;
+    if (code === 'Escape' || code === 'Backspace') {
+      const inSubmenuOrConfirm =
+        (this.confirmBackdrop && !this.confirmBackdrop.hidden) ||
+        this.menuState.view !== PAUSE_VIEWS.main;
+      if (inSubmenuOrConfirm) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.goBack();
+      }
+      return;
+    }
     if (code === 'ArrowDown' || code === 'KeyS') {
       event.preventDefault();
       this.moveFocus(1);
@@ -621,7 +787,7 @@ export class PauseOverlay {
     if (right && !this.prevPadNav.right && !this.adjustFocusedSlider(0.1)) this.moveFocus(1);
     if (left && !this.prevPadNav.left && !this.adjustFocusedSlider(-0.1)) this.moveFocus(-1);
     if (a && !this.prevPadNav.a) this.activateFocused();
-    if (b && !this.prevPadNav.b) this.handleCancelOrBack();
+    if (b && !this.prevPadNav.b) this.goBack();
 
     this.prevPadNav = { up, down, left, right, a, b };
     this.navRafId = requestAnimationFrame(() => this.pollGamepadNav());
@@ -631,10 +797,9 @@ export class PauseOverlay {
     if (typeof window === 'undefined') {
       return;
     }
-    window.removeEventListener('keydown', this.onKeyNav);
-    window.addEventListener('keydown', this.onKeyNav);
+    window.removeEventListener('keydown', this.onKeyNav, true);
+    window.addEventListener('keydown', this.onKeyNav, true);
     if (this.navRafId === null && typeof requestAnimationFrame === 'function') {
-      // Captura estado inicial para não disparar o mesmo botão que abriu o menu
       const pads =
         typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function'
           ? navigator.getGamepads() || []
@@ -653,7 +818,7 @@ export class PauseOverlay {
 
   stopNavListeners() {
     if (typeof window !== 'undefined') {
-      window.removeEventListener('keydown', this.onKeyNav);
+      window.removeEventListener('keydown', this.onKeyNav, true);
     }
     if (this.navRafId !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.navRafId);
