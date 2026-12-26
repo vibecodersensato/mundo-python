@@ -10,7 +10,7 @@ import {
 } from '../src/logic/pause-menu.js';
 
 describe('pause-menu', () => {
-  it('mantém o menu principal enxuto com no máximo 3 opções principais (sem rolagem)', () => {
+  it('mantém o menu principal enxuto com Retomar, Voltar ao mapa e submenus (sem rolagem)', () => {
     const fullStage = getMainMenuItems({
       canRestart: true,
       canOpenMap: true,
@@ -18,7 +18,7 @@ describe('pause-menu', () => {
       canResetAll: true,
       canOpenCredits: true
     });
-    expect(fullStage.map((i) => i.id)).toEqual(['resume', 'match', 'settings']);
+    expect(fullStage.map((i) => i.id)).toEqual(['resume', 'map', 'match', 'settings']);
 
     const minimal = getMainMenuItems({
       canRestart: false,
@@ -37,7 +37,7 @@ describe('pause-menu', () => {
         canResetStage: true,
         canResetAll: true
       }).map((i) => i.id)
-    ).toEqual(['restart', 'map', 'reset-stage', 'reset-all']);
+    ).toEqual(['restart', 'reset-stage', 'reset-all']);
 
     expect(
       getMatchMenuItems({
@@ -46,7 +46,7 @@ describe('pause-menu', () => {
         canResetStage: false,
         canResetAll: true
       }).map((i) => i.id)
-    ).toEqual(['map', 'reset-all']);
+    ).toEqual(['reset-all']);
   });
 
   it('organiza Configurações em subtelas temáticas curtas', () => {

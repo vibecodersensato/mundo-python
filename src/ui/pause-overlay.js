@@ -189,6 +189,7 @@ export class PauseOverlay {
     }
 
     this.resumeBtn = this.mainButtonsById.get('resume') || null;
+    this.mapBtn = this.mainButtonsById.get('map') || null;
     return list;
   }
 

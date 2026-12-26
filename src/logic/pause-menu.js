@@ -87,7 +87,11 @@ export function getMainMenuItems({
 } = {}) {
   const items = [{ id: 'resume', label: 'Retomar', kind: 'primary' }];
 
-  if (canRestart || canOpenMap || canResetStage || canResetAll) {
+  if (canOpenMap) {
+    items.push({ id: 'map', label: 'Voltar ao mapa', kind: 'action' });
+  }
+
+  if (canRestart || canResetStage || canResetAll) {
     items.push({ id: PAUSE_VIEWS.match, label: 'Partida', kind: 'submenu' });
   }
 
@@ -102,16 +106,12 @@ export function getMainMenuItems({
 
 export function getMatchMenuItems({
   canRestart = false,
-  canOpenMap = false,
   canResetStage = false,
   canResetAll = false
 } = {}) {
   const items = [];
   if (canRestart) {
     items.push({ id: 'restart', label: 'Reiniciar fase', kind: 'action' });
-  }
-  if (canOpenMap) {
-    items.push({ id: 'map', label: 'Voltar ao mapa', kind: 'action' });
   }
   if (canResetStage) {
     items.push({ id: 'reset-stage', label: 'Zerar fase', kind: 'danger' });
