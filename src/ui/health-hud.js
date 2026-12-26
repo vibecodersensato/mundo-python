@@ -138,51 +138,28 @@ export class HealthHud {
       .setVisible(false);
     this.elements.push(this.statusText);
 
-    // Tempo restante centralizado no topo em camada HTML fixa (zero tremor ao mover a câmera)
+    // Cronômetro regressivo unificado dentro da janela da fase, centralizado no topo
     this.timerOverlayEl = null;
     this.timerText = null;
-    if (this.showTimer) {
-      if (typeof document !== 'undefined') {
-        const staleTimer = document.getElementById('hud-timer-overlay');
-        if (staleTimer) {
-          staleTimer.remove();
-        }
-        const timerEl = document.createElement('div');
-        timerEl.id = 'hud-timer-overlay';
-        timerEl.textContent = '300';
-        timerEl.style.position = 'fixed';
-        timerEl.style.top = 'clamp(6px, 2.2vh, 18px)';
-        timerEl.style.left = '50%';
-        timerEl.style.transform = 'translate3d(-50%, 0, 0)';
-        timerEl.style.fontFamily = '"Press Start 2P", monospace';
-        timerEl.style.fontSize = 'clamp(10px, 2.6vh, 20px)';
-        timerEl.style.lineHeight = '1';
-        timerEl.style.color = '#f6b94e';
-        timerEl.style.textShadow =
-          '-2px 0 #181b27, 2px 0 #181b27, 0 -2px #181b27, 0 2px #181b27, 2px 2px #181b27';
-        timerEl.style.fontVariantNumeric = 'tabular-nums';
-        timerEl.style.letterSpacing = '1px';
-        timerEl.style.pointerEvents = 'none';
-        timerEl.style.userSelect = 'none';
-        timerEl.style.zIndex = '18';
-        timerEl.style.willChange = 'transform';
-        const root = document.getElementById('app') || document.body;
-        root.appendChild(timerEl);
-        this.timerOverlayEl = timerEl;
-      } else {
-        this.timerText = scene.add
-          .text(TIMER_X, TIMER_Y, '300', {
-            fontFamily: '"Press Start 2P", monospace',
-            fontSize: '8px',
-            color: '#f6b94e',
-            stroke: '#181b27',
-            strokeThickness: 3
-          })
-          .setOrigin(0.5, 0.5)
-          .setScrollFactor(0)
-          .setDepth(62);
-        this.elements.push(this.timerText);
+    if (typeof document !== 'undefined') {
+      const staleTimer = document.getElementById('hud-timer-overlay');
+      if (staleTimer) {
+        staleTimer.remove();
       }
+    }
+    if (this.showTimer) {
+      this.timerText = scene.add
+        .text(TIMER_X, TIMER_Y, '300', {
+          fontFamily: '"Press Start 2P", monospace',
+          fontSize: '8px',
+          color: '#f6b94e',
+          stroke: '#181b27',
+          strokeThickness: 3
+        })
+        .setOrigin(0.5, 0.5)
+        .setScrollFactor(0)
+        .setDepth(62);
+      this.elements.push(this.timerText);
     }
 
     // Canto superior direito: pontos, pendrives e botão de pausa
@@ -330,10 +307,7 @@ export class HealthHud {
 
     const formattedTime = String(wholeSeconds).padStart(3, '0');
     const timeColor = wholeSeconds <= 30 ? '#ff5449' : '#f6b94e';
-    if (this.timerOverlayEl) {
-      this.timerOverlayEl.textContent = formattedTime;
-      this.timerOverlayEl.style.color = timeColor;
-    } else if (this.timerText) {
+    if (this.timerText) {
       this.timerText.setText(formattedTime);
       this.timerText.setColor(timeColor);
     }
