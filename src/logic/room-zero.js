@@ -16,6 +16,25 @@ export const WAKEUP_DIALOGUE_LINES = Object.freeze([
   'Preciso voltar a estudar'
 ]);
 
+export const DOOR_BLOCKED_LINES = Object.freeze([
+  'Nada de sair, preciso estudar',
+  'Estudo em primeiro lugar',
+  'Preciso continuar meu curso de Python',
+  'O Python me espera',
+  'O pai Gafanhoto me chama',
+  'Obrigações primeiro, já pro PC!'
+]);
+
+export function nextDoorBlockedMessage(currentIndex = 0) {
+  const count = DOOR_BLOCKED_LINES.length;
+  const safeIdx =
+    Number.isInteger(currentIndex) && currentIndex >= 0 ? currentIndex % count : 0;
+  return {
+    text: DOOR_BLOCKED_LINES[safeIdx],
+    nextIndex: (safeIdx + 1) % count
+  };
+}
+
 export function createDialogueState(lines = WAKEUP_DIALOGUE_LINES) {
   const safeLines = Array.isArray(lines)
     ? lines.filter((line) => typeof line === 'string' && line.trim().length > 0)

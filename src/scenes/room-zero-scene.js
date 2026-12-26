@@ -17,6 +17,7 @@ import {
   getInteractHintMessage,
   HINT_DURATION_MS,
   HINT_IDLE_DELAY_MS,
+  nextDoorBlockedMessage,
   ROOM_ZERO_BOUNDS,
   ROOM_ZERO_INTERACTABLES,
   SOFA_HEAL_RATE_PER_SEC,
@@ -48,6 +49,8 @@ export class RoomZeroScene extends Phaser.Scene {
     this.activeInteractable = null;
     this.isSleepingOnSofa = false;
     this.pendingWakeupDialogue = this.startSleepingOnSofa;
+    this.doorBlockedUntilStudy = this.startSleepingOnSofa;
+    this.doorBlockedIndex = 0;
     this.dialogueState = null;
     this.dialogueGuardUntilMs = 0;
     this.lampOn = false;
@@ -64,6 +67,8 @@ export class RoomZeroScene extends Phaser.Scene {
     this.shouldFadeIn = false;
     this.startSleepingOnSofa = false;
     this.pendingWakeupDialogue = false;
+    this.doorBlockedUntilStudy = false;
+    this.doorBlockedIndex = 0;
     this.dialogueState = null;
     this.speechBubble = null;
     this.dialogueGuardUntilMs = 0;
@@ -97,6 +102,8 @@ export class RoomZeroScene extends Phaser.Scene {
     this.activeInteractable = null;
     this.isSleepingOnSofa = false;
     this.pendingWakeupDialogue = this.startSleepingOnSofa;
+    this.doorBlockedUntilStudy = this.startSleepingOnSofa;
+    this.doorBlockedIndex = 0;
     this.dialogueState = null;
     this.dialogueGuardUntilMs = 0;
     this.lampOn = false;
@@ -587,7 +594,12 @@ export class RoomZeroScene extends Phaser.Scene {
   }
 
   startWakeupDialogue() {
-    this.dialogueState = createDialogueState(WAKEUP_DIALOGUE_LINES);
+    this.startDialogueLines(WAKEUP_DIALOGUE_LINES, { showHintAfter: true });
+  }
+
+  startDialogueLines(lines, { showHintAfter = false } = {}) {
+    this.dialogueState = createDialogueState(lines);
+    this.dialogueShowHintAfter = Boolean(showHintAfter);
     if (!this.dialogueState.active || !this.speechBubble) {
       return;
     }
@@ -621,7 +633,10 @@ export class RoomZeroScene extends Phaser.Scene {
     if (res.finished) {
       this.speechBubble.hide();
       this.idleSinceInteractMs = 0;
-      this.showInteractHint(this.getInitialControlSource());
+      if (this.dialogueShowHintAfter) {
+        this.dialogueShowHintAfter = false;
+        this.showInteractHint(this.getInitialControlSource());
+      }
       return;
     }
 
@@ -690,6 +705,12 @@ export class RoomZeroScene extends Phaser.Scene {
       return;
     }
     if (item.id === 'porta') {
+      if (this.doorBlockedUntilStudy) {
+        const { text, nextIndex } = nextDoorBlockedMessage(this.doorBlockedIndex);
+        this.doorBlockedIndex = nextIndex;
+        this.startDialogueLines([text]);
+        return;
+      }
       this.returnToMap();
       return;
     }

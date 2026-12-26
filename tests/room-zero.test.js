@@ -3,9 +3,11 @@ import {
   advanceDialogueState,
   clampRoomZeroX,
   createDialogueState,
+  DOOR_BLOCKED_LINES,
   findNearestInteractable,
   getInteractHintMessage,
   HINT_IDLE_DELAY_MS,
+  nextDoorBlockedMessage,
   ROOM_ZERO_BOUNDS,
   ROOM_ZERO_INTERACTABLES,
   SOFA_REST_POSITION,
@@ -71,5 +73,26 @@ describe('room-zero', () => {
     const step2 = advanceDialogueState(step1.state);
     expect(step2.finished).toBe(true);
     expect(step2.state.active).toBe(false);
+  });
+
+  it('cicla corretamente as 6 falas ao tentar sair pela porta antes de estudar', () => {
+    expect(DOOR_BLOCKED_LINES).toEqual([
+      'Nada de sair, preciso estudar',
+      'Estudo em primeiro lugar',
+      'Preciso continuar meu curso de Python',
+      'O Python me espera',
+      'O pai Gafanhoto me chama',
+      'Obrigações primeiro, já pro PC!'
+    ]);
+
+    let idx = 0;
+    const seen = [];
+    for (let i = 0; i < DOOR_BLOCKED_LINES.length + 1; i += 1) {
+      const res = nextDoorBlockedMessage(idx);
+      seen.push(res.text);
+      idx = res.nextIndex;
+    }
+    expect(seen.slice(0, 6)).toEqual(DOOR_BLOCKED_LINES);
+    expect(seen[6]).toBe(DOOR_BLOCKED_LINES[0]);
   });
 });
