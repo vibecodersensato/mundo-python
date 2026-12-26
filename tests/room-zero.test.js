@@ -136,7 +136,8 @@ describe('room-zero', () => {
     ]);
     expect(COMPUTER_INTRO_DIALOGUE_PART2).toEqual([
       'Vixe! Travou?',
-      'A Internet caiu de novo?'
+      'A Internet caiu de novo?',
+      'Acho que vou achar a solução lá fora...'
     ]);
   });
 
