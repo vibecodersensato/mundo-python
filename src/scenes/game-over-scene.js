@@ -13,6 +13,7 @@ import {
   saveGlobalPlayerState
 } from '../logic/player-state.js';
 import { loadPrefs } from '../logic/prefs.js';
+import { getBundleManager } from '../objects/bundle-loader.js';
 import { clearSaveProgress } from '../logic/save-storage.js';
 import { playIrisClose, playIrisOpen } from '../ui/iris-transition.js';
 
@@ -414,7 +415,13 @@ export class GameOverScene extends Phaser.Scene {
       x: window.innerWidth / 2,
       y: window.innerHeight / 2,
       durationMs: 360,
-      onComplete: () => {
+      onComplete: async () => {
+        const mgr = getBundleManager(this.game);
+        const ready = mgr ? await mgr.ensureStageReady('RoomZeroScene') : true;
+        if (!ready) {
+          this.isTransitioning = false;
+          return;
+        }
         this.scene.start('RoomZeroScene', {
           irisOpen: true,
           startSleepingOnSofa: true

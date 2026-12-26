@@ -15,6 +15,7 @@ import {
   loadSave
 } from '../logic/save-storage.js';
 import { LINES_PER_LIFE } from '../logic/stage-flow.js';
+import { getBundleManager } from '../objects/bundle-loader.js';
 import { CreditsOverlay } from '../ui/credits-overlay.js';
 import {
   getElementViewportCenter,
@@ -1040,7 +1041,15 @@ export class WorldMapScene extends Phaser.Scene {
       x: center.x,
       y: center.y,
       durationMs: 420,
-      onComplete: () => {
+      onComplete: async () => {
+        const mgr = getBundleManager(this.game);
+        const ready = mgr
+          ? await mgr.ensureStageReady(playable.stageId || playable.sceneKey)
+          : true;
+        if (!ready) {
+          this.isTransitioning = false;
+          return;
+        }
         this.destroyOverlayHud();
         this.scene.start(playable.sceneKey, {
           stageId: playable.stageId,
