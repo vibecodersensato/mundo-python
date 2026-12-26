@@ -6,6 +6,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    this.scene.start('PreloadScene');
+    // Mantém a BootScene ativa em segundo plano como hospedeira segura do loader progressivo
+    this.scene.launch('PreloadScene');
   }
 }
