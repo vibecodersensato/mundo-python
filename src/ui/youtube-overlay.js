@@ -17,17 +17,52 @@ const PLAYER_BOX = Object.freeze({
 
 const NORMAL_FRAME_MS = 185;
 const COMFORT_FRAME_MS = 340;
+const YOUTUBE_STYLE_ID = 'mundo-python-youtube-overlay-styles';
+
+function ensureYoutubeStyles() {
+  if (typeof document === 'undefined' || document.getElementById(YOUTUBE_STYLE_ID)) {
+    return;
+  }
+  const style = document.createElement('style');
+  style.id = YOUTUBE_STYLE_ID;
+  style.textContent = `
+    @keyframes mpYoutubeSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .mp-youtube-spinner {
+      width: clamp(22px, 4.2vw, 38px);
+      height: clamp(22px, 4.2vw, 38px);
+      border: 4px solid rgba(255, 255, 255, 0.25);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: mpYoutubeSpin 900ms linear infinite;
+    }
+
+    .mp-youtube-spinner--comfort {
+      animation: mpYoutubeSpin 1800ms steps(8, end) infinite;
+    }
+  `;
+  document.head.appendChild(style);
+}
 
 export class YoutubeOverlay {
   constructor({ onClose = null } = {}) {
     this.onClose = onClose;
     this.visible = false;
     this.comfortMode = false;
+    this.lockClose = false;
+    this.buffering = false;
     this.currentFrame = 0;
     this.animTimer = null;
     this.rootEl = null;
     this.stageEl = null;
     this.professorEl = null;
+    this.playerContentEl = null;
+    this.bufferingEl = null;
+    this.spinnerEl = null;
+    this.closeBtnEl = null;
     this.keydownHandler = null;
     this.hideTimer = null;
     this.openGuardUntil = 0;
@@ -37,6 +72,7 @@ export class YoutubeOverlay {
     if (this.rootEl || typeof document === 'undefined') {
       return;
     }
+    ensureYoutubeStyles();
 
     const root = document.createElement('div');
     root.className = 'mp-youtube-overlay';
@@ -131,8 +167,47 @@ export class YoutubeOverlay {
       'background:linear-gradient(135deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.03) 36%, rgba(0,0,0,0) 62%)'
     ].join(';');
 
-    playerViewport.appendChild(studioImg);
-    playerViewport.appendChild(professor);
+    const playerContent = document.createElement('div');
+    playerContent.style.cssText = [
+      'position:absolute',
+      'inset:0',
+      'transition:filter 220ms ease'
+    ].join(';');
+
+    playerContent.appendChild(studioImg);
+    playerContent.appendChild(professor);
+
+    const buffering = document.createElement('div');
+    buffering.style.cssText = [
+      'position:absolute',
+      'inset:0',
+      'display:none',
+      'flex-direction:column',
+      'align-items:center',
+      'justify-content:center',
+      'gap:8px',
+      'background:rgba(0, 0, 0, 0.42)',
+      'pointer-events:none'
+    ].join(';');
+
+    const spinner = document.createElement('div');
+    spinner.className = 'mp-youtube-spinner';
+
+    const loadingLabel = document.createElement('div');
+    loadingLabel.textContent = 'CARREGANDO...';
+    loadingLabel.style.cssText = [
+      "font-family:var(--font-arcade, 'Press Start 2P', monospace)",
+      'font-size:clamp(6px, 1vw, 9px)',
+      'letter-spacing:0.08em',
+      'color:#ffffff',
+      'text-shadow:0 2px 0 #000000'
+    ].join(';');
+
+    buffering.appendChild(spinner);
+    buffering.appendChild(loadingLabel);
+
+    playerViewport.appendChild(playerContent);
+    playerViewport.appendChild(buffering);
     playerViewport.appendChild(crtGlare);
 
     const closeBtn = document.createElement('button');
@@ -169,6 +244,26 @@ export class YoutubeOverlay {
     this.rootEl = root;
     this.stageEl = stage;
     this.professorEl = professor;
+    this.playerContentEl = playerContent;
+    this.bufferingEl = buffering;
+    this.spinnerEl = spinner;
+    this.closeBtnEl = closeBtn;
+  }
+
+  setBuffering(active) {
+    this.buffering = Boolean(active);
+    if (this.buffering) {
+      this.stopAnimation();
+    }
+    if (this.playerContentEl) {
+      this.playerContentEl.style.filter = this.buffering ? 'brightness(0.62)' : 'none';
+    }
+    if (this.bufferingEl) {
+      this.bufferingEl.style.display = this.buffering ? 'flex' : 'none';
+    }
+    if (this.spinnerEl) {
+      this.spinnerEl.classList.toggle('mp-youtube-spinner--comfort', this.comfortMode);
+    }
   }
 
   applyFrame(frameIndex) {
@@ -179,8 +274,9 @@ export class YoutubeOverlay {
     this.professorEl.style.backgroundPosition = `${pos.xPercent.toFixed(4)}% ${pos.yPercent.toFixed(4)}%`;
   }
 
-  show({ comfortMode = false } = {}) {
+  show({ comfortMode = false, lockClose = false } = {}) {
     this.comfortMode = Boolean(comfortMode);
+    this.lockClose = Boolean(lockClose);
     this.ensureElements();
     if (!this.rootEl) {
       return;
@@ -195,6 +291,10 @@ export class YoutubeOverlay {
     this.currentFrame = 0;
     this.openGuardUntil = Date.now() + 320;
     this.applyFrame(0);
+    this.setBuffering(false);
+    if (this.closeBtnEl) {
+      this.closeBtnEl.style.display = this.lockClose ? 'none' : 'block';
+    }
 
     const enterMs = this.comfortMode ? 120 : 300;
     this.rootEl.style.transition = `opacity ${enterMs}ms ease-out`;
@@ -227,7 +327,7 @@ export class YoutubeOverlay {
 
     if (!this.keydownHandler && typeof window !== 'undefined') {
       this.keydownHandler = (event) => {
-        if (!this.visible || Date.now() < this.openGuardUntil) {
+        if (!this.visible || this.lockClose || Date.now() < this.openGuardUntil) {
           return;
         }
         if (
@@ -253,11 +353,12 @@ export class YoutubeOverlay {
     }
   }
 
-  close() {
-    if (!this.visible) {
+  close({ force = false } = {}) {
+    if (!this.visible || (this.lockClose && !force)) {
       return;
     }
     this.visible = false;
+    this.lockClose = false;
     this.stopAnimation();
     if (this.keydownHandler && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownHandler, true);

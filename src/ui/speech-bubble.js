@@ -57,7 +57,7 @@ function ensureSpeechBubbleStyles() {
 
     .mp-speech-bubble {
       position: fixed;
-      z-index: 80;
+      z-index: 120;
       min-width: min(230px, 78vw);
       max-width: min(360px, 86vw);
       padding: 12px 16px 14px;
@@ -92,6 +92,67 @@ function ensureSpeechBubbleStyles() {
 
     .mp-speech-bubble--exit {
       animation: mpBubblePopOut 150ms ease-in forwards;
+      pointer-events: none;
+    }
+
+    .mp-speech-bubble--bottom {
+      left: 50% !important;
+      top: auto !important;
+      bottom: clamp(16px, 4.2vh, 34px);
+      width: min(560px, 90vw);
+      max-width: min(560px, 90vw);
+      transform-origin: bottom center;
+      transform: translateX(-50%);
+    }
+
+    @keyframes mpBubbleBottomIn {
+      0% {
+        opacity: 0;
+        transform: translateX(-50%) translateY(28px) scale(0.92);
+      }
+      70% {
+        opacity: 1;
+        transform: translateX(-50%) translateY(-3px) scale(1.02);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+      }
+    }
+
+    @keyframes mpBubbleBottomPulse {
+      0% {
+        transform: translateX(-50%) scale(0.96);
+      }
+      60% {
+        transform: translateX(-50%) scale(1.02);
+      }
+      100% {
+        transform: translateX(-50%) scale(1);
+      }
+    }
+
+    @keyframes mpBubbleBottomOut {
+      0% {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translateX(-50%) translateY(22px) scale(0.94);
+      }
+    }
+
+    .mp-speech-bubble--bottom.mp-speech-bubble--enter {
+      animation: mpBubbleBottomIn 280ms cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+    }
+
+    .mp-speech-bubble--bottom.mp-speech-bubble--pulse {
+      animation: mpBubbleBottomPulse 180ms cubic-bezier(0.22, 1.2, 0.36, 1) forwards;
+    }
+
+    .mp-speech-bubble--bottom.mp-speech-bubble--exit {
+      animation: mpBubbleBottomOut 170ms ease-in forwards;
       pointer-events: none;
     }
 
@@ -224,7 +285,16 @@ export class SpeechBubble {
     }
   }
 
-  showLine(text, { x, y, comfortMode = this.comfortMode, isContinuation = false } = {}) {
+  showLine(
+    text,
+    {
+      x,
+      y,
+      mode = 'anchored',
+      comfortMode = this.comfortMode,
+      isContinuation = false
+    } = {}
+  ) {
     this.comfortMode = Boolean(comfortMode);
     this.ensureElements();
     if (!this.el) {
@@ -244,8 +314,21 @@ export class SpeechBubble {
       'mp-speech-bubble--enter',
       'mp-speech-bubble--pulse',
       'mp-speech-bubble--exit',
+      'mp-speech-bubble--bottom',
       'mp-speech-bubble--comfort'
     );
+
+    const isBottom = mode === 'bottom';
+    if (isBottom) {
+      this.el.classList.add('mp-speech-bubble--bottom');
+      this.el.style.left = '';
+      this.el.style.top = '';
+      if (this.tailEl) {
+        this.tailEl.style.display = 'none';
+      }
+    } else if (this.tailEl) {
+      this.tailEl.style.display = 'block';
+    }
 
     if (this.comfortMode) {
       this.el.classList.add('mp-speech-bubble--comfort');
@@ -258,7 +341,7 @@ export class SpeechBubble {
       );
     }
 
-    if (Number.isFinite(x) && Number.isFinite(y)) {
+    if (!isBottom && Number.isFinite(x) && Number.isFinite(y)) {
       this.setPosition(x, y);
     }
 

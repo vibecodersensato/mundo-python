@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   advanceDialogueState,
   clampRoomZeroX,
+  COMPUTER_INTRO_DIALOGUE_PART1,
+  COMPUTER_INTRO_DIALOGUE_PART2,
   createDialogueState,
   DOOR_BLOCKED_LINES,
   findNearestInteractable,
@@ -122,5 +124,17 @@ describe('room-zero', () => {
       yPercent: 100
     });
     expect(getYoutubeProfessorFramePosition(24).frame).toBe(0);
+  });
+
+  it('expõe os diálogos de introdução do computador em duas partes na ordem esperada', () => {
+    expect(COMPUTER_INTRO_DIALOGUE_PART1).toEqual([
+      'Esse curso de Python é o máximo!',
+      'Ele ensina a programar como se estivéssemos dentro de um videogame!',
+      'E essa temática de jogos me incentiva muito a continuar...'
+    ]);
+    expect(COMPUTER_INTRO_DIALOGUE_PART2).toEqual([
+      'Vixe! Travou?',
+      'A Internet caiu de novo?'
+    ]);
   });
 });

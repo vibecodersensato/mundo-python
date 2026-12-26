@@ -12,6 +12,8 @@ import { clearSaveProgress, loadSave } from '../logic/save-storage.js';
 import {
   advanceDialogueState,
   clampRoomZeroX,
+  COMPUTER_INTRO_DIALOGUE_PART1,
+  COMPUTER_INTRO_DIALOGUE_PART2,
   createDialogueState,
   findNearestInteractable,
   getInteractHintMessage,
@@ -53,7 +55,10 @@ export class RoomZeroScene extends Phaser.Scene {
     this.doorBlockedUntilStudy = this.startSleepingOnSofa;
     this.doorBlockedIndex = 0;
     this.dialogueState = null;
+    this.dialogueMode = 'anchored';
+    this.dialogueOnComplete = null;
     this.youtubeOpen = false;
+    this.computerCutsceneActive = false;
     this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
     this.prevDialogueDirHeld = false;
@@ -74,9 +79,12 @@ export class RoomZeroScene extends Phaser.Scene {
     this.doorBlockedUntilStudy = false;
     this.doorBlockedIndex = 0;
     this.dialogueState = null;
+    this.dialogueMode = 'anchored';
+    this.dialogueOnComplete = null;
     this.speechBubble = null;
     this.youtubeOverlay = null;
     this.youtubeOpen = false;
+    this.computerCutsceneActive = false;
     this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
     this.prevDialogueDirHeld = false;
@@ -113,7 +121,10 @@ export class RoomZeroScene extends Phaser.Scene {
     this.doorBlockedUntilStudy = this.startSleepingOnSofa;
     this.doorBlockedIndex = 0;
     this.dialogueState = null;
+    this.dialogueMode = 'anchored';
+    this.dialogueOnComplete = null;
     this.youtubeOpen = false;
+    this.computerCutsceneActive = false;
     this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
     this.prevDialogueDirHeld = false;
@@ -613,19 +624,24 @@ export class RoomZeroScene extends Phaser.Scene {
     this.startDialogueLines(WAKEUP_DIALOGUE_LINES, { showHintAfter: true });
   }
 
-  startDialogueLines(lines, { showHintAfter = false } = {}) {
+  startDialogueLines(
+    lines,
+    { showHintAfter = false, mode = 'anchored', onComplete = null } = {}
+  ) {
     this.dialogueState = createDialogueState(lines);
     this.dialogueShowHintAfter = Boolean(showHintAfter);
+    this.dialogueMode = mode;
+    this.dialogueOnComplete = onComplete;
     this.prevDialogueDirHeld = true;
     if (!this.dialogueState.active || !this.speechBubble) {
       return;
     }
     this.hideInteractHint();
     this.dialogueGuardUntilMs = (this.time?.now ?? 0) + 220;
-    const anchor = this.getSpeechBubbleAnchor();
+    const anchor = mode === 'bottom' ? {} : this.getSpeechBubbleAnchor();
     this.speechBubble.showLine(this.dialogueState.lines[0], {
-      x: anchor.x,
-      y: anchor.y,
+      ...anchor,
+      mode,
       comfortMode: Boolean(this.prefs?.confortoVisual),
       isContinuation: false
     });
@@ -648,19 +664,24 @@ export class RoomZeroScene extends Phaser.Scene {
     const res = advanceDialogueState(this.dialogueState);
     this.dialogueState = res.state;
     if (res.finished) {
+      const doneCallback = this.dialogueOnComplete;
+      this.dialogueOnComplete = null;
       this.speechBubble.hide();
       this.idleSinceInteractMs = 0;
       if (this.dialogueShowHintAfter) {
         this.dialogueShowHintAfter = false;
         this.showInteractHint(this.getInitialControlSource());
       }
+      if (typeof doneCallback === 'function') {
+        doneCallback();
+      }
       return;
     }
 
-    const anchor = this.getSpeechBubbleAnchor();
+    const anchor = this.dialogueMode === 'bottom' ? {} : this.getSpeechBubbleAnchor();
     this.speechBubble.showLine(this.dialogueState.lines[this.dialogueState.index], {
-      x: anchor.x,
-      y: anchor.y,
+      ...anchor,
+      mode: this.dialogueMode,
       comfortMode: Boolean(this.prefs?.confortoVisual),
       isContinuation: true
     });
@@ -735,8 +756,9 @@ export class RoomZeroScene extends Phaser.Scene {
     if (this.youtubeOpen || this.isTransitioning) {
       return;
     }
-    this.doorBlockedUntilStudy = false;
+    const runIntroCutscene = Boolean(this.doorBlockedUntilStudy);
     this.youtubeOpen = true;
+    this.computerCutsceneActive = runIntroCutscene;
     this.isTransitioning = true;
     this.hideInteractHint();
     this.player.body.setVelocity(0, 0);
@@ -744,10 +766,25 @@ export class RoomZeroScene extends Phaser.Scene {
     const comfort = Boolean(this.prefs?.confortoVisual);
     const cam = this.cameras?.main;
 
-    if (!cam || comfort) {
-      if (this.youtubeOverlay) {
-        this.youtubeOverlay.show({ comfortMode: comfort });
+    const launchYoutubeOverlay = () => {
+      if (!this.youtubeOpen) {
+        return;
       }
+      if (this.youtubeOverlay) {
+        this.youtubeOverlay.show({
+          comfortMode: comfort,
+          lockClose: runIntroCutscene
+        });
+      }
+      if (runIntroCutscene) {
+        this.time.delayedCall(comfort ? 200 : 380, () => {
+          this.startComputerIntroCutscene();
+        });
+      }
+    };
+
+    if (!cam || comfort) {
+      launchYoutubeOverlay();
       this.isTransitioning = false;
       return;
     }
@@ -770,18 +807,49 @@ export class RoomZeroScene extends Phaser.Scene {
         this.applyComputerZoomProgress(state.t);
         if (!overlayShown && state.t >= 0.68) {
           overlayShown = true;
-          if (this.youtubeOverlay) {
-            this.youtubeOverlay.show({ comfortMode: false });
-          }
+          launchYoutubeOverlay();
         }
       },
       onComplete: () => {
         this.computerZoomTween = null;
         this.applyComputerZoomProgress(1);
-        if (!overlayShown && this.youtubeOverlay) {
-          this.youtubeOverlay.show({ comfortMode: false });
+        if (!overlayShown) {
+          overlayShown = true;
+          launchYoutubeOverlay();
         }
         this.isTransitioning = false;
+      }
+    });
+  }
+
+  startComputerIntroCutscene() {
+    if (!this.youtubeOpen || !this.computerCutsceneActive) {
+      return;
+    }
+    this.startDialogueLines(COMPUTER_INTRO_DIALOGUE_PART1, {
+      mode: 'bottom',
+      onComplete: () => {
+        if (!this.youtubeOpen || !this.youtubeOverlay) {
+          return;
+        }
+        // Interrompe a animação do professor e mostra o ícone de CARREGANDO no YouTube
+        this.youtubeOverlay.setBuffering(true);
+        const freezeWaitMs = this.prefs?.confortoVisual ? 420 : 800;
+        this.time.delayedCall(freezeWaitMs, () => {
+          if (!this.youtubeOpen) {
+            return;
+          }
+          this.startDialogueLines(COMPUTER_INTRO_DIALOGUE_PART2, {
+            mode: 'bottom',
+            onComplete: () => {
+              this.computerCutsceneActive = false;
+              this.doorBlockedUntilStudy = false;
+              if (this.youtubeOverlay) {
+                this.youtubeOverlay.close({ force: true });
+              }
+            }
+          });
+        });
       }
     });
   }
@@ -872,7 +940,17 @@ export class RoomZeroScene extends Phaser.Scene {
     const input = this.inputManager.sample();
     if (this.youtubeOpen) {
       this.player.body.setVelocity(0, 0);
+      if (this.dialogueState?.active) {
+        const dirHeld = Boolean(input.left || input.right);
+        const dirJustPressed = dirHeld && !this.prevDialogueDirHeld;
+        this.prevDialogueDirHeld = dirHeld;
+        if (input.jumpJustPressed || input.fireJustPressed || dirJustPressed) {
+          this.handleDialogueAdvance();
+        }
+        return;
+      }
       if (
+        !this.computerCutsceneActive &&
         (input.pauseJustPressed || input.jumpJustPressed) &&
         this.youtubeOverlay &&
         Date.now() >= this.youtubeOverlay.openGuardUntil

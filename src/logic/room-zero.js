@@ -16,6 +16,17 @@ export const WAKEUP_DIALOGUE_LINES = Object.freeze([
   'Preciso voltar a estudar'
 ]);
 
+export const COMPUTER_INTRO_DIALOGUE_PART1 = Object.freeze([
+  'Esse curso de Python é o máximo!',
+  'Ele ensina a programar como se estivéssemos dentro de um videogame!',
+  'E essa temática de jogos me incentiva muito a continuar...'
+]);
+
+export const COMPUTER_INTRO_DIALOGUE_PART2 = Object.freeze([
+  'Vixe! Travou?',
+  'A Internet caiu de novo?'
+]);
+
 export const DOOR_BLOCKED_LINES = Object.freeze([
   'Nada de sair, preciso estudar',
   'Estudo em primeiro lugar',
