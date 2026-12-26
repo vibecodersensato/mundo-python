@@ -425,3 +425,15 @@ export function markOfflineCacheReady(
     return false;
   }
 }
+
+export function clearOfflineCacheState(storage) {
+  if (!storage || typeof storage.removeItem !== 'function') {
+    return false;
+  }
+  try {
+    storage.removeItem(OFFLINE_CACHE_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}

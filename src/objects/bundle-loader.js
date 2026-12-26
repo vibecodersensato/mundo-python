@@ -2,6 +2,7 @@ import {
   APP_CACHE_VERSION,
   ASSET_BUNDLES,
   CHARACTER_SHEETS,
+  clearOfflineCacheState,
   computeOverallProgress,
   createPreloadQueueState,
   getBundleItemCount,
@@ -23,6 +24,11 @@ import { createOfflineProgressBar } from '../ui/offline-progress-bar.js';
 
 const MINI_OVERLAY_ID = 'mundo-python-stage-loading-overlay';
 const managersByGame = new WeakMap();
+let activeBundleManager = null;
+
+export function getActiveBundleManager() {
+  return activeBundleManager;
+}
 
 export function enqueueBundleAssets(scene, bundleId) {
   const bundle = ASSET_BUNDLES[bundleId];
@@ -407,8 +413,58 @@ function createBundleManager(game) {
     });
   }
 
-  async function loadSingleBundle(bundleId) {
-    if (state.ready.includes(bundleId)) {
+  const listeners = new Set();
+  let isClearingAndReloading = false;
+
+  function buildOfflineStatus() {
+    const percent = computeOverallProgress(state);
+    const allIds = Object.keys(ASSET_BUNDLES);
+    const totalBundles = allIds.length;
+    const readyCount = state.ready.length;
+    return {
+      percent,
+      readyCount,
+      totalBundles,
+      allReady: isAllBundlesReady(state),
+      pausedOffline: Boolean(state.pausedOffline),
+      reloading: isClearingAndReloading
+    };
+  }
+
+  function notifyListeners() {
+    const snapshot = buildOfflineStatus();
+    for (const listener of listeners) {
+      try {
+        listener(snapshot);
+      } catch {
+        // Ignora erro de listener de UI
+      }
+    }
+  }
+
+  async function warmAllBundleFiles(bundleId, onItemDone) {
+    const bundle = ASSET_BUNDLES[bundleId];
+    if (!bundle || typeof fetch !== 'function') {
+      return;
+    }
+    const urls = [
+      ...(bundle.assets || []).map((a) => a.path),
+      ...(bundle.cacheOnlyUrls || [])
+    ];
+    for (const url of urls) {
+      try {
+        await fetch(url, { cache: 'reload' });
+      } catch {
+        // Ignora falha individual se offline
+      }
+      if (typeof onItemDone === 'function') {
+        onItemDone();
+      }
+    }
+  }
+
+  async function loadSingleBundle(bundleId, { forceRefetch = false } = {}) {
+    if (!forceRefetch && state.ready.includes(bundleId)) {
       return true;
     }
 
@@ -423,13 +479,26 @@ function createBundleManager(game) {
       if (showBar) {
         bar.updateProgress(computeOverallProgress(state));
       }
+      notifyListeners();
     };
 
-    await loadPhaserBundle(bundleId, updateProgress);
-    await warmCacheOnlyUrls(bundleId, () => {
-      cacheDone += 1;
-      updateProgress(1);
-    });
+    if (forceRefetch) {
+      let fetchedCount = 0;
+      await warmAllBundleFiles(bundleId, () => {
+        fetchedCount += 1;
+        state = markBundleProgress(state, bundleId, fetchedCount, totalItems);
+        if (showBar) {
+          bar.updateProgress(computeOverallProgress(state));
+        }
+        notifyListeners();
+      });
+    } else {
+      await loadPhaserBundle(bundleId, updateProgress);
+      await warmCacheOnlyUrls(bundleId, () => {
+        cacheDone += 1;
+        updateProgress(1);
+      });
+    }
 
     state = markBundleCompleted(state, bundleId);
     if (showBar) {
@@ -442,6 +511,7 @@ function createBundleManager(game) {
         bar.markComplete();
       }
     }
+    notifyListeners();
     return true;
   }
 
@@ -486,6 +556,7 @@ function createBundleManager(game) {
         if (showBar) {
           bar.setPausedOffline();
         }
+        notifyListeners();
       }
     });
     window.addEventListener('online', () => {
@@ -494,6 +565,7 @@ function createBundleManager(game) {
         if (showBar) {
           bar.setResumedOnline();
         }
+        notifyListeners();
         drainQueue();
       }
     });
@@ -501,6 +573,54 @@ function createBundleManager(game) {
 
   return {
     getState: () => state,
+    getOfflineStatus: () => buildOfflineStatus(),
+    subscribe(listener) {
+      if (typeof listener !== 'function') {
+        return () => {};
+      }
+      listeners.add(listener);
+      listener(buildOfflineStatus());
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async clearAndReloadAll() {
+      if (isClearingAndReloading) {
+        return;
+      }
+      isClearingAndReloading = true;
+      notifyListeners();
+
+      try {
+        if (activeLoadPromise) {
+          await activeLoadPromise.catch(() => {});
+        }
+        clearOfflineCacheState(storage);
+        if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+
+        state = createPreloadQueueState({ initialReady: [] });
+        bar.updateProgress(0);
+        notifyListeners();
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          state = setOfflinePaused(state, true);
+          bar.setPausedOffline();
+          notifyListeners();
+          return;
+        }
+
+        for (const bundleId of Object.keys(ASSET_BUNDLES)) {
+          await loadSingleBundle(bundleId, { forceRefetch: true });
+          await yieldIdle(30);
+        }
+      } finally {
+        isClearingAndReloading = false;
+        notifyListeners();
+      }
+    },
     startBackground() {
       if (isAllBundlesReady(state)) {
         return;
@@ -559,5 +679,6 @@ export function getBundleManager(game) {
     mgr = createBundleManager(game);
     managersByGame.set(game, mgr);
   }
+  activeBundleManager = mgr;
   return mgr;
 }

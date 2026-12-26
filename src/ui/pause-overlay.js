@@ -9,6 +9,7 @@ import {
   resetPauseMenuState,
   SUBMENU_TITLES
 } from '../logic/pause-menu.js';
+import { getActiveBundleManager } from '../objects/bundle-loader.js';
 
 const REASON_COPY = Object.freeze({
   manual: {
@@ -87,6 +88,7 @@ export class PauseOverlay {
     this.mainButtonsById = new Map();
     this.pendingConfirm = null;
     this.isMenuVisible = false;
+    this.unsubscribeOffline = null;
     this.navRafId = null;
     this.prevPadNav = { up: false, down: false, left: false, right: false, a: false, b: false };
     this.onKeyNav = (event) => this.handleKeyNav(event);
@@ -119,6 +121,7 @@ export class PauseOverlay {
     this.settingsViewEl = this.buildSettingsView();
     this.audioVisualViewEl = this.buildAudioVisualView();
     this.controlsViewEl = this.buildControlsView();
+    this.loadingViewEl = this.buildLoadingView();
     this.helpViewEl = this.buildHelpView();
 
     this.dialog.append(
@@ -128,6 +131,7 @@ export class PauseOverlay {
       this.settingsViewEl,
       this.audioVisualViewEl,
       this.controlsViewEl,
+      this.loadingViewEl,
       this.helpViewEl
     );
     this.backdrop.appendChild(this.dialog);
@@ -434,6 +438,106 @@ export class PauseOverlay {
     return panel;
   }
 
+  buildLoadingView() {
+    const panel = document.createElement('div');
+    panel.className = 'pause-submenu__panel';
+    panel.hidden = true;
+
+    const group = document.createElement('div');
+    group.className = 'pause-submenu__group';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'pause-slider-row';
+
+    this.loadingStatusEl = document.createElement('span');
+    this.loadingStatusEl.className = 'modal-dialog__label';
+    this.loadingStatusEl.textContent = 'Cache offline';
+
+    this.loadingPercentEl = document.createElement('span');
+    this.loadingPercentEl.className = 'pause-slider-value';
+    this.loadingPercentEl.textContent = '100%';
+
+    topRow.append(this.loadingStatusEl, this.loadingPercentEl);
+
+    const track = document.createElement('div');
+    track.className = 'pause-loading-track';
+    this.loadingFillEl = document.createElement('div');
+    this.loadingFillEl.className = 'pause-loading-fill';
+    track.appendChild(this.loadingFillEl);
+
+    this.loadingDetailEl = document.createElement('p');
+    this.loadingDetailEl.className = 'pause-help-card__text';
+    this.loadingDetailEl.textContent = 'Pronto para jogar offline.';
+
+    group.append(topRow, track, this.loadingDetailEl);
+
+    this.reloadOfflineBtn = this.createMenuButton({
+      id: 'reload-offline-cache',
+      label: 'Apagar e recarregar tudo',
+      kind: 'danger',
+      onClick: () => this.showConfirm('offline-reload')
+    });
+
+    const backBtn = this.createMenuButton({
+      id: 'back-loading',
+      label: '← Voltar',
+      kind: 'back',
+      onClick: () => this.goBack()
+    });
+
+    panel.append(group, this.reloadOfflineBtn, backBtn);
+    return panel;
+  }
+
+  renderOfflineStatus(status) {
+    if (!this.loadingFillEl || !status) {
+      return;
+    }
+    const pct = Math.max(0, Math.min(100, Math.round(status.percent || 0)));
+    this.loadingPercentEl.textContent = `${pct}%`;
+    this.loadingFillEl.style.width = `${pct}%`;
+    this.loadingFillEl.classList.toggle('is-ready', Boolean(status.allReady));
+
+    if (status.pausedOffline) {
+      this.loadingStatusEl.textContent = 'Sem conexão';
+      this.loadingDetailEl.textContent = `Aguardando internet (${status.readyCount}/${status.totalBundles} pacotes).`;
+    } else if (status.allReady && !status.reloading) {
+      this.loadingStatusEl.textContent = 'Pronto offline ✓';
+      this.loadingDetailEl.textContent = `Todos os ${status.totalBundles} pacotes estão salvos neste aparelho.`;
+    } else {
+      this.loadingStatusEl.textContent = status.reloading
+        ? 'Recarregando tudo…'
+        : 'Baixando recursos…';
+      this.loadingDetailEl.textContent = `${status.readyCount} de ${status.totalBundles} pacotes salvos para modo offline.`;
+    }
+
+    if (this.reloadOfflineBtn) {
+      this.reloadOfflineBtn.disabled = Boolean(status.reloading);
+    }
+  }
+
+  refreshOfflineSubscription() {
+    if (this.unsubscribeOffline) {
+      this.unsubscribeOffline();
+      this.unsubscribeOffline = null;
+    }
+    const mgr = getActiveBundleManager();
+    if (mgr && typeof mgr.subscribe === 'function') {
+      this.unsubscribeOffline = mgr.subscribe((status) => {
+        this.renderOfflineStatus(status);
+      });
+    } else {
+      this.renderOfflineStatus({
+        percent: 100,
+        readyCount: 4,
+        totalBundles: 4,
+        allReady: true,
+        pausedOffline: false,
+        reloading: false
+      });
+    }
+  }
+
   buildHelpView() {
     const panel = document.createElement('div');
     panel.className = 'pause-submenu__panel';
@@ -516,6 +620,11 @@ export class PauseOverlay {
           this.onResetStageProgress();
         } else if (target === 'all' && typeof this.onResetAllProgress === 'function') {
           this.onResetAllProgress();
+        } else if (target === 'offline-reload') {
+          const mgr = getActiveBundleManager();
+          if (mgr && typeof mgr.clearAndReloadAll === 'function') {
+            mgr.clearAndReloadAll();
+          }
         }
       }
     });
@@ -578,6 +687,7 @@ export class PauseOverlay {
       id === PAUSE_VIEWS.settings ||
       id === PAUSE_VIEWS.audioVisual ||
       id === PAUSE_VIEWS.controls ||
+      id === PAUSE_VIEWS.loading ||
       id === PAUSE_VIEWS.help
     ) {
       this.openSubmenu(id);
@@ -621,7 +731,15 @@ export class PauseOverlay {
     this.settingsViewEl.hidden = view !== PAUSE_VIEWS.settings;
     this.audioVisualViewEl.hidden = view !== PAUSE_VIEWS.audioVisual;
     this.controlsViewEl.hidden = view !== PAUSE_VIEWS.controls;
+    this.loadingViewEl.hidden = view !== PAUSE_VIEWS.loading;
     this.helpViewEl.hidden = view !== PAUSE_VIEWS.help;
+
+    if (view === PAUSE_VIEWS.loading) {
+      this.refreshOfflineSubscription();
+    } else if (this.unsubscribeOffline) {
+      this.unsubscribeOffline();
+      this.unsubscribeOffline = null;
+    }
 
     if (view === PAUSE_VIEWS.main) {
       const copy = REASON_COPY[this.currentReason] || REASON_COPY.manual;
@@ -637,11 +755,17 @@ export class PauseOverlay {
 
   showConfirm(kind) {
     this.pendingConfirm = kind;
-    this.confirmTitle.textContent = kind === 'all' ? 'Zerar tudo?' : 'Zerar fase?';
-    this.confirmText.textContent =
-      kind === 'all'
-        ? 'Isso apaga todo o progresso salvo e volta para a tela inicial do jogo.'
-        : 'Isso limpa o progresso desta fase e recomeça do início.';
+    if (kind === 'offline-reload') {
+      this.confirmTitle.textContent = 'Apagar e recarregar?';
+      this.confirmText.textContent =
+        'Isso apaga os arquivos salvos para modo offline e baixa tudo de novo. Seu progresso no jogo é mantido.';
+    } else {
+      this.confirmTitle.textContent = kind === 'all' ? 'Zerar tudo?' : 'Zerar fase?';
+      this.confirmText.textContent =
+        kind === 'all'
+          ? 'Isso apaga todo o progresso salvo e volta para a tela inicial do jogo.'
+          : 'Isso limpa o progresso desta fase e recomeça do início.';
+    }
     this.confirmBackdrop.hidden = false;
     this.confirmCancelBtn.focus();
   }
@@ -912,6 +1036,10 @@ export class PauseOverlay {
   destroy() {
     this.isMenuVisible = false;
     this.stopNavListeners();
+    if (this.unsubscribeOffline) {
+      this.unsubscribeOffline();
+      this.unsubscribeOffline = null;
+    }
     if (this.confirmBackdrop) {
       this.confirmBackdrop.remove();
     }

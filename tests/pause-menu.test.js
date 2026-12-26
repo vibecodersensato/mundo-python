@@ -53,12 +53,14 @@ describe('pause-menu', () => {
     expect(getSettingsMenuItems({ canOpenCredits: true }).map((i) => i.id)).toEqual([
       'audio-visual',
       'controls',
+      'loading',
       'help',
       'credits'
     ]);
     expect(getSettingsMenuItems({ canOpenCredits: false }).map((i) => i.id)).toEqual([
       'audio-visual',
       'controls',
+      'loading',
       'help'
     ]);
   });

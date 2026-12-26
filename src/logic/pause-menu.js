@@ -4,7 +4,8 @@ export const PAUSE_VIEWS = Object.freeze({
   settings: 'settings',
   audioVisual: 'audio-visual',
   controls: 'controls',
-  help: 'help'
+  help: 'help',
+  loading: 'loading'
 });
 
 export const SUBMENU_TITLES = Object.freeze({
@@ -12,7 +13,8 @@ export const SUBMENU_TITLES = Object.freeze({
   settings: 'Configurações',
   'audio-visual': 'Áudio e Visual',
   controls: 'Controles',
-  help: 'Ajuda'
+  help: 'Ajuda',
+  loading: 'Carregamento'
 });
 
 const SUBMENU_PARENT = Object.freeze({
@@ -20,7 +22,8 @@ const SUBMENU_PARENT = Object.freeze({
   settings: PAUSE_VIEWS.main,
   'audio-visual': PAUSE_VIEWS.settings,
   controls: PAUSE_VIEWS.settings,
-  help: PAUSE_VIEWS.settings
+  help: PAUSE_VIEWS.settings,
+  loading: PAUSE_VIEWS.settings
 });
 
 export function createPauseMenuState() {
@@ -126,6 +129,7 @@ export function getSettingsMenuItems({ canOpenCredits = false } = {}) {
   const items = [
     { id: PAUSE_VIEWS.audioVisual, label: 'Áudio e Visual', kind: 'submenu' },
     { id: PAUSE_VIEWS.controls, label: 'Controles', kind: 'submenu' },
+    { id: PAUSE_VIEWS.loading, label: 'Carregamento', kind: 'submenu' },
     { id: PAUSE_VIEWS.help, label: 'Ajuda', kind: 'submenu' }
   ];
   if (canOpenCredits) {
