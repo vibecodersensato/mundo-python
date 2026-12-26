@@ -19,12 +19,12 @@ const COMFORT_SPEED = 84;
 
 export function getStartPromptMessage(controlSource) {
   if (controlSource === 'touch') {
-    return 'Toque para começar';
+    return 'Toque aqui para continuar';
   }
   if (controlSource === 'gamepad') {
-    return 'Pressione START para começar';
+    return 'Pressione A para começar';
   }
-  return 'Pressione X para começar';
+  return 'Pressione ESPAÇO para começar';
 }
 
 export function createChaseSequenceState({ width = DEFAULT_WIDTH } = {}) {
