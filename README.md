@@ -6,6 +6,10 @@
 
 Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo professor Guanabara, criado para oferecer uma pausa divertida ligada ao universo do Curso em Vídeo e aproximar alunos e curiosos da programação.
 
+<p align="center">
+  <img src="screenshots/tela-inicial.png" alt="Tela inicial do Mundo Python, o jogo do professor Guanabara" width="760">
+</p>
+
 ## Para quem é
 
 - **Aluno do Curso em Vídeo:** descansar em pausas curtas entre uma aula e outra sem se afastar do universo e do humor do curso.
