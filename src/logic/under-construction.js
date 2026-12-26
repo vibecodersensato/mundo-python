@@ -232,7 +232,6 @@ export function stepRunnerState(
 
   if (jumpBufferTimer > 0 && (grounded || coyoteTimer > 0)) {
     playerVy = RUNNER_JUMP_VELOCITY;
-    grounded = false;
     coyoteTimer = 0;
     jumpBufferTimer = 0;
   }
