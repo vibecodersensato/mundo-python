@@ -95,7 +95,8 @@ const PLAYABLE_NODES = Object.freeze({
   0: Object.freeze({ sceneKey: 'RoomZeroScene', label: 'ENTRAR NA CASA' }),
   1: Object.freeze({ sceneKey: 'TestStageScene', stageId: '1-1', label: 'JOGAR 1-1' }),
   2: Object.freeze({ sceneKey: 'TestStageScene', stageId: '1-2', label: 'JOGAR 1-2' }),
-  3: Object.freeze({ sceneKey: 'TestStageScene', stageId: '2-1', label: 'JOGAR 2-1' })
+  3: Object.freeze({ sceneKey: 'TestStageScene', stageId: '2-1', label: 'JOGAR 2-1' }),
+  4: Object.freeze({ sceneKey: 'Stage22IntroScene', stageId: '2-2', label: 'JOGAR 2-2' })
 });
 
 export class WorldMapScene extends Phaser.Scene {
@@ -291,10 +292,9 @@ export class WorldMapScene extends Phaser.Scene {
         this.lastNormPos = getTrailNodePosition(0);
         this.refreshCompletedChecks();
         this.clearTrailDots();
-        this.placeMarker(this.lastNormPos);
-        this.updateNodeLabel();
-        this.updateVitalsHud();
         this.closePauseMenu();
+        this.destroyOverlayHud();
+        this.scene.start('RoomZeroScene', { irisOpen: true });
       },
       onToggleComfort: () => {
         this.prefs = savePrefs(storage, {

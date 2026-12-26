@@ -80,6 +80,12 @@ export class RetroAudio {
       case 'victory':
         this.playTone({ freqStart: 523, freqEnd: 784, duration: 0.28, type: 'triangle' });
         break;
+      case 'creak':
+        this.playTone({ freqStart: 150, freqEnd: 95, duration: 0.09, type: 'sawtooth' });
+        break;
+      case 'splash':
+        this.playTone({ freqStart: 420, freqEnd: 120, duration: 0.24, type: 'triangle' });
+        break;
       default:
         break;
     }

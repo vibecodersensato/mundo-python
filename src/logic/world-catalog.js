@@ -59,9 +59,13 @@ export const WORLDS = Object.freeze([
         id: '2-2',
         mapKey: 'mundo-2-fase-2',
         label: '2-2 · Chefe Laço Infinito',
-        available: false,
+        available: true,
         requires: '2-1',
-        tip: DEFAULT_PYTHON_TIP
+        tip: {
+          title: 'Evite laços infinitos',
+          snippet: 'while ativo:\n    ativo = verificar()',
+          explanation: 'Garanta sempre uma condição de parada dentro do while.'
+        }
       }
     ]
   },

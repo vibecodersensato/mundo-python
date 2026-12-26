@@ -116,6 +116,15 @@ export class PreloadScene extends Phaser.Scene {
       }
     );
 
+    this.load.spritesheet(
+      'professor-nadando',
+      'assets/images/professor-nadando.png',
+      {
+        frameWidth: 32,
+        frameHeight: 32
+      }
+    );
+
     for (const [key, path] of BACKGROUND_LAYERS) {
       this.load.image(key, path);
     }
@@ -148,6 +157,24 @@ export class PreloadScene extends Phaser.Scene {
     );
 
     this.load.spritesheet(
+      'mundo-2-chefe-laco-infinito',
+      'assets/images/mundo-2-chefe-laco-infinito.png',
+      {
+        frameWidth: 48,
+        frameHeight: 48
+      }
+    );
+
+    this.load.spritesheet(
+      'alavanca-break',
+      'assets/images/fase2-sub/alavanca-break.png',
+      {
+        frameWidth: 32,
+        frameHeight: 32
+      }
+    );
+
+    this.load.spritesheet(
       'item-bandeira-checkpoint',
       'assets/images/itens/item-bandeira-checkpoint.png',
       {
@@ -172,6 +199,15 @@ export class PreloadScene extends Phaser.Scene {
     this.load.tilemapTiledJSON('fase-teste', 'assets/maps/fase-teste.json');
 
     preloadWaterfallAssets(this);
+
+    this.load.image('sub-oceano', 'assets/images/fase2-sub/oceano.png');
+    this.load.image('sub-ruinas', 'assets/images/fase2-sub/ruinas.png');
+    this.load.image('sub-corais', 'assets/images/fase2-sub/corais.png');
+    this.load.image('sub-chao', 'assets/images/fase2-sub/chao.png');
+    this.load.image('sub-plataforma-1', 'assets/images/fase2-sub/plataforma-1.png');
+    this.load.image('sub-plataforma-2', 'assets/images/fase2-sub/plataforma-2.png');
+    this.load.image('sub-plataforma-3', 'assets/images/fase2-sub/plataforma-3.png');
+    this.load.image('sub-plataforma-4', 'assets/images/fase2-sub/plataforma-4.png');
   }
 
   createLoadingBar() {
@@ -365,6 +401,14 @@ export class PreloadScene extends Phaser.Scene {
         repeat: -1
       });
     }
+    if (!this.anims.exists('professor-swim')) {
+      this.anims.create({
+        key: 'professor-swim',
+        frames: this.anims.generateFrameNumbers('professor-nadando', { start: 0, end: 5 }),
+        frameRate: 8,
+        repeat: -1
+      });
+    }
     for (const cfg of professorExtra2Anims) {
       if (!this.anims.exists(cfg.key)) {
         this.anims.create({
@@ -423,6 +467,27 @@ export class PreloadScene extends Phaser.Scene {
         this.anims.create({
           key: cfg.key,
           frames: this.anims.generateFrameNumbers('mundo-1-chefe-erro-sintaxe', {
+            start: cfg.start,
+            end: cfg.end
+          }),
+          frameRate: cfg.frameRate,
+          repeat: cfg.repeat
+        });
+      }
+    }
+
+    // Animações do chefe Laço Infinito (6x4 quadros 48x48)
+    const boss2Anims = [
+      { key: 'chefe-laco-girando', start: 0, end: 5, frameRate: 10, repeat: -1 },
+      { key: 'chefe-laco-ataque', start: 6, end: 11, frameRate: 10, repeat: 0 },
+      { key: 'chefe-laco-tonto', start: 12, end: 17, frameRate: 8, repeat: -1 },
+      { key: 'chefe-laco-atingido', start: 18, end: 23, frameRate: 10, repeat: 0 }
+    ];
+    for (const cfg of boss2Anims) {
+      if (!this.anims.exists(cfg.key)) {
+        this.anims.create({
+          key: cfg.key,
+          frames: this.anims.generateFrameNumbers('mundo-2-chefe-laco-infinito', {
             start: cfg.start,
             end: cfg.end
           }),

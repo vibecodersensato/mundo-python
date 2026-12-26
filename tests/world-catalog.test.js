@@ -28,7 +28,8 @@ describe('world catalog and python tips logic', () => {
     expect(isStageUnlocked(with11, '2-1')).toBe(false);
     expect(isStageUnlocked(save, '1-2', { devMode: true })).toBe(true);
     expect(isStageUnlocked(save, '2-1', { devMode: true })).toBe(true);
-    expect(isStageUnlocked(save, '2-2', { devMode: true })).toBe(false);
+    expect(isStageUnlocked(save, '2-2', { devMode: true })).toBe(true);
+    expect(isStageUnlocked(save, '3-1', { devMode: true })).toBe(false);
   });
 
   it('fornece uma dica curta de Python para cada fase do Mundo 1', () => {

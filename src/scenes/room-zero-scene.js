@@ -39,7 +39,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.creditsOverlay = null;
     this.activeInteractable = null;
     this.isSleepingOnSofa = false;
-    this.lampOn = true;
+    this.lampOn = false;
     this.backgroundImage = null;
     this.healthHud = null;
     this.saveState = null;
@@ -52,7 +52,9 @@ export class RoomZeroScene extends Phaser.Scene {
     this.spawnX = ROOM_ZERO_BOUNDS.spawnX;
     this.feedbackTimer = null;
     this.hintTimer = null;
-    this.hintTween = null;
+    this.hintHideTimer = null;
+    this.mapPreloadTimer = null;
+    this.hintOverlayEl = null;
     this.idleSinceInteractMs = 0;
     this.hintVisible = false;
   }
@@ -69,7 +71,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.isTransitioning = false;
     this.activeInteractable = null;
     this.isSleepingOnSofa = false;
-    this.lampOn = true;
+    this.lampOn = false;
     this.idleSinceInteractMs = 0;
     this.hintVisible = false;
 
@@ -88,9 +90,9 @@ export class RoomZeroScene extends Phaser.Scene {
 
     this.physics.world.setBounds(0, 0, ROOM_ZERO_BOUNDS.width, ROOM_ZERO_BOUNDS.height);
 
-    // Cenário fixo da Fase 0 (sem rolagem lateral)
+    // Cenário fixo da Fase 0 (sem rolagem lateral; inicia com luz apagada)
     this.backgroundImage = this.add
-      .image(0, 0, 'fase-0-cenario')
+      .image(0, 0, 'fase-0-cenario-apagado')
       .setOrigin(0, 0)
       .setDisplaySize(ROOM_ZERO_BOUNDS.width, ROOM_ZERO_BOUNDS.height)
       .setDepth(0);
@@ -120,18 +122,23 @@ export class RoomZeroScene extends Phaser.Scene {
     });
     this.syncHealthHud();
     this.showInteractHint(this.getInitialControlSource());
-    preloadWorldMapAssets();
+    // Adia o pré-carregamento do mapa para não disputar CPU/GPU nos primeiros segundos
+    this.mapPreloadTimer = setTimeout(() => {
+      this.mapPreloadTimer = null;
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => preloadWorldMapAssets(), { timeout: 1000 });
+      } else {
+        preloadWorldMapAssets();
+      }
+    }, 1500);
 
     if (this.shouldOpenIris) {
-      this.isTransitioning = true;
+      // Não trava o controle do jogador durante a abertura da íris
       requestAnimationFrame(() => {
         playIrisOpen({
           x: window.innerWidth / 2,
           y: window.innerHeight / 2,
-          durationMs: 420,
-          onComplete: () => {
-            this.isTransitioning = false;
-          }
+          durationMs: 420
         });
       });
     }
@@ -170,21 +177,35 @@ export class RoomZeroScene extends Phaser.Scene {
   }
 
   createPromptAndFeedback() {
-    // Posiciona a dica no rodapé central (longe da barra de vida no canto superior esquerdo)
-    this.hintBaseY = ROOM_ZERO_BOUNDS.height - 6;
-    this.hintText = this.add
-      .text(ROOM_ZERO_BOUNDS.width / 2, this.hintBaseY, '', {
-        fontFamily: '"Varela Round", sans-serif',
-        fontSize: '9px',
-        color: '#f6b94e',
-        backgroundColor: 'rgba(13, 17, 23, 0.92)',
-        padding: { x: 8, y: 4 },
-        align: 'center'
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(50)
-      .setAlpha(0)
-      .setVisible(false);
+    // Dica em camada HTML fixa com animação GPU-acelerada (longe da barra de vida e sem pesar no canvas)
+    this.hintText = null;
+    if (typeof document !== 'undefined') {
+      const staleHint = document.getElementById('room-zero-hint');
+      if (staleHint) {
+        staleHint.remove();
+      }
+      const el = document.createElement('div');
+      el.id = 'room-zero-hint';
+      el.style.position = 'fixed';
+      el.style.left = '50%';
+      el.style.bottom = 'clamp(10px, 3vh, 26px)';
+      el.style.transform = 'translate3d(-50%, 8px, 0)';
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 260ms ease, transform 260ms ease';
+      el.style.fontFamily = '"Varela Round", sans-serif';
+      el.style.fontSize = 'clamp(12px, 2.5vh, 18px)';
+      el.style.color = '#f6b94e';
+      el.style.backgroundColor = 'rgba(13, 17, 23, 0.92)';
+      el.style.padding = '6px 14px';
+      el.style.borderRadius = '6px';
+      el.style.pointerEvents = 'none';
+      el.style.userSelect = 'none';
+      el.style.zIndex = '19';
+      el.style.whiteSpace = 'nowrap';
+      const root = document.getElementById('app') || document.body;
+      root.appendChild(el);
+      this.hintOverlayEl = el;
+    }
 
     this.feedbackText = this.add
       .text(ROOM_ZERO_BOUNDS.width / 2, ROOM_ZERO_BOUNDS.height - 26, '', {
@@ -200,32 +221,26 @@ export class RoomZeroScene extends Phaser.Scene {
   }
 
   showInteractHint(activeSource) {
-    if (!this.hintText) {
+    if (!this.hintOverlayEl) {
       return;
     }
     this.hintVisible = true;
     this.idleSinceInteractMs = 0;
-    if (this.hintTween) {
-      this.hintTween.stop();
-      this.hintTween = null;
-    }
     if (this.hintTimer) {
       this.hintTimer.remove(false);
       this.hintTimer = null;
     }
+    if (this.hintHideTimer) {
+      clearTimeout(this.hintHideTimer);
+      this.hintHideTimer = null;
+    }
 
-    this.hintText
-      .setText(getInteractHintMessage(activeSource))
-      .setPosition(ROOM_ZERO_BOUNDS.width / 2, this.hintBaseY + 6)
-      .setAlpha(0)
-      .setVisible(true);
-
-    this.hintTween = this.tweens.add({
-      targets: this.hintText,
-      y: this.hintBaseY,
-      alpha: 1,
-      duration: 280,
-      ease: 'Cubic.easeOut'
+    this.hintOverlayEl.textContent = getInteractHintMessage(activeSource);
+    requestAnimationFrame(() => {
+      if (this.hintOverlayEl && this.hintVisible) {
+        this.hintOverlayEl.style.opacity = '1';
+        this.hintOverlayEl.style.transform = 'translate3d(-50%, 0, 0)';
+      }
     });
 
     this.hintTimer = this.time.delayedCall(HINT_DURATION_MS, () => {
@@ -239,30 +254,20 @@ export class RoomZeroScene extends Phaser.Scene {
       this.hintTimer.remove(false);
       this.hintTimer = null;
     }
-    if (this.hintTween) {
-      this.hintTween.stop();
-      this.hintTween = null;
+    if (this.hintHideTimer) {
+      clearTimeout(this.hintHideTimer);
+      this.hintHideTimer = null;
     }
-    if (!this.hintText || !this.hintText.visible) {
+    if (!this.hintOverlayEl) {
       return;
     }
     if (immediate) {
-      this.hintText.setVisible(false).setAlpha(0);
+      this.hintOverlayEl.style.opacity = '0';
+      this.hintOverlayEl.style.transform = 'translate3d(-50%, 8px, 0)';
       return;
     }
-    this.hintTween = this.tweens.add({
-      targets: this.hintText,
-      y: this.hintBaseY + 4,
-      alpha: 0,
-      duration: 260,
-      ease: 'Cubic.easeIn',
-      onComplete: () => {
-        if (this.hintText) {
-          this.hintText.setVisible(false);
-        }
-        this.hintTween = null;
-      }
-    });
+    this.hintOverlayEl.style.opacity = '0';
+    this.hintOverlayEl.style.transform = 'translate3d(-50%, 6px, 0)';
   }
 
   createControls() {
@@ -583,8 +588,8 @@ export class RoomZeroScene extends Phaser.Scene {
       return;
     }
 
-    if (this.hintVisible && input.switched) {
-      this.hintText.setText(getInteractHintMessage(input.activeSource));
+    if (this.hintVisible && input.switched && this.hintOverlayEl) {
+      this.hintOverlayEl.textContent = getInteractHintMessage(input.activeSource);
     }
 
     const dtMs = Math.min(50, Math.max(0, delta || 16.67));
@@ -645,9 +650,17 @@ export class RoomZeroScene extends Phaser.Scene {
       this.healthHud.destroy();
       this.healthHud = null;
     }
-    if (this.hintTween) {
-      this.hintTween.stop();
-      this.hintTween = null;
+    if (this.mapPreloadTimer) {
+      clearTimeout(this.mapPreloadTimer);
+      this.mapPreloadTimer = null;
+    }
+    if (this.hintHideTimer) {
+      clearTimeout(this.hintHideTimer);
+      this.hintHideTimer = null;
+    }
+    if (this.hintOverlayEl) {
+      this.hintOverlayEl.remove();
+      this.hintOverlayEl = null;
     }
     if (this.hintTimer) {
       this.hintTimer.remove(false);

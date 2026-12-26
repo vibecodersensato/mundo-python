@@ -112,6 +112,15 @@ export class Player {
     }
   }
 
+  playSwimAnim() {
+    if (this.sprite.texture.key !== 'professor-nadando') {
+      this.sprite.body.setOffset(10, 32 - PLAYER_HITBOX.height - CHARACTER_GROUND_SINK_PX);
+    }
+    if (this.sprite.anims.currentAnim?.key !== 'professor-swim') {
+      this.sprite.play('professor-swim', true);
+    }
+  }
+
   triggerDie() {
     this.isDying = true;
     this.activeIdleAnim = null;

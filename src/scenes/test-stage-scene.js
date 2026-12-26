@@ -31,7 +31,10 @@ import {
   stepInvincibility,
   STOMP_BOUNCE_VELOCITY
 } from '../logic/combat.js';
-import { stepEnemyAi } from '../logic/enemy-ai.js';
+import {
+  evaluateEnemyAttackAction,
+  stepEnemyAi
+} from '../logic/enemy-ai.js';
 import { createIdleState, stepIdleState } from '../logic/idle-actions.js';
 import {
   hasSampleActivity
@@ -264,6 +267,7 @@ export class TestStageScene extends Phaser.Scene {
     this.droppedItemsGroup = this.physics.add.group();
     this.enemiesGroup = this.physics.add.group();
     this.projectilesGroup = this.physics.add.group({ allowGravity: false });
+    this.enemyProjectilesGroup = this.physics.add.group({ allowGravity: false });
 
     this.createEnemies(parsed.enemies);
     this.createStageMarkers(parsed);
@@ -450,6 +454,29 @@ export class TestStageScene extends Phaser.Scene {
       this.handleProjectileEnemyHit,
       null,
       this
+    );
+    this.physics.add.overlap(
+      this.player.sprite,
+      this.enemyProjectilesGroup,
+      (_playerSprite, projSprite) => {
+        if (!projSprite?.active) {
+          return;
+        }
+        const origin = { x: projSprite.x };
+        projSprite.destroy();
+        this.applyPlayerDamage(origin);
+      },
+      null,
+      this
+    );
+    this.physics.add.collider(
+      this.enemyProjectilesGroup,
+      this.terrainLayer,
+      (projSprite) => {
+        if (projSprite?.active) {
+          projSprite.destroy();
+        }
+      }
     );
 
     this.cameras.main.startFollow(this.player.sprite, true, 0.16, 0.16);
@@ -858,7 +885,13 @@ export class TestStageScene extends Phaser.Scene {
     this.pendingPendriveSlots = new Set();
     this.cachedPendriveCount = 0;
     this.points = 0;
-    this.restartStage();
+    this.stageCompleted = false;
+    this.pauseState = createPauseState();
+    this.wasPhysicsPaused = false;
+    if (this.pauseOverlay) {
+      this.pauseOverlay.update({ visible: false });
+    }
+    this.scene.start('RoomZeroScene', { irisOpen: true });
   }
 
   updateAudioVolumes(partial) {
@@ -1426,6 +1459,7 @@ export class TestStageScene extends Phaser.Scene {
             }
           : stepEnemyAi({
               enemyType: enemyState.type,
+              textureKey,
               enemyX: entity.x,
               enemyY: entity.y,
               originX,
@@ -1439,6 +1473,32 @@ export class TestStageScene extends Phaser.Scene {
               playerX,
               playerY
             });
+
+      // Executa o padrão único de ataque ('jump' ou 'shoot') quando o inimigo enxerga o jogador à frente
+      const attack = evaluateEnemyAttackAction({
+        enemyType: enemyState.type,
+        textureKey,
+        enemyX: entity.x,
+        enemyY: entity.y,
+        dir: ai.dir,
+        playerX,
+        playerY,
+        onGround: Boolean(entity.body.blocked.down || entity.body.touching.down),
+        attackCooldown: entity.getData('attackCooldown') || 0,
+        dt
+      });
+      entity.setData('attackCooldown', attack.nextCooldown);
+      if (calmCooldown <= 0) {
+        if (attack.shouldJump) {
+          entity.body.setVelocityY(-attack.jumpVelocity);
+        } else if (attack.shouldShoot) {
+          this.spawnEnemyProjectile(
+            entity.x + attack.projectileDir * 12,
+            entity.y - 10,
+            attack.projectileDir * attack.projectileSpeed
+          );
+        }
+      }
 
       // Detecta inimigo preso em canto (indo e vindo ou travado sem progresso horizontal)
       const lastProgressX = entity.getData('lastProgressX') ?? entity.x;
@@ -1751,6 +1811,24 @@ export class TestStageScene extends Phaser.Scene {
     }
   }
 
+  spawnEnemyProjectile(x, y, vx) {
+    if (!this.enemyProjectilesGroup) {
+      return;
+    }
+    const proj = this.add.circle(x, y, 3, 0xf6b94e, 1).setDepth(28);
+    proj.setStrokeStyle(1, 0x181b27, 1);
+    this.enemyProjectilesGroup.add(proj);
+    if (proj.body) {
+      proj.body.setAllowGravity(false);
+      proj.body.setVelocityX(vx);
+    }
+    this.time.delayedCall(2200, () => {
+      if (proj.active) {
+        proj.destroy();
+      }
+    });
+  }
+
   applyPlayerDamage(enemySprite = null) {
     const result = resolvePlayerHit(this.combatState, this.itemState);
     if (result.ignored) {
@@ -1935,10 +2013,13 @@ export class TestStageScene extends Phaser.Scene {
     const spriteKey = ITEM_SPRITE_BY_CONTENT[content] || 'item-codigo';
     const spinAnim = `${spriteKey}-spin`;
 
-    if (content === 'cafe' || content === 'cracha' || content === 'teclado') {
-      const item = this.collectiblesGroup.create(x, y, spriteKey, 0);
-      item.setData('kind', content);
+    if (content === 'cafe' || content === 'cracha' || content === 'teclado' || content === 'linha') {
+      const isCodeLine = content === 'linha';
+      const startY = isCodeLine ? y + 6 : y;
+      const item = this.collectiblesGroup.create(x, startY, spriteKey, 0);
+      item.setData('kind', isCodeLine ? 'linha-codigo' : content);
       item.setDepth(15);
+      item.setScale(1);
       item.body.setSize(16, 16);
       item.body.setOffset(4, 4);
 
@@ -1946,39 +2027,39 @@ export class TestStageScene extends Phaser.Scene {
         item.play(spinAnim);
       }
 
-      this.tweens.add({
-        targets: item,
-        y: y - 3,
-        duration: 450,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
+      if (isCodeLine) {
+        // Sai do bloco e permanece flutuando em tamanho padrão (1.0) até o jogador coletar
+        this.tweens.add({
+          targets: item,
+          y,
+          duration: 220,
+          ease: 'Back.easeOut',
+          onComplete: () => {
+            if (!item.active) {
+              return;
+            }
+            this.tweens.add({
+              targets: item,
+              y: y - 3,
+              duration: 450,
+              yoyo: true,
+              repeat: -1,
+              ease: 'Sine.easeInOut'
+            });
+          }
+        });
+      } else {
+        this.tweens.add({
+          targets: item,
+          y: y - 3,
+          duration: 450,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+      }
       return;
     }
-
-    // Linha de código girando ao sair do bloco
-    this.addCollectedCodeLines(1);
-    if (this.retroAudio) {
-      this.retroAudio.playSfx('collect');
-    }
-    this.particles.emit(
-      'item-collect',
-      { x, y },
-      { visualComfort: this.prefs.confortoVisual }
-    );
-    const codeItem = this.add.sprite(x, y, spriteKey, 0).setScale(0.65).setDepth(15);
-    if (this.anims.exists(spinAnim)) {
-      codeItem.play(spinAnim);
-    }
-    this.tweens.add({
-      targets: codeItem,
-      y: y - 16,
-      alpha: 0,
-      duration: 420,
-      ease: 'Quad.easeOut',
-      onComplete: () => codeItem.destroy()
-    });
   }
 
   clearVictoryRays({ immediate = false } = {}) {
@@ -2196,7 +2277,7 @@ export class TestStageScene extends Phaser.Scene {
           0
         );
         line.setData('kind', 'linha-codigo');
-        line.setScale(0.65);
+        line.setScale(1);
         line.setDepth(14);
         line.body.setSize(16, 16);
         line.body.setOffset(4, 4);
@@ -2346,9 +2427,7 @@ export class TestStageScene extends Phaser.Scene {
     const item = this.droppedItemsGroup.create(x, y - 4, spriteKey, 0);
     item.setData('kind', isCodeLine ? 'linha-codigo' : content);
     item.setDepth(15);
-    if (isCodeLine) {
-      item.setScale(0.65);
-    }
+    item.setScale(1);
     item.body.setSize(14, 14);
     item.body.setOffset(5, 5);
     item.body.setBounce(0.2);
