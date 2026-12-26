@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { preloadWaterfallAssets } from '../objects/waterfall.js';
 import { showLoadError } from '../ui/error-overlay.js';
+import { preloadWorldMapAssets } from './world-map-scene.js';
 
 const BACKGROUND_LAYERS = [
   ['bg-ceu', 'assets/images/fase1/fundo/fundo-0-ceu.png'],
@@ -82,6 +83,10 @@ export class PreloadScene extends Phaser.Scene {
     });
 
     this.load.image('logo-portrait', 'assets/logo.png');
+    this.load.image('titulo-mundo-python', 'assets/images/titulo-mundo-python.png');
+    this.load.image('mapa-mundo', 'assets/images/mapa/mapa-mundo.webp');
+    this.load.image('mapa-professor-pequeno', 'assets/images/mapa/professor-pequeno.png');
+    this.load.image('mapa-icones', 'assets/images/mapa/mapa-icones.png');
     this.load.image('fase-0-cenario', 'assets/images/fase0/fase-0-cenario.jpeg');
     this.load.image(
       'fase-0-cenario-apagado',
@@ -294,6 +299,7 @@ export class PreloadScene extends Phaser.Scene {
 
     this.registerAnimations();
     this.warmPortraitTexture();
+    preloadWorldMapAssets();
 
     const startStage = () => {
       if (this.hasLoadError || !this.scene.isActive('PreloadScene')) {
