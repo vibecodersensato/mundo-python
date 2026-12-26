@@ -161,8 +161,7 @@ export class RoomZeroScene extends Phaser.Scene {
     });
     this.youtubeOverlay = new YoutubeOverlay({
       onClose: () => {
-        this.youtubeOpen = false;
-        this.idleSinceInteractMs = 0;
+        this.zoomOutFromComputer();
       }
     });
     this.bindDialogueExtraKeys();
@@ -701,6 +700,75 @@ export class RoomZeroScene extends Phaser.Scene {
     }
   }
 
+  openComputerWithZoom() {
+    if (this.youtubeOpen || this.isTransitioning) {
+      return;
+    }
+    this.doorBlockedUntilStudy = false;
+    this.youtubeOpen = true;
+    this.isTransitioning = true;
+    this.hideInteractHint();
+    this.player.body.setVelocity(0, 0);
+
+    const comfort = Boolean(this.prefs?.confortoVisual);
+    const zoomMs = comfort ? 180 : 520;
+    const cam = this.cameras?.main;
+
+    if (!cam || comfort) {
+      if (this.youtubeOverlay) {
+        this.youtubeOverlay.show({ comfortMode: comfort });
+      }
+      this.isTransitioning = false;
+      return;
+    }
+
+    cam.pan(262, 102, zoomMs, 'Cubic.easeInOut', true);
+    cam.zoomTo(3.4, zoomMs, 'Cubic.easeInOut', true);
+
+    this.time.delayedCall(Math.round(zoomMs * 0.72), () => {
+      if (!this.youtubeOpen) {
+        return;
+      }
+      if (this.youtubeOverlay) {
+        this.youtubeOverlay.show({ comfortMode: false });
+      }
+      this.isTransitioning = false;
+    });
+  }
+
+  zoomOutFromComputer() {
+    const comfort = Boolean(this.prefs?.confortoVisual);
+    const cam = this.cameras?.main;
+
+    if (!cam || comfort || cam.zoom <= 1.02) {
+      this.youtubeOpen = false;
+      this.isTransitioning = false;
+      this.idleSinceInteractMs = 0;
+      return;
+    }
+
+    const zoomMs = 520;
+    this.isTransitioning = true;
+    cam.pan(
+      ROOM_ZERO_BOUNDS.width / 2,
+      ROOM_ZERO_BOUNDS.height / 2,
+      zoomMs,
+      'Cubic.easeInOut',
+      true
+    );
+    cam.zoomTo(1, zoomMs, 'Cubic.easeInOut', true);
+
+    this.time.delayedCall(zoomMs + 20, () => {
+      if (cam) {
+        cam.setZoom(1);
+        cam.setScroll(0, 0);
+      }
+      this.youtubeOpen = false;
+      this.isTransitioning = false;
+      this.idleSinceInteractMs = 0;
+    });
+  }
+
   triggerInteraction(item) {
     if (!item) {
       return;
@@ -726,13 +794,7 @@ export class RoomZeroScene extends Phaser.Scene {
       return;
     }
     if (item.id === 'computador') {
-      this.doorBlockedUntilStudy = false;
-      this.youtubeOpen = true;
-      if (this.youtubeOverlay) {
-        this.youtubeOverlay.show({
-          comfortMode: Boolean(this.prefs?.confortoVisual)
-        });
-      }
+      this.openComputerWithZoom();
       return;
     }
     this.feedbackText.setText(item.feedback).setVisible(true);

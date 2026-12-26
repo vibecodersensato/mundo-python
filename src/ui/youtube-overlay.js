@@ -26,8 +26,10 @@ export class YoutubeOverlay {
     this.currentFrame = 0;
     this.animTimer = null;
     this.rootEl = null;
+    this.stageEl = null;
     this.professorEl = null;
     this.keydownHandler = null;
+    this.hideTimer = null;
     this.openGuardUntil = 0;
   }
 
@@ -49,6 +51,8 @@ export class YoutubeOverlay {
       'justify-content:center',
       'background:rgba(9, 10, 16, 0.94)',
       'padding:clamp(8px, 2vh, 20px)',
+      'opacity:0',
+      'transition:opacity 240ms ease-out',
       'user-select:none'
     ].join(';');
 
@@ -60,6 +64,8 @@ export class YoutubeOverlay {
       'max-height:100%',
       'overflow:hidden',
       'border-radius:6px',
+      'transform:scale(0.86)',
+      'transition:transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
       'box-shadow:0 16px 48px rgba(0, 0, 0, 0.85)'
     ].join(';');
 
@@ -161,6 +167,7 @@ export class YoutubeOverlay {
     parent.appendChild(root);
 
     this.rootEl = root;
+    this.stageEl = stage;
     this.professorEl = professor;
   }
 
@@ -179,11 +186,36 @@ export class YoutubeOverlay {
       return;
     }
 
+    if (this.hideTimer) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
+
     this.visible = true;
     this.currentFrame = 0;
-    this.openGuardUntil = Date.now() + 260;
+    this.openGuardUntil = Date.now() + 320;
     this.applyFrame(0);
+
+    const enterMs = this.comfortMode ? 120 : 240;
+    this.rootEl.style.transition = `opacity ${enterMs}ms ease-out`;
+    this.rootEl.style.opacity = '0';
     this.rootEl.style.display = 'flex';
+    if (this.stageEl) {
+      this.stageEl.style.transition = this.comfortMode
+        ? 'none'
+        : `transform ${enterMs + 20}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      this.stageEl.style.transform = this.comfortMode ? 'scale(1)' : 'scale(0.86)';
+    }
+
+    requestAnimationFrame(() => {
+      if (!this.visible || !this.rootEl) {
+        return;
+      }
+      this.rootEl.style.opacity = '1';
+      if (this.stageEl) {
+        this.stageEl.style.transform = 'scale(1)';
+      }
+    });
 
     this.stopAnimation();
     const frameMs = this.comfortMode ? COMFORT_FRAME_MS : NORMAL_FRAME_MS;
@@ -227,20 +259,39 @@ export class YoutubeOverlay {
     }
     this.visible = false;
     this.stopAnimation();
-    if (this.rootEl) {
-      this.rootEl.style.display = 'none';
-    }
     if (this.keydownHandler && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownHandler, true);
       this.keydownHandler = null;
     }
+
+    const exitMs = this.comfortMode ? 110 : 220;
+    if (this.rootEl) {
+      this.rootEl.style.transition = `opacity ${exitMs}ms ease-in`;
+      this.rootEl.style.opacity = '0';
+    }
+    if (this.stageEl && !this.comfortMode) {
+      this.stageEl.style.transition = `transform ${exitMs}ms ease-in`;
+      this.stageEl.style.transform = 'scale(0.86)';
+    }
+
     if (typeof this.onClose === 'function') {
       this.onClose();
     }
+
+    this.hideTimer = setTimeout(() => {
+      this.hideTimer = null;
+      if (this.rootEl && !this.visible) {
+        this.rootEl.style.display = 'none';
+      }
+    }, exitMs + 20);
   }
 
   destroy() {
     this.stopAnimation();
+    if (this.hideTimer) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
     if (this.keydownHandler && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownHandler, true);
       this.keydownHandler = null;
@@ -249,6 +300,7 @@ export class YoutubeOverlay {
       this.rootEl.parentNode.removeChild(this.rootEl);
     }
     this.rootEl = null;
+    this.stageEl = null;
     this.professorEl = null;
     this.visible = false;
   }
