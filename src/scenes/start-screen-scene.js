@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
 import { RetroAudio } from '../audio/retro-audio.js';
+import { loadGlobalPlayerState } from '../logic/player-state.js';
 import { loadPrefs } from '../logic/prefs.js';
+import { loadSave } from '../logic/save-storage.js';
 import {
   createChaseSequenceState,
   getStartPromptMessage,
+  resolveStartDestination,
   resolveTripStartPlan,
   START_SCREEN_COPYRIGHT,
   stepChaseActors
@@ -433,6 +436,11 @@ export class StartScreenScene extends Phaser.Scene {
 
   enterRoomZero() {
     const durationMs = this.prefs?.confortoVisual ? 420 : 760;
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    const playerState = loadGlobalPlayerState(storage);
+    const saveState = loadSave(storage).save;
+    const dest = resolveStartDestination(playerState, saveState);
+
     const center = this.professorSprite?.active
       ? getPhaserPointViewportCenter(
           this,
@@ -446,10 +454,9 @@ export class StartScreenScene extends Phaser.Scene {
       y: center.y,
       durationMs,
       onComplete: () => {
-        this.scene.start('RoomZeroScene', {
-          irisOpen: true,
-          irisDurationMs: durationMs,
-          startSleepingOnSofa: true
+        this.scene.start(dest.sceneKey, {
+          ...dest.data,
+          irisDurationMs: durationMs
         });
       }
     });

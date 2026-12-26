@@ -3,7 +3,9 @@ import {
   advanceChaseRound,
   CHASE_CAST,
   createChaseSequenceState,
+  getLatestUnlockedStageNode,
   getStartPromptMessage,
+  resolveStartDestination,
   resolveTripStartPlan,
   START_SCREEN_COPYRIGHT,
   stepChaseActors
@@ -90,5 +92,39 @@ describe('start-screen logic', () => {
     expect(fromRight.startX).toBeGreaterThan(320);
     expect(fromRight.tripX).toBeLessThan(320);
     expect(fromRight.direction).toBe(-1);
+  });
+
+  it('leva um jogo novo para a Fase 0 dormindo no sofá e um jogo já iniciado para o mapa na última fase liberada', () => {
+    expect(
+      resolveStartDestination({ computerInternetDown: false }, { completedStages: {} })
+    ).toEqual({
+      sceneKey: 'RoomZeroScene',
+      data: { irisOpen: true, startSleepingOnSofa: true }
+    });
+
+    expect(
+      resolveStartDestination({ computerInternetDown: true }, { completedStages: {} })
+    ).toEqual({
+      sceneKey: 'WorldMapScene',
+      data: { node: 1, irisOpen: true }
+    });
+
+    expect(
+      resolveStartDestination(
+        { computerInternetDown: true },
+        { completedStages: { '1-1': { bestScore: 1000 }, '1-2': { bestScore: 2000 } } }
+      )
+    ).toEqual({
+      sceneKey: 'WorldMapScene',
+      data: { node: 3, irisOpen: true }
+    });
+
+    expect(
+      getLatestUnlockedStageNode({
+        '1-1': {},
+        '1-2': {},
+        '2-1': {}
+      })
+    ).toBe(4);
   });
 });

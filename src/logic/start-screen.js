@@ -1,3 +1,9 @@
+import {
+  getTrailNodeState,
+  NODE_STATES,
+  TRAIL_NODE_COUNT
+} from './world-map-trail.js';
+
 export const START_SCREEN_COPYRIGHT = '© 2026 Curso em Vídeo Games';
 
 export const CHASE_CAST = Object.freeze([
@@ -127,5 +133,39 @@ export function resolveTripStartPlan(
     startX,
     tripX,
     direction: entryDir
+  };
+}
+
+export function getLatestUnlockedStageNode(completedStages = {}) {
+  for (let node = TRAIL_NODE_COUNT - 1; node >= 1; node -= 1) {
+    if (getTrailNodeState(node, completedStages) !== NODE_STATES.LOCKED) {
+      return node;
+    }
+  }
+  return 1;
+}
+
+export function resolveStartDestination(playerState = {}, saveState = {}) {
+  const completedStages = saveState?.completedStages || {};
+  const hasCompletedAnyStage = Object.keys(completedStages).length > 0;
+  const hasStartedGame =
+    Boolean(playerState?.computerInternetDown) || hasCompletedAnyStage;
+
+  if (!hasStartedGame) {
+    return {
+      sceneKey: 'RoomZeroScene',
+      data: {
+        irisOpen: true,
+        startSleepingOnSofa: true
+      }
+    };
+  }
+
+  return {
+    sceneKey: 'WorldMapScene',
+    data: {
+      node: getLatestUnlockedStageNode(completedStages),
+      irisOpen: true
+    }
   };
 }
