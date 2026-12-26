@@ -372,13 +372,22 @@ export class StartScreenScene extends Phaser.Scene {
 
       const slideTargetX = Math.max(
         24,
-        Math.min(CANVAS_WIDTH - 24, this.professorSprite.x + plan.direction * 18)
+        Math.min(CANVAS_WIDTH - 24, this.professorSprite.x + plan.direction * 30)
       );
       this.tweens.add({
         targets: this.professorSprite,
         x: slideTargetX,
-        duration: 420,
+        duration: 620,
         ease: 'Quad.easeOut',
+        onUpdate: (tween) => {
+          if (tween.progress > 0.35 && tween.progress < 0.78 && Math.random() < 0.25) {
+            this.spawnDustPuff(
+              this.professorSprite.x - plan.direction * 6,
+              RUN_FLOOR_Y,
+              plan.direction
+            );
+          }
+        },
         onComplete: () => {
           this.audio.playSfx('block');
           this.spawnDustPuff(
@@ -391,11 +400,12 @@ export class StartScreenScene extends Phaser.Scene {
             RUN_FLOOR_Y - 1,
             plan.direction
           );
-        }
-      });
 
-      this.time.delayedCall(920, () => {
-        this.enterRoomZero();
+          // Espera 2 segundos caído de cara no chão antes de iniciar a transição
+          this.time.delayedCall(2000, () => {
+            this.enterRoomZero();
+          });
+        }
       });
     };
 
