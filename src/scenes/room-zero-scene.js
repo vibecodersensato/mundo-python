@@ -157,6 +157,10 @@ export class RoomZeroScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#000000');
     this.cameras.main.setBounds(0, 0, ROOM_ZERO_BOUNDS.width, ROOM_ZERO_BOUNDS.height);
     this.cameras.main.setScroll(0, 0);
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('mp-black-stage-active');
+      document.body.classList.add('mp-black-stage-active');
+    }
 
     ensureAuxTextures(this);
 
@@ -1108,6 +1112,10 @@ export class RoomZeroScene extends Phaser.Scene {
   }
 
   cleanup() {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('mp-black-stage-active');
+      document.body.classList.remove('mp-black-stage-active');
+    }
     this.persistHpIfChanged();
     if (this.healthHud) {
       this.healthHud.destroy();
