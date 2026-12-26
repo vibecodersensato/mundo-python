@@ -51,6 +51,7 @@ describe('room-zero', () => {
     expect(SOFA_REST_POSITION.x).toBeGreaterThanOrEqual(ROOM_ZERO_BOUNDS.minX);
     expect(SOFA_REST_POSITION.x).toBeLessThanOrEqual(ROOM_ZERO_BOUNDS.maxX);
     expect(SOFA_REST_POSITION.y).toBeLessThan(ROOM_ZERO_BOUNDS.floorY);
+    expect(ROOM_ZERO_BOUNDS.doorSpawnX).toBe(160);
   });
 
   it('retorna a dica de interação correta para cada modo de controle', () => {

@@ -4,7 +4,8 @@ export const ROOM_ZERO_BOUNDS = Object.freeze({
   floorY: 146,
   minX: 28,
   maxX: 292,
-  spawnX: 75
+  spawnX: 75,
+  doorSpawnX: 160
 });
 
 export const HINT_DURATION_MS = 4000;

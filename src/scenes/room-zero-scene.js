@@ -93,6 +93,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.dialogueGuardUntilMs = 0;
     this.prevDialogueDirHeld = false;
     this.dialogueKeyHandler = null;
+    this.explicitSpawnX = null;
     this.spawnX = ROOM_ZERO_BOUNDS.spawnX;
     this.feedbackTimer = null;
     this.hintTimer = null;
@@ -111,9 +112,9 @@ export class RoomZeroScene extends Phaser.Scene {
         : 420;
     this.shouldFadeIn = Boolean(data?.fadeIn);
     this.startSleepingOnSofa = Boolean(data?.startSleepingOnSofa);
-    this.spawnX = clampRoomZeroX(
-      Number.isFinite(data?.spawnX) ? data.spawnX : ROOM_ZERO_BOUNDS.spawnX
-    );
+    this.explicitSpawnX = Number.isFinite(data?.spawnX)
+      ? clampRoomZeroX(data.spawnX)
+      : null;
   }
 
   create() {
@@ -147,6 +148,9 @@ export class RoomZeroScene extends Phaser.Scene {
     this.startSleepingOnSofa = isIntroPending;
     this.pendingWakeupDialogue = isIntroPending;
     this.doorBlockedUntilStudy = isIntroPending;
+    this.spawnX =
+      this.explicitSpawnX ??
+      (isIntroPending ? ROOM_ZERO_BOUNDS.spawnX : ROOM_ZERO_BOUNDS.doorSpawnX);
     this.hp = this.globalPlayerState.hp;
     this.lastSavedHp = Math.round(this.hp);
 
