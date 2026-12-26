@@ -52,6 +52,7 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.speechBubble = null;
     this.dialogIndex = -1;
     this.dialogActive = false;
+    this.dialogueGuardUntilMs = 0;
     this.bannerEl = null;
     this.runnerHudEl = null;
     this.runnerOverlayEl = null;
@@ -460,7 +461,12 @@ export class UnderConstructionScene extends Phaser.Scene {
     }
 
     this.canvasTapHandler = () => {
-      if (this.mode === 'runner' && this.runnerState?.active && !this.paused) {
+      if (this.paused || this.isTransitioning) return;
+      if (this.dialogActive) {
+        this.advanceStageDialogue();
+        return;
+      }
+      if (this.mode === 'runner' && this.runnerState?.active) {
         this.runnerTouchTap = true;
       }
     };
@@ -682,8 +688,14 @@ export class UnderConstructionScene extends Phaser.Scene {
 
   advanceStageDialogue() {
     if (!this.dialogActive) return;
-    if (this.speechBubble?.isTyping?.()) {
-      this.speechBubble.finishTyping?.();
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now < this.dialogueGuardUntilMs) {
+      return;
+    }
+    this.dialogueGuardUntilMs = now + 150;
+
+    if (this.speechBubble?.isTyping) {
+      this.speechBubble.completeTyping();
       return;
     }
     this.dialogIndex += 1;
