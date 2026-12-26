@@ -1,0 +1,437 @@
+import Phaser from 'phaser';
+import { RetroAudio } from '../audio/retro-audio.js';
+import { loadPrefs } from '../logic/prefs.js';
+import {
+  createChaseSequenceState,
+  getStartPromptMessage,
+  START_SCREEN_COPYRIGHT,
+  stepChaseActors
+} from '../logic/start-screen.js';
+import { playIrisClose, playIrisOpen } from '../ui/iris-transition.js';
+
+const CANVAS_WIDTH = 320;
+const CANVAS_HEIGHT = 180;
+const RUN_FLOOR_Y = 132;
+const INPUT_GUARD_MS = 250;
+const TITLE_LOGO_SRC = 'assets/images/titulo-mundo-python.png';
+
+export class StartScreenScene extends Phaser.Scene {
+  constructor() {
+    super('StartScreenScene');
+    this.prefs = null;
+    this.audio = null;
+    this.chaseState = null;
+    this.professorSprite = null;
+    this.characterSprite = null;
+    this.dustPuffs = [];
+    this.dustSpawnTimer = 0;
+    this.elapsedSec = 0;
+    this.controlSource = 'keyboard';
+    this.isTransitioning = false;
+    this.overlayEl = null;
+    this.promptEl = null;
+    this.keydownHandler = null;
+    this.pointerHandler = null;
+    this.prevPadConfirm = false;
+  }
+
+  create() {
+    this.elapsedSec = 0;
+    this.dustSpawnTimer = 0;
+    this.dustPuffs = [];
+    this.isTransitioning = false;
+    this.prevPadConfirm = false;
+
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    this.prefs = loadPrefs(storage);
+    this.controlSource = this.detectInitialControlSource();
+
+    this.audio = new RetroAudio({
+      musicVolume: this.prefs.musicVolume,
+      sfxVolume: this.prefs.sfxVolume
+    });
+
+    this.cameras.main.setBackgroundColor('#000000');
+    this.cameras.main.setBounds(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    this.cameras.main.setScroll(0, 0);
+
+    this.chaseState = createChaseSequenceState({ width: CANVAS_WIDTH });
+    this.createRunners();
+    this.createOverlay();
+    this.bindInputs();
+
+    this.events.once('shutdown', () => this.cleanup());
+    this.events.once('destroy', () => this.cleanup());
+
+    playIrisOpen({
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+      durationMs: 360
+    });
+  }
+
+  detectInitialControlSource() {
+    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+      const pads = navigator.getGamepads();
+      for (const pad of pads) {
+        if (pad && pad.connected) {
+          return 'gamepad';
+        }
+      }
+    }
+    if (
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)')?.matches ||
+        (navigator?.maxTouchPoints || 0) > 0)
+    ) {
+      return 'touch';
+    }
+    return 'keyboard';
+  }
+
+  setControlSource(nextSource) {
+    if (this.controlSource === nextSource) {
+      return;
+    }
+    this.controlSource = nextSource;
+    if (this.promptEl) {
+      this.promptEl.textContent = getStartPromptMessage(this.controlSource);
+    }
+  }
+
+  createRunners() {
+    this.professorSprite = this.add
+      .sprite(this.chaseState.professorX, RUN_FLOOR_Y, 'professor', 6)
+      .setOrigin(0.5, 1)
+      .setDepth(20);
+
+    if (this.anims.exists('professor-run')) {
+      this.professorSprite.play('professor-run');
+    }
+
+    this.characterSprite = this.add
+      .sprite(
+        this.chaseState.characterX,
+        RUN_FLOOR_Y + 2,
+        this.chaseState.characterKey,
+        6
+      )
+      .setOrigin(0.5, 1)
+      .setDepth(19);
+
+    this.applyRoundVisuals();
+  }
+
+  applyRoundVisuals() {
+    const facingLeft = this.chaseState.direction < 0;
+    if (this.professorSprite && this.professorSprite.active) {
+      this.professorSprite.setPosition(this.chaseState.professorX, RUN_FLOOR_Y);
+      this.professorSprite.setFlipX(facingLeft);
+    }
+    if (this.characterSprite && this.characterSprite.active) {
+      const key = this.chaseState.characterKey;
+      this.characterSprite.setPosition(this.chaseState.characterX, RUN_FLOOR_Y + 2);
+      this.characterSprite.setFlipX(facingLeft);
+      if (this.anims.exists(`${key}-walk`)) {
+        this.characterSprite.play(`${key}-walk`, true);
+      } else if (this.textures.exists(key)) {
+        this.characterSprite.setTexture(key, 0);
+      }
+    }
+  }
+
+  spawnDustPuff(x, y, direction) {
+    if (this.prefs?.confortoVisual) {
+      return;
+    }
+    const puff = this.add
+      .rectangle(x - direction * 8, y - 2, 3, 3, 0xe8e2d0, 0.85)
+      .setDepth(15);
+    this.dustPuffs.push({
+      obj: puff,
+      vx: -direction * 14,
+      vy: -8,
+      age: 0,
+      life: 0.34
+    });
+  }
+
+  updateDust(dtSec) {
+    for (let i = this.dustPuffs.length - 1; i >= 0; i -= 1) {
+      const puff = this.dustPuffs[i];
+      puff.age += dtSec;
+      if (puff.age >= puff.life || !puff.obj?.active) {
+        if (puff.obj && puff.obj.active) {
+          puff.obj.destroy();
+        }
+        this.dustPuffs.splice(i, 1);
+        continue;
+      }
+      const t = puff.age / puff.life;
+      puff.obj.x += puff.vx * dtSec;
+      puff.obj.y += puff.vy * dtSec;
+      puff.obj.setAlpha(Math.max(0, 0.85 * (1 - t)));
+      puff.obj.setScale(1 + t * 0.5);
+    }
+  }
+
+  createOverlay() {
+    if (typeof document === 'undefined') {
+      return;
+    }
+    const root = document.getElementById('app') || document.body;
+    const overlay = document.createElement('div');
+    overlay.className = 'start-screen-overlay';
+    overlay.setAttribute('role', 'region');
+    overlay.setAttribute('aria-label', 'Tela inicial do jogo');
+    overlay.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'z-index:60',
+      'pointer-events:none',
+      'display:flex',
+      'flex-direction:column',
+      'align-items:center',
+      'justify-content:space-between',
+      'padding:clamp(14px, 4.5vh, 38px) 16px clamp(14px, 4vh, 30px)'
+    ].join(';');
+
+    const logoWrap = document.createElement('div');
+    logoWrap.style.cssText = [
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'width:min(76vw, 520px)',
+      'max-height:52vh',
+      'user-select:none'
+    ].join(';');
+
+    const logoImg = document.createElement('img');
+    logoImg.src = TITLE_LOGO_SRC;
+    logoImg.alt = 'Aprenda a Programar Python';
+    logoImg.draggable = false;
+    logoImg.style.cssText = [
+      'width:100%',
+      'height:auto',
+      'max-height:50vh',
+      'object-fit:contain',
+      'display:block',
+      'filter:drop-shadow(0 6px 18px rgba(0, 0, 0, 0.85))'
+    ].join(';');
+    logoWrap.appendChild(logoImg);
+
+    const footer = document.createElement('div');
+    footer.style.cssText = [
+      'display:flex',
+      'flex-direction:column',
+      'align-items:center',
+      'gap:clamp(10px, 2.2vh, 18px)',
+      'text-align:center',
+      'user-select:none'
+    ].join(';');
+
+    const prompt = document.createElement('div');
+    prompt.textContent = getStartPromptMessage(this.controlSource);
+    prompt.style.cssText = [
+      "font-family:var(--font-arcade, 'Press Start 2P', monospace)",
+      'font-size:clamp(11px, 2.1vw, 18px)',
+      'letter-spacing:0.08em',
+      'color:#ffffff',
+      'text-shadow:0 2px 0 #181b27',
+      'transition:opacity 180ms ease'
+    ].join(';');
+
+    const copyright = document.createElement('div');
+    copyright.textContent = START_SCREEN_COPYRIGHT;
+    copyright.style.cssText = [
+      "font-family:var(--font-arcade, 'Press Start 2P', monospace)",
+      'font-size:clamp(8px, 1.35vw, 12px)',
+      'letter-spacing:0.06em',
+      'color:#d7d9ea',
+      'text-shadow:0 2px 0 #000000'
+    ].join(';');
+
+    footer.appendChild(prompt);
+    footer.appendChild(copyright);
+    overlay.appendChild(logoWrap);
+    overlay.appendChild(footer);
+    root.appendChild(overlay);
+
+    this.overlayEl = overlay;
+    this.promptEl = prompt;
+  }
+
+  bindInputs() {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    this.keydownHandler = (event) => {
+      this.setControlSource('keyboard');
+      if (this.isTransitioning || this.elapsedSec * 1000 < INPUT_GUARD_MS) {
+        return;
+      }
+      const code = event.code;
+      if (
+        code === 'KeyX' ||
+        code === 'Enter' ||
+        code === 'Space' ||
+        code === 'KeyZ'
+      ) {
+        event.preventDefault();
+        this.startGame();
+      }
+    };
+    window.addEventListener('keydown', this.keydownHandler);
+
+    this.pointerHandler = (event) => {
+      if (event.pointerType === 'touch') {
+        this.setControlSource('touch');
+      }
+      if (this.isTransitioning || this.elapsedSec * 1000 < INPUT_GUARD_MS) {
+        return;
+      }
+      this.startGame();
+    };
+    window.addEventListener('pointerdown', this.pointerHandler);
+  }
+
+  pollGamepad() {
+    if (
+      typeof navigator === 'undefined' ||
+      typeof navigator.getGamepads !== 'function'
+    ) {
+      return;
+    }
+    const pads = navigator.getGamepads();
+    let activePad = null;
+    for (const pad of pads) {
+      if (pad && pad.connected) {
+        activePad = pad;
+        break;
+      }
+    }
+    if (!activePad) {
+      this.prevPadConfirm = false;
+      return;
+    }
+
+    const anyInput =
+      activePad.buttons?.some((btn) => btn?.pressed) ||
+      activePad.axes?.some((axis) => Math.abs(axis) > 0.5);
+    if (anyInput) {
+      this.setControlSource('gamepad');
+    }
+
+    if (this.isTransitioning || this.elapsedSec * 1000 < INPUT_GUARD_MS) {
+      return;
+    }
+
+    const confirmPressed =
+      Boolean(activePad.buttons?.[0]?.pressed) ||
+      Boolean(activePad.buttons?.[1]?.pressed) ||
+      Boolean(activePad.buttons?.[9]?.pressed);
+    if (confirmPressed && !this.prevPadConfirm) {
+      this.startGame();
+    }
+    this.prevPadConfirm = confirmPressed;
+  }
+
+  startGame() {
+    if (this.isTransitioning) {
+      return;
+    }
+    this.isTransitioning = true;
+    this.audio.unlock();
+    this.audio.playSfx('collect');
+
+    playIrisClose({
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+      durationMs: 360,
+      onComplete: () => {
+        this.scene.start('RoomZeroScene', { irisOpen: true });
+      }
+    });
+  }
+
+  update(_time, delta) {
+    const dtSec = Math.min(0.05, (delta || 16.67) / 1000);
+    this.elapsedSec += dtSec;
+
+    const stepResult = stepChaseActors(this.chaseState, dtSec, {
+      width: CANVAS_WIDTH,
+      comfortMode: Boolean(this.prefs?.confortoVisual)
+    });
+    this.chaseState = stepResult.state;
+
+    if (stepResult.roundChanged) {
+      this.applyRoundVisuals();
+    } else {
+      if (this.professorSprite && this.professorSprite.active) {
+        this.professorSprite.x = this.chaseState.professorX;
+      }
+      if (this.characterSprite && this.characterSprite.active) {
+        this.characterSprite.x = this.chaseState.characterX;
+      }
+    }
+
+    this.dustSpawnTimer += dtSec;
+    if (this.dustSpawnTimer >= 0.16) {
+      this.dustSpawnTimer = 0;
+      if (
+        this.chaseState.professorX > -8 &&
+        this.chaseState.professorX < CANVAS_WIDTH + 8
+      ) {
+        this.spawnDustPuff(
+          this.chaseState.professorX,
+          RUN_FLOOR_Y,
+          this.chaseState.direction
+        );
+      }
+      if (
+        this.chaseState.characterX > -8 &&
+        this.chaseState.characterX < CANVAS_WIDTH + 8
+      ) {
+        this.spawnDustPuff(
+          this.chaseState.characterX,
+          RUN_FLOOR_Y,
+          this.chaseState.direction
+        );
+      }
+    }
+    this.updateDust(dtSec);
+
+    // Pulso suave no texto de início (<= 1 Hz; estático no modo conforto visual)
+    if (this.promptEl && !this.prefs?.confortoVisual) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.elapsedSec * 3.4);
+      this.promptEl.style.opacity = pulse.toFixed(2);
+    } else if (this.promptEl) {
+      this.promptEl.style.opacity = '1';
+    }
+
+    this.pollGamepad();
+  }
+
+  cleanup() {
+    if (this.keydownHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.keydownHandler);
+      this.keydownHandler = null;
+    }
+    if (this.pointerHandler && typeof window !== 'undefined') {
+      window.removeEventListener('pointerdown', this.pointerHandler);
+      this.pointerHandler = null;
+    }
+    if (this.overlayEl && this.overlayEl.parentNode) {
+      this.overlayEl.parentNode.removeChild(this.overlayEl);
+    }
+    this.overlayEl = null;
+    this.promptEl = null;
+    for (const puff of this.dustPuffs) {
+      if (puff.obj && puff.obj.active) {
+        puff.obj.destroy();
+      }
+    }
+    this.dustPuffs = [];
+  }
+}

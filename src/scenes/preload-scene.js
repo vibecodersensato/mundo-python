@@ -300,7 +300,7 @@ export class PreloadScene extends Phaser.Scene {
         return;
       }
       this.destroyLoadingBar();
-      this.scene.start('RoomZeroScene', { irisOpen: true });
+      this.scene.start('StartScreenScene');
     };
 
     // Aguarda fontes locais (com limite curto para nunca travar offline) e um breve respiro de GPU

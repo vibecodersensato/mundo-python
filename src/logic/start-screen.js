@@ -1,0 +1,97 @@
+export const START_SCREEN_COPYRIGHT = '© 2026 Curso em Vídeo Games';
+
+export const CHASE_CAST = Object.freeze([
+  'personagem-bug-software',
+  'personagem-elefante-php',
+  'personagem-pato-borracha',
+  'personagem-carangueijo-rust',
+  'personagem-gopher-go',
+  'personagem-gato-github',
+  'personagem-cobra-amarela-python',
+  'personagem-cobra-azul-python'
+]);
+
+const DEFAULT_WIDTH = 320;
+const OFF_SCREEN_MARGIN = 36;
+const ACTOR_SPACING = 56;
+const DEFAULT_SPEED = 112;
+const COMFORT_SPEED = 84;
+
+export function getStartPromptMessage(controlSource) {
+  if (controlSource === 'touch') {
+    return 'Toque para começar';
+  }
+  if (controlSource === 'gamepad') {
+    return 'Pressione START para começar';
+  }
+  return 'Pressione X para começar';
+}
+
+export function createChaseSequenceState({ width = DEFAULT_WIDTH } = {}) {
+  return buildRoundState(0, width);
+}
+
+function buildRoundState(roundIndex, width) {
+  const safeRound = Number.isInteger(roundIndex) && roundIndex >= 0 ? roundIndex : 0;
+  // Rodadas pares: professor corre atrás do personagem; ímpares: professor foge de outro personagem
+  const professorChases = safeRound % 2 === 0;
+  // Alterna direção entre direita->esquerda (-1) e esquerda->direita (1), como na referência
+  const direction = safeRound % 2 === 0 ? -1 : 1;
+  const characterKey = CHASE_CAST[safeRound % CHASE_CAST.length];
+
+  const startLeadX =
+    direction < 0 ? width + OFF_SCREEN_MARGIN : -OFF_SCREEN_MARGIN;
+  const startChaserX = startLeadX - direction * ACTOR_SPACING;
+
+  const professorX = professorChases ? startChaserX : startLeadX;
+  const characterX = professorChases ? startLeadX : startChaserX;
+
+  return {
+    roundIndex: safeRound,
+    professorChases,
+    direction,
+    characterKey,
+    professorX,
+    characterX
+  };
+}
+
+export function advanceChaseRound(state, { width = DEFAULT_WIDTH } = {}) {
+  const nextRound = Number.isInteger(state?.roundIndex) ? state.roundIndex + 1 : 1;
+  return buildRoundState(nextRound, width);
+}
+
+export function stepChaseActors(
+  state,
+  dtSec,
+  { width = DEFAULT_WIDTH, comfortMode = false } = {}
+) {
+  const safeDt = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(dtSec, 0.1) : 0;
+  const speed = comfortMode ? COMFORT_SPEED : DEFAULT_SPEED;
+  const dx = state.direction * speed * safeDt;
+
+  const nextProfessorX = state.professorX + dx;
+  const nextCharacterX = state.characterX + dx;
+
+  const finished =
+    state.direction < 0
+      ? nextProfessorX < -OFF_SCREEN_MARGIN && nextCharacterX < -OFF_SCREEN_MARGIN
+      : nextProfessorX > width + OFF_SCREEN_MARGIN &&
+        nextCharacterX > width + OFF_SCREEN_MARGIN;
+
+  if (finished) {
+    return {
+      state: advanceChaseRound(state, { width }),
+      roundChanged: true
+    };
+  }
+
+  return {
+    state: {
+      ...state,
+      professorX: nextProfessorX,
+      characterX: nextCharacterX
+    },
+    roundChanged: false
+  };
+}

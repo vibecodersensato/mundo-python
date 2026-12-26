@@ -7,6 +7,7 @@ import { PreloadScene } from './scenes/preload-scene.js';
 import { RoomZeroScene } from './scenes/room-zero-scene.js';
 import { Stage22IntroScene } from './scenes/stage-22-intro-scene.js';
 import { Stage22UnderwaterScene } from './scenes/stage-22-underwater-scene.js';
+import { StartScreenScene } from './scenes/start-screen-scene.js';
 import { TestStageScene } from './scenes/test-stage-scene.js';
 import { WorldMapScene } from './scenes/world-map-scene.js';
 
@@ -43,6 +44,7 @@ const config = {
   scene: [
     BootScene,
     PreloadScene,
+    StartScreenScene,
     WorldMapScene,
     RoomZeroScene,
     Stage22IntroScene,

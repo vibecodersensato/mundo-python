@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import {
+  advanceChaseRound,
+  CHASE_CAST,
+  createChaseSequenceState,
+  getStartPromptMessage,
+  START_SCREEN_COPYRIGHT,
+  stepChaseActors
+} from '../src/logic/start-screen.js';
+
+describe('start-screen logic', () => {
+  it('expõe o texto oficial de copyright de 2026', () => {
+    expect(START_SCREEN_COPYRIGHT).toBe('© 2026 Curso em Vídeo Games');
+  });
+
+  it('adapta a mensagem de início conforme o controle ativo', () => {
+    expect(getStartPromptMessage('keyboard')).toBe('Pressione X para começar');
+    expect(getStartPromptMessage('touch')).toBe('Toque para começar');
+    expect(getStartPromptMessage('gamepad')).toBe('Pressione START para começar');
+    expect(getStartPromptMessage('desconhecido')).toBe('Pressione X para começar');
+  });
+
+  it('alterna rodadas entre perseguir e fugir invertendo a direção e trocando de personagem', () => {
+    const round0 = createChaseSequenceState({ width: 320 });
+    expect(round0.professorChases).toBe(true);
+    expect(round0.direction).toBe(-1);
+    expect(round0.characterKey).toBe(CHASE_CAST[0]);
+    // Professor correndo atrás (da direita para a esquerda): personagem na frente (x menor)
+    expect(round0.characterX).toBeLessThan(round0.professorX);
+
+    const round1 = advanceChaseRound(round0, { width: 320 });
+    expect(round1.professorChases).toBe(false);
+    expect(round1.direction).toBe(1);
+    expect(round1.characterKey).toBe(CHASE_CAST[1]);
+    // Professor fugindo (da esquerda para a direita): professor na frente (x maior)
+    expect(round1.professorX).toBeGreaterThan(round1.characterX);
+
+    const round2 = advanceChaseRound(round1, { width: 320 });
+    expect(round2.professorChases).toBe(true);
+    expect(round2.direction).toBe(-1);
+    expect(round2.characterKey).toBe(CHASE_CAST[2]);
+  });
+
+  it('avança os corredores pela tela e inicia a próxima rodada ao saírem do palco', () => {
+    let state = createChaseSequenceState({ width: 320 });
+    let changed = false;
+
+    for (let i = 0; i < 80; i += 1) {
+      const res = stepChaseActors(state, 0.08, { width: 320, comfortMode: false });
+      state = res.state;
+      if (res.roundChanged) {
+        changed = true;
+        break;
+      }
+    }
+
+    expect(changed).toBe(true);
+    expect(state.roundIndex).toBe(1);
+    expect(state.professorChases).toBe(false);
+  });
+
+  it('reduz a velocidade da corrida no modo conforto visual', () => {
+    const start = createChaseSequenceState({ width: 320 });
+    const normal = stepChaseActors(start, 0.1, { width: 320, comfortMode: false });
+    const comfort = stepChaseActors(start, 0.1, { width: 320, comfortMode: true });
+
+    expect(Math.abs(comfort.state.professorX - start.professorX)).toBeLessThan(
+      Math.abs(normal.state.professorX - start.professorX)
+    );
+  });
+});
