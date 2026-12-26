@@ -170,7 +170,7 @@ export class Stage22IntroScene extends Phaser.Scene {
         this.globalPlayerState = resetGlobalPlayerState(storage);
         this.syncHealthHud();
         this.closePause();
-        this.scene.start('RoomZeroScene', { irisOpen: true });
+        this.scene.start('StartScreenScene');
       },
       onToggleComfort: () => {
         this.prefs = savePrefs(storage, {

@@ -891,7 +891,7 @@ export class TestStageScene extends Phaser.Scene {
     if (this.pauseOverlay) {
       this.pauseOverlay.update({ visible: false });
     }
-    this.scene.start('RoomZeroScene', { irisOpen: true });
+    this.scene.start('StartScreenScene');
   }
 
   updateAudioVolumes(partial) {

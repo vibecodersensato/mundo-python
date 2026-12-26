@@ -294,7 +294,7 @@ export class WorldMapScene extends Phaser.Scene {
         this.clearTrailDots();
         this.closePauseMenu();
         this.destroyOverlayHud();
-        this.scene.start('RoomZeroScene', { irisOpen: true });
+        this.scene.start('StartScreenScene');
       },
       onToggleComfort: () => {
         this.prefs = savePrefs(storage, {

@@ -392,7 +392,7 @@ export class RoomZeroScene extends Phaser.Scene {
         this.lastSavedHp = Math.round(this.hp);
         this.syncHealthHud();
         this.closePause();
-        this.scene.restart({ spawnX: ROOM_ZERO_BOUNDS.spawnX });
+        this.scene.start('StartScreenScene');
       },
       onToggleComfort: () => {
         this.prefs = savePrefs(storage, {
