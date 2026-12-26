@@ -83,8 +83,14 @@ import {
   stepCountdown
 } from '../logic/stage-flow.js';
 import {
+  advanceDialogueState,
+  createDialogueState
+} from '../logic/room-zero.js';
+import {
   createStageIntroState,
   isStageIntroActive,
+  STAGE_11_INTRO_DIALOGUE_KEY,
+  STAGE_11_INTRO_DIALOGUE_LINES,
   STAGE_INTRO_PHASES,
   stepStageIntro
 } from '../logic/stage-intro.js';
@@ -123,6 +129,7 @@ import { HealthHud } from '../ui/health-hud.js';
 import { NoticeBanner } from '../ui/notice-banner.js';
 import { OrientationWatcher } from '../ui/orientation-watcher.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
+import { SpeechBubble } from '../ui/speech-bubble.js';
 import { StageSummaryOverlay } from '../ui/stage-summary-overlay.js';
 import { StoryIntroOverlay } from '../ui/story-intro-overlay.js';
 import { WorldMapOverlay } from '../ui/world-map-overlay.js';
@@ -192,6 +199,11 @@ export class TestStageScene extends Phaser.Scene {
     this.framboesaExclamation = null;
     this.framboesaBerry = null;
     this.framboesaFreezeTimer = 0;
+    this.stageIntroDialogue = null;
+    this.stageDialogueGuardUntilMs = 0;
+    this.prevStageDialogueDirHeld = false;
+    this.speechBubble = null;
+    this.stageDialogueKeyHandler = null;
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     this.prefs = loadPrefs(storage);
@@ -317,6 +329,11 @@ export class TestStageScene extends Phaser.Scene {
       keyboardAmmo: this.itemState.keyboardAmmo
     });
     this.noticeBanner = new NoticeBanner();
+    this.speechBubble = new SpeechBubble({
+      comfortMode: Boolean(this.prefs?.confortoVisual),
+      onAdvanceRequest: () => this.handleStageIntroDialogueAdvance()
+    });
+    this.bindStageDialogueKeys();
     if (!this.storageAvailable) {
       this.noticeBanner.show(STORAGE_UNAVAILABLE_WARNING);
     }
@@ -545,8 +562,46 @@ export class TestStageScene extends Phaser.Scene {
         } else if (introStep.finished) {
           this.player.body.setAllowGravity(true);
           this.player.playBaseAnim('professor-idle');
+          if (
+            this.stageId === '1-1' &&
+            !hasCollectedSpecialItem(
+              this.globalPlayerState,
+              STAGE_11_INTRO_DIALOGUE_KEY
+            )
+          ) {
+            this.startStage11IntroDialogue();
+          }
         }
 
+        this.parallaxElapsedS += dt;
+        this.particles.step(dt);
+        this.player.setBadgeVisual(this.itemState.hasBadge, {
+          visualComfort: this.prefs.confortoVisual,
+          dt
+        });
+        return;
+      }
+
+      // Diálogo de primeira entrada na fase 1-1 logo após o cumprimento vulcano
+      if (this.stageIntroDialogue?.active) {
+        this.player.body.setVelocityX(0);
+        this.player.facingRight = true;
+        this.player.sprite.setFlipX(false);
+        this.player.playBaseAnim('professor-idle');
+        if (this.speechBubble) {
+          const anchor = getPhaserPointViewportCenter(
+            this,
+            this.player.sprite.x,
+            this.player.sprite.y - 34
+          );
+          this.speechBubble.setPosition(anchor.x, anchor.y);
+        }
+        const dirHeld = Boolean(input.left || input.right);
+        const dirJustPressed = dirHeld && !this.prevStageDialogueDirHeld;
+        this.prevStageDialogueDirHeld = dirHeld;
+        if (input.jumpJustPressed || input.fireJustPressed || dirJustPressed) {
+          this.handleStageIntroDialogueAdvance();
+        }
         this.parallaxElapsedS += dt;
         this.particles.step(dt);
         this.player.setBadgeVisual(this.itemState.hasBadge, {
@@ -3126,6 +3181,104 @@ export class TestStageScene extends Phaser.Scene {
     return this.hasSolidFloorAt(this.player.sprite.x, body.bottom + 3);
   }
 
+  startStage11IntroDialogue() {
+    this.stageIntroDialogue = createDialogueState(STAGE_11_INTRO_DIALOGUE_LINES);
+    this.prevStageDialogueDirHeld = true;
+    if (!this.stageIntroDialogue.active || !this.speechBubble) {
+      return;
+    }
+    this.stageDialogueGuardUntilMs = (this.time?.now ?? 0) + 220;
+    const anchor = getPhaserPointViewportCenter(
+      this,
+      this.player.sprite.x,
+      this.player.sprite.y - 34
+    );
+    this.speechBubble.showLine(this.stageIntroDialogue.lines[0], {
+      x: anchor.x,
+      y: anchor.y,
+      mode: 'anchored',
+      comfortMode: Boolean(this.prefs?.confortoVisual),
+      isContinuation: false
+    });
+  }
+
+  handleStageIntroDialogueAdvance() {
+    if (
+      !this.stageIntroDialogue?.active ||
+      !this.speechBubble ||
+      this.pauseState?.paused
+    ) {
+      return;
+    }
+    if ((this.time?.now ?? 0) < this.stageDialogueGuardUntilMs) {
+      return;
+    }
+    this.stageDialogueGuardUntilMs = (this.time?.now ?? 0) + 140;
+
+    if (this.speechBubble.isTyping) {
+      this.speechBubble.completeTyping();
+      return;
+    }
+
+    const res = advanceDialogueState(this.stageIntroDialogue);
+    this.stageIntroDialogue = res.state;
+    if (res.finished) {
+      this.speechBubble.hide();
+      const storage = typeof window !== 'undefined' ? window.localStorage : null;
+      const updated = addCollectedSpecialItem(
+        this.globalPlayerState,
+        STAGE_11_INTRO_DIALOGUE_KEY
+      );
+      const saved = saveGlobalPlayerState(storage, updated);
+      this.globalPlayerState = saved.state;
+      return;
+    }
+
+    const anchor = getPhaserPointViewportCenter(
+      this,
+      this.player.sprite.x,
+      this.player.sprite.y - 34
+    );
+    this.speechBubble.showLine(
+      this.stageIntroDialogue.lines[this.stageIntroDialogue.index],
+      {
+        x: anchor.x,
+        y: anchor.y,
+        mode: 'anchored',
+        comfortMode: Boolean(this.prefs?.confortoVisual),
+        isContinuation: true
+      }
+    );
+  }
+
+  bindStageDialogueKeys() {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    this.stageDialogueKeyHandler = (event) => {
+      if (!this.stageIntroDialogue?.active || this.pauseState?.paused) {
+        return;
+      }
+      if (
+        event.code === 'Enter' ||
+        event.code === 'KeyX' ||
+        event.code === 'KeyZ' ||
+        event.code === 'ArrowLeft' ||
+        event.code === 'ArrowRight' ||
+        event.code === 'ArrowUp' ||
+        event.code === 'ArrowDown' ||
+        event.code === 'KeyA' ||
+        event.code === 'KeyD' ||
+        event.code === 'KeyW' ||
+        event.code === 'KeyS'
+      ) {
+        event.preventDefault();
+        this.handleStageIntroDialogueAdvance();
+      }
+    };
+    window.addEventListener('keydown', this.stageDialogueKeyHandler);
+  }
+
   triggerFramboesaDrop() {
     if (this.stageId !== '1-1') {
       this.framboesaTriggered = true;
@@ -3448,6 +3601,14 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.noticeBanner) {
       this.noticeBanner.destroy();
+    }
+    if (this.stageDialogueKeyHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.stageDialogueKeyHandler);
+      this.stageDialogueKeyHandler = null;
+    }
+    if (this.speechBubble) {
+      this.speechBubble.destroy();
+      this.speechBubble = null;
     }
     if (this.waterfallLayer) {
       this.waterfallLayer.destroy();

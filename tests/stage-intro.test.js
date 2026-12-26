@@ -4,6 +4,8 @@ import {
   INTRO_SALUTE_DURATION_S,
   INTRO_WALK_SPEED,
   isStageIntroActive,
+  STAGE_11_INTRO_DIALOGUE_KEY,
+  STAGE_11_INTRO_DIALOGUE_LINES,
   STAGE_INTRO_PHASES,
   stepStageIntro
 } from '../src/logic/stage-intro.js';
@@ -48,5 +50,14 @@ describe('stage-intro — entrada e cumprimento vulcano no início da fase', () 
     const intro = createStageIntroState({ targetX: 56, startX: 56 });
     expect(intro.phase).toBe(STAGE_INTRO_PHASES.SALUTE);
     expect(isStageIntroActive(intro)).toBe(true);
+  });
+
+  it('expõe o diálogo de primeira entrada da fase 1-1 na ordem esperada', () => {
+    expect(STAGE_11_INTRO_DIALOGUE_KEY).toBe('1-1:intro-dialogue');
+    expect(STAGE_11_INTRO_DIALOGUE_LINES).toEqual([
+      'Estranho! Parece que já estive nesse lugar antes!',
+      'Estou me sentindo dentro da aula de Python',
+      'Só falta cair uma framboesa dessa árvore...'
+    ]);
   });
 });

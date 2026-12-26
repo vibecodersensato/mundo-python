@@ -8,6 +8,13 @@ export const INTRO_WALK_SPEED = 72;
 export const INTRO_SALUTE_DURATION_S = 1.25;
 export const INTRO_SPAWN_OFFSET_X = -72;
 
+export const STAGE_11_INTRO_DIALOGUE_KEY = '1-1:intro-dialogue';
+export const STAGE_11_INTRO_DIALOGUE_LINES = Object.freeze([
+  'Estranho! Parece que já estive nesse lugar antes!',
+  'Estou me sentindo dentro da aula de Python',
+  'Só falta cair uma framboesa dessa árvore...'
+]);
+
 export function createStageIntroState({
   targetX = 56,
   startX = null,
