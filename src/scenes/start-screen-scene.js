@@ -243,7 +243,7 @@ export class StartScreenScene extends Phaser.Scene {
       'display:flex',
       'flex-direction:column',
       'align-items:center',
-      'gap:clamp(10px, 2.2vh, 18px)',
+      'gap:clamp(18px, 4.2vh, 36px)',
       'text-align:center',
       'user-select:none'
     ].join(';');
