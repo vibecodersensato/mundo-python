@@ -457,6 +457,18 @@ export class RoomZeroScene extends Phaser.Scene {
     }
     this.paused = true;
     this.physics.pause();
+    if (this.tweens) {
+      this.tweens.pauseAll();
+    }
+    if (this.anims) {
+      this.anims.pauseAll();
+    }
+    if (this.time) {
+      this.time.paused = true;
+    }
+    if (this.speechBubble) {
+      this.speechBubble.setPaused(true);
+    }
     if (this.inputManager) {
       this.inputManager.releaseAll();
     }
@@ -469,6 +481,18 @@ export class RoomZeroScene extends Phaser.Scene {
     }
     this.paused = false;
     this.physics.resume();
+    if (this.tweens) {
+      this.tweens.resumeAll();
+    }
+    if (this.anims) {
+      this.anims.resumeAll();
+    }
+    if (this.time) {
+      this.time.paused = false;
+    }
+    if (this.speechBubble) {
+      this.speechBubble.setPaused(false);
+    }
     if (this.creditsOverlay) {
       this.creditsOverlay.hide();
     }
@@ -1002,6 +1026,13 @@ export class RoomZeroScene extends Phaser.Scene {
     const input = this.inputManager.sample();
     if (this.youtubeOpen) {
       this.player.body.setVelocity(0, 0);
+      if (this.computerCutsceneActive && input.pauseJustPressed) {
+        this.togglePause();
+        return;
+      }
+      if (this.paused) {
+        return;
+      }
       if (this.dialogueState?.active) {
         const dirHeld = Boolean(input.left || input.right);
         const dirJustPressed = dirHeld && !this.prevDialogueDirHeld;

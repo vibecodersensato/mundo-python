@@ -208,6 +208,7 @@ export class SpeechBubble {
     this.hideTimer = null;
     this.isTyping = false;
     this.isOpen = false;
+    this.isPaused = false;
   }
 
   ensureElements() {
@@ -309,7 +310,10 @@ export class SpeechBubble {
 
     this.fullText = String(text ?? '');
     this.isOpen = true;
+    this.isPaused = false;
     this.el.style.display = 'block';
+    this.el.style.visibility = 'visible';
+    this.el.style.pointerEvents = 'auto';
     this.el.classList.remove(
       'mp-speech-bubble--enter',
       'mp-speech-bubble--pulse',
@@ -354,14 +358,47 @@ export class SpeechBubble {
     this.isTyping = true;
     this.textEl.textContent = '';
     this.arrowEl.style.visibility = 'hidden';
+    this.startTypewriter();
+  }
 
+  startTypewriter() {
+    this.stopTypewriter();
+    if (!this.isTyping || this.isPaused) {
+      return;
+    }
     this.typeTimer = setInterval(() => {
+      if (this.isPaused) {
+        return;
+      }
       this.visibleChars += 1;
       this.textEl.textContent = this.fullText.slice(0, this.visibleChars);
       if (this.visibleChars >= this.fullText.length) {
         this.completeTyping();
       }
     }, TYPEWRITER_CHAR_MS);
+  }
+
+  setPaused(paused) {
+    const next = Boolean(paused);
+    if (this.isPaused === next) {
+      return;
+    }
+    this.isPaused = next;
+    if (next) {
+      this.stopTypewriter();
+      if (this.el) {
+        this.el.style.visibility = 'hidden';
+        this.el.style.pointerEvents = 'none';
+      }
+      return;
+    }
+    if (this.isOpen && this.el) {
+      this.el.style.visibility = 'visible';
+      this.el.style.pointerEvents = 'auto';
+      if (this.isTyping) {
+        this.startTypewriter();
+      }
+    }
   }
 
   stopTypewriter() {

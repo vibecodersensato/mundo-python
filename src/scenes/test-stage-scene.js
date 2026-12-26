@@ -875,6 +875,9 @@ export class TestStageScene extends Phaser.Scene {
 
   syncPauseUi() {
     const paused = isPaused(this.pauseState);
+    if (this.speechBubble) {
+      this.speechBubble.setPaused(paused);
+    }
     if (paused && !this.wasPhysicsPaused) {
       this.wasPhysicsPaused = true;
       if (this.inputManager) {
