@@ -1,13 +1,13 @@
 /**
  * Efeito global de luz ao capturar uma bandeira de ponto de retorno:
- * surge por trás da bandeira saindo de trás da camada do chão (depth 5.4 < terreno 6)
+ * surge por trás da bandeira (depth 4.5 < bandeira 5 < terreno 6)
  * e desaparece logo depois.
  */
 export function playCheckpointLightBurst(
   scene,
   x,
   groundY,
-  { comfortMode = false, depth = 5.4 } = {}
+  { comfortMode = false, depth = 4.5 } = {}
 ) {
   if (!scene?.add || !scene?.tweens) {
     return;
