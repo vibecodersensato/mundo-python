@@ -8,11 +8,7 @@ import {
   START_SCREEN_COPYRIGHT,
   stepChaseActors
 } from '../logic/start-screen.js';
-import {
-  getPhaserPointViewportCenter,
-  playIrisClose,
-  playIrisOpen
-} from '../ui/iris-transition.js';
+import { playIrisOpen } from '../ui/iris-transition.js';
 
 const CANVAS_WIDTH = 320;
 const CANVAS_HEIGHT = 180;
@@ -422,21 +418,17 @@ export class StartScreenScene extends Phaser.Scene {
   }
 
   enterRoomZero() {
-    const center = this.professorSprite?.active
-      ? getPhaserPointViewportCenter(
-          this,
-          this.professorSprite.x,
-          this.professorSprite.y - 10
-        )
-      : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-
-    playIrisClose({
-      x: center.x,
-      y: center.y,
-      durationMs: 380,
-      onComplete: () => {
-        this.scene.start('RoomZeroScene', { irisOpen: true });
-      }
+    const fadeMs = this.prefs?.confortoVisual ? 280 : 480;
+    if (this.overlayEl) {
+      this.overlayEl.style.transition = `opacity ${fadeMs}ms ease-out`;
+      this.overlayEl.style.opacity = '0';
+    }
+    this.cameras.main.fadeOut(fadeMs, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.scene.start('RoomZeroScene', {
+        fadeIn: true,
+        startSleepingOnSofa: true
+      });
     });
   }
 
