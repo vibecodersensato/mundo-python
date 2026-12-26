@@ -437,8 +437,8 @@ export class WorldMapScene extends Phaser.Scene {
     const nodeArrows = document.createElement('div');
     nodeArrows.id = 'world-map-node-arrows';
     nodeArrows.style.position = 'absolute';
-    nodeArrows.style.transform = 'translate(-50%, -66%)';
-    nodeArrows.style.width = 'clamp(36px, 5.0%, 62px)';
+    nodeArrows.style.transform = 'translate(-50%, -145%)';
+    nodeArrows.style.width = 'clamp(48px, 7.2%, 88px)';
     nodeArrows.style.display = 'flex';
     nodeArrows.style.alignItems = 'center';
     nodeArrows.style.justifyContent = 'space-between';
