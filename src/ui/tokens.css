@@ -550,6 +550,11 @@ html.mp-black-stage-active {
 }
 
 
+/* Garante que o atributo [hidden] sempre vença regras display: flex/grid */
+[hidden] {
+  display: none !important;
+}
+
 /* Menu vertical de pausa por assunto (sem rolagem, subtelas dedicadas) */
 .pause-dialog {
   width: min(400px, calc(100vw - 24px));
