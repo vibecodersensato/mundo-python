@@ -661,7 +661,7 @@ export class PauseOverlay {
       return;
     }
     if (id === 'map') {
-      if (typeof this.onOpenMap === 'function') {
+      if (typeof this.onOpenMap === 'function' && !this.mapBtn?.disabled) {
         this.onOpenMap();
       }
       return;
@@ -786,6 +786,7 @@ export class PauseOverlay {
     visible = false,
     reason = 'manual',
     canResume = true,
+    canOpenMap = true,
     prefs = {},
     controlMode = 'keyboard'
   } = {}) {
@@ -809,6 +810,9 @@ export class PauseOverlay {
 
     if (this.resumeBtn) {
       this.resumeBtn.disabled = !canResume;
+    }
+    if (this.mapBtn) {
+      this.mapBtn.disabled = !canOpenMap;
     }
 
     const comfortOn = Boolean(prefs.confortoVisual);

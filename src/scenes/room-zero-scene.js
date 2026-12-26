@@ -446,6 +446,7 @@ export class RoomZeroScene extends Phaser.Scene {
       visible: this.paused,
       reason,
       canResume: true,
+      canOpenMap: !this.doorBlockedUntilStudy,
       prefs: this.prefs,
       controlMode: this.inputManager?.state?.activeSource || 'keyboard'
     });
