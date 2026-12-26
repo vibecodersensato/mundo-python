@@ -289,7 +289,16 @@ export class TestStageScene extends Phaser.Scene {
 
     const spawnX = parsed.start.x + 8;
     const spawnY = parsed.start.y + 16;
-    this.stageIntro = createStageIntroState({ targetX: spawnX });
+    const skipSaluteForFirst11 =
+      this.stageId === '1-1' &&
+      !hasCollectedSpecialItem(
+        this.globalPlayerState,
+        STAGE_11_INTRO_DIALOGUE_KEY
+      );
+    this.stageIntro = createStageIntroState({
+      targetX: spawnX,
+      skipSalute: skipSaluteForFirst11
+    });
     this.player = new Player(this, this.stageIntro.startX, spawnY);
     this.player.facingRight = true;
     this.player.sprite.setFlipX(false);

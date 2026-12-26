@@ -407,10 +407,8 @@ export class StartScreenScene extends Phaser.Scene {
             plan.direction
           );
 
-          // Espera 2 segundos caído de cara no chão antes de iniciar a transição
-          this.time.delayedCall(2000, () => {
-            this.enterRoomZero();
-          });
+          // Dispara o fechamento da tela assim que termina de cair no chão
+          this.enterRoomZero();
         }
       });
     };

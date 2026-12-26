@@ -19,20 +19,30 @@ export function createStageIntroState({
   targetX = 56,
   startX = null,
   walkSpeed = INTRO_WALK_SPEED,
-  saluteDurationS = INTRO_SALUTE_DURATION_S
+  saluteDurationS = INTRO_SALUTE_DURATION_S,
+  skipSalute = false
 } = {}) {
   const safeTargetX = Number.isFinite(targetX) ? targetX : 56;
   const resolvedStartX =
     Number.isFinite(startX) ? startX : Math.min(-16, safeTargetX + INTRO_SPAWN_OFFSET_X);
   const needsWalk = resolvedStartX < safeTargetX;
+  const initialPhase = needsWalk
+    ? STAGE_INTRO_PHASES.WALK_IN
+    : skipSalute
+      ? STAGE_INTRO_PHASES.DONE
+      : STAGE_INTRO_PHASES.SALUTE;
 
   return {
-    phase: needsWalk ? STAGE_INTRO_PHASES.WALK_IN : STAGE_INTRO_PHASES.SALUTE,
+    phase: initialPhase,
     startX: resolvedStartX,
     targetX: safeTargetX,
     walkSpeed: Math.max(1, walkSpeed),
     saluteDurationS: Math.max(0.1, saluteDurationS),
-    saluteTimer: needsWalk ? 0 : Math.max(0.1, saluteDurationS)
+    saluteTimer:
+      initialPhase === STAGE_INTRO_PHASES.SALUTE
+        ? Math.max(0.1, saluteDurationS)
+        : 0,
+    skipSalute: Boolean(skipSalute)
   };
 }
 
@@ -56,6 +66,19 @@ export function stepStageIntro(state, dt = 0, { currentX = 0 } = {}) {
   if (state.phase === STAGE_INTRO_PHASES.WALK_IN) {
     const nextX = currentX + state.walkSpeed * safeDt;
     if (nextX >= state.targetX || currentX >= state.targetX) {
+      if (state.skipSalute) {
+        return {
+          state: {
+            ...state,
+            phase: STAGE_INTRO_PHASES.DONE,
+            saluteTimer: 0
+          },
+          velocityX: 0,
+          snapX: state.targetX,
+          phaseChanged: true,
+          finished: true
+        };
+      }
       return {
         state: {
           ...state,
