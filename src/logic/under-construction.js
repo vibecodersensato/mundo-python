@@ -82,8 +82,9 @@ const STAGE_CONTENT = Object.freeze({
 
 const OBSTACLE_SPECS = Object.freeze([
   Object.freeze({ kind: 'bug', width: 16, height: 14, yOffset: 0 }),
-  Object.freeze({ kind: 'bloqueio', width: 18, height: 18, yOffset: 0 }),
-  Object.freeze({ kind: 'popup', width: 20, height: 14, yOffset: -30 })
+  Object.freeze({ kind: 'bloqueio', width: 16, height: 16, yOffset: 0 }),
+  Object.freeze({ kind: 'alto', width: 14, height: 24, yOffset: 0 }),
+  Object.freeze({ kind: 'popup', width: 18, height: 14, yOffset: -28 })
 ]);
 
 export function isUnderConstructionStage(stageId) {
@@ -95,7 +96,13 @@ export function getUnderConstructionStageForNode(nodeIndex) {
 }
 
 export function canEnterUnderConstructionStage(stageId, options = {}) {
-  return Boolean(options?.devMode) && isUnderConstructionStage(stageId);
+  if (!isUnderConstructionStage(stageId)) {
+    return false;
+  }
+  if (options?.devMode) {
+    return true;
+  }
+  return Boolean(options?.unlocked);
 }
 
 export function getConstructionContentForStage(stageId) {

@@ -264,3 +264,20 @@ export function samplePolyline(points, t) {
   const last = points[points.length - 1];
   return { x: last.x, y: last.y };
 }
+
+export function reverseTrailTravel({
+  currentNode,
+  targetNode,
+  activeSegment = [],
+  moveElapsed = 0,
+  moveDuration = 1
+} = {}) {
+  const safeDuration = Math.max(0.001, Number(moveDuration) || 1);
+  const t = Math.max(0, Math.min(1, (Number(moveElapsed) || 0) / safeDuration));
+  return {
+    currentNode: targetNode,
+    targetNode: currentNode,
+    activeSegment: [...activeSegment].reverse(),
+    moveElapsed: (1 - t) * safeDuration
+  };
+}

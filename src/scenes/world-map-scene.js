@@ -38,6 +38,7 @@ import {
   isTrailNodeUnlocked,
   isTrailSegmentInWater,
   NODE_STATES,
+  reverseTrailTravel,
   samplePolyline,
   TRAIL_NODE_COUNT
 } from '../logic/world-map-trail.js';
@@ -354,6 +355,7 @@ export class WorldMapScene extends Phaser.Scene {
       visible: this.menuOpen,
       reason: 'manual',
       canResume: true,
+      canOpenMap: false,
       prefs: this.prefs,
       controlMode: hasTouch ? 'touch' : 'keyboard'
     });
@@ -654,6 +656,8 @@ export class WorldMapScene extends Phaser.Scene {
         this.touchDir = dir;
         if (!this.isMoving) {
           this.tryStartMove(dir);
+        } else if (dir === -Math.sign(this.targetNode - this.currentNode)) {
+          this.reverseCurrentMove();
         }
       };
       const release = () => {
@@ -964,12 +968,13 @@ export class WorldMapScene extends Phaser.Scene {
       return direct;
     }
     const stageId = getUnderConstructionStageForNode(nodeIndex);
-    if (
-      stageId &&
-      canEnterUnderConstructionStage(stageId, {
-        devMode: Boolean(this.globalPlayerState?.devMode)
-      })
-    ) {
+    const devMode = Boolean(this.globalPlayerState?.devMode);
+    const unlocked = isTrailNodeUnlocked(
+      nodeIndex,
+      this.saveState?.completedStages || {},
+      { devMode }
+    );
+    if (stageId && canEnterUnderConstructionStage(stageId, { devMode, unlocked })) {
       return {
         sceneKey: 'UnderConstructionScene',
         stageId,
@@ -1126,6 +1131,25 @@ export class WorldMapScene extends Phaser.Scene {
     return padJustPressed;
   }
 
+  reverseCurrentMove() {
+    if (!this.isMoving || this.currentNode === this.targetNode) {
+      return;
+    }
+    const reversed = reverseTrailTravel({
+      currentNode: this.currentNode,
+      targetNode: this.targetNode,
+      activeSegment: this.activeSegment,
+      moveElapsed: this.moveElapsed,
+      moveDuration: this.moveDuration
+    });
+    this.currentNode = reversed.currentNode;
+    this.targetNode = reversed.targetNode;
+    this.activeSegment = reversed.activeSegment;
+    this.moveElapsed = reversed.moveElapsed;
+    this.facingRight = !this.facingRight;
+    this.updateNodeLabel();
+  }
+
   tryStartMove(direction) {
     const next = getNextUnlockedNodeIndex(
       this.currentNode,
@@ -1217,6 +1241,13 @@ export class WorldMapScene extends Phaser.Scene {
 
     // Consome borda de ação durante deslocamento para não disparar ao chegar
     this.readActionJustPressed();
+
+    // Se o jogador pressionar a direção oposta durante o trajeto, inverte imediatamente
+    const travelDir = Math.sign(this.targetNode - this.currentNode);
+    const inputDir = this.readDirectionInput();
+    if (inputDir !== 0 && inputDir === -travelDir) {
+      this.reverseCurrentMove();
+    }
 
     this.moveElapsed += Math.max(0, delta || 0) / 1000;
     this.animElapsed += Math.max(0, delta || 0) / 1000;

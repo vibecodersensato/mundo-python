@@ -17,6 +17,7 @@ import {
   isTrailNodeUnlocked,
   isTrailSegmentInWater,
   NODE_STATES,
+  reverseTrailTravel,
   samplePolyline,
   TRAIL_NODE_COUNT,
   TRAIL_NODE_INDICES,
@@ -127,5 +128,24 @@ describe('world map trail navigation logic', () => {
 
     const with11 = { '1-1': { bestScore: 500, pendrives: [] } };
     expect(getTrailNodeState(1, with11, { devMode: true })).toBe(NODE_STATES.COMPLETED);
+  });
+
+  it('inverte imediatamente o deslocamento no meio do trajeto mantendo a posicao exata', () => {
+    const seg = getTrailSegmentPoints(1, 2);
+    const posBefore = samplePolyline(seg, 0.35);
+    const reversed = reverseTrailTravel({
+      currentNode: 1,
+      targetNode: 2,
+      activeSegment: seg,
+      moveElapsed: 0.35,
+      moveDuration: 1.0
+    });
+
+    expect(reversed.currentNode).toBe(2);
+    expect(reversed.targetNode).toBe(1);
+    expect(reversed.moveElapsed).toBeCloseTo(0.65, 5);
+    const posAfter = samplePolyline(reversed.activeSegment, reversed.moveElapsed / 1.0);
+    expect(posAfter.x).toBeCloseTo(posBefore.x, 4);
+    expect(posAfter.y).toBeCloseTo(posBefore.y, 4);
   });
 });

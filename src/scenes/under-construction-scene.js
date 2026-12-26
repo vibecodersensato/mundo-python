@@ -11,11 +11,10 @@ import {
   createRunnerState,
   getConstructionContentForStage,
   loadRunnerBestScore,
-  RUNNER_GROUND_Y,
-  RUNNER_PLAYER_X,
   saveRunnerBestScore,
   stepRunnerState
 } from '../logic/under-construction.js';
+import { Player } from '../objects/player.js';
 import { CreditsOverlay } from '../ui/credits-overlay.js';
 import {
   getPhaserPointViewportCenter,
@@ -24,18 +23,22 @@ import {
 } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { SpeechBubble } from '../ui/speech-bubble.js';
+import { TamagotchiOverlay } from '../ui/tamagotchi-overlay.js';
 
 const SCENE_WIDTH = 320;
 const SCENE_HEIGHT = 180;
-const FLOOR_Y = RUNNER_GROUND_Y;
+const ROOM_BACKDROP_SCALE_X = 1.28;
+const ROOM_BACKDROP_SCALE_Y = 1.14;
+const ROOM_BACKDROP_OFFSET_Y = 8;
+const ROOM_FLOOR_Y = 150;
+const ROOM_LIGHT_MIN_X = 56;
+const ROOM_LIGHT_MAX_X = 264;
+const ROOM_DARK_FALLOFF_PX = 36;
+const ROOM_EDGE_MARGIN_X = 8;
+const ROOM_SPAWN_X = 104;
 const FIXED_DT = 1 / 60;
-const ROOM_WALK_SPEED = 95;
-const ROOM_RUN_SPEED = 145;
-const ROOM_JUMP_VELOCITY = -340;
-const MINI_BLOCK_X = 112;
-const MINI_BLOCK_Y = 108;
-const WORD_CENTER_X = 213;
-const WORD_Y = 96;
+const MINI_BLOCK_X = 160;
+const MINI_BLOCK_Y = 110;
 
 export class UnderConstructionScene extends Phaser.Scene {
   constructor() {
@@ -52,36 +55,30 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.pauseOverlay = null;
     this.creditsOverlay = null;
     this.speechBubble = null;
+    this.tamagotchiOverlay = null;
     this.dialogIndex = -1;
     this.dialogActive = false;
     this.dialogueGuardUntilMs = 0;
+    this.prevDialogueDirHeld = false;
     this.bannerEl = null;
-    this.runnerHudEl = null;
-    this.runnerOverlayEl = null;
-    this.runnerOverlayButtons = [];
-    this.runnerOverlayIndex = 0;
+    this.scoreboardEl = null;
+    this.scoreCurrentEl = null;
+    this.scoreBestEl = null;
+    this.pauseBtnEl = null;
     this.runnerState = null;
     this.runnerAccumulator = 0;
+    this.runnerElapsedSec = 0;
+    this.runnerCloseTimer = 0;
+    this.lastRunnerScore = null;
     this.runnerTouchTap = false;
-    this.prevOverlayDir = 0;
-    this.prevOverlayConfirm = false;
-    this.prevRoomJumpHeld = false;
-    this.roomJumpCutApplied = false;
-    this.gridOffsetX = 0;
-    this.obstacleSprites = new Map();
-    this.collectibleSprites = new Map();
-    this.roomBlocks = [];
+    this.runnerTouchHeld = false;
+    this.roomBackdropImage = null;
     this.miniBlock = null;
-    this.miniBlockLabel = null;
+    this.miniBlockGlow = null;
+    this.miniBlockGlowElapsed = 0;
     this.miniBlockHitCooldown = 0;
-    this.roomDecor = [];
     this.roomGraphics = null;
-    this.runnerGraphics = null;
     this.player = null;
-    this.runnerPlayerSprite = null;
-    this.runnerAnimElapsed = 0;
-    this.dustTimer = 0;
-    this.particles = [];
     this.keyDownHandler = null;
     this.canvasTapHandler = null;
   }
@@ -106,28 +103,23 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.isTransitioning = false;
     this.dialogActive = false;
     this.dialogIndex = -1;
+    this.dialogueGuardUntilMs = 0;
     this.runnerState = null;
     this.runnerAccumulator = 0;
+    this.runnerElapsedSec = 0;
     this.runnerTouchTap = false;
     this.miniBlockHitCooldown = 0;
-    this.particles = [];
-    this.obstacleSprites = new Map();
-    this.collectibleSprites = new Map();
-    this.roomBlocks = [];
-    this.roomDecor = [];
+    this.miniBlockGlowElapsed = 0;
+    this.prevRoomJumpHeld = false;
+    this.roomJumpCutApplied = false;
 
-    this.cameras.main.setBackgroundColor('#121826');
+    this.cameras.main.setBackgroundColor('#000000');
     this.cameras.main.setBounds(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
 
-    this.ensureAnimations();
     this.createRoomVisuals();
     this.createRoomPlayer();
-    this.createRunnerVisuals();
     this.createInputAndOverlays();
     this.createBannerHud();
-    this.createRunnerHud();
-    this.createRunnerGameOverOverlay();
-    this.setSceneMode('construction');
 
     const startDialogue = () => {
       this.startStageDialogue();
@@ -136,7 +128,11 @@ export class UnderConstructionScene extends Phaser.Scene {
     if (this.shouldOpenIris) {
       this.isTransitioning = true;
       requestAnimationFrame(() => {
-        const center = getPhaserPointViewportCenter(this.game, this.player.x, this.player.y - 12);
+        const center = getPhaserPointViewportCenter(
+          this,
+          this.player.sprite.x,
+          this.player.sprite.y - 16
+        );
         playIrisOpen({
           x: center.x,
           y: center.y,
@@ -155,219 +151,77 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.events.once('destroy', () => this.cleanupAll());
   }
 
-  ensureAnimations() {
-    if (!this.anims.exists('uc-prof-idle') && this.textures.exists('professor')) {
-      this.anims.create({
-        key: 'uc-prof-idle',
-        frames: [{ key: 'professor', frame: 0 }],
-        frameRate: 1
-      });
-    }
-    if (!this.anims.exists('uc-prof-run') && this.textures.exists('professor')) {
-      this.anims.create({
-        key: 'uc-prof-run',
-        frames: this.anims.generateFrameNumbers('professor', { start: 6, end: 11 }),
-        frameRate: 12,
-        repeat: -1
-      });
-    }
-    if (!this.anims.exists('uc-bug-walk') && this.textures.exists('personagem-bug-software')) {
-      this.anims.create({
-        key: 'uc-bug-walk',
-        frames: this.anims.generateFrameNumbers('personagem-bug-software', { start: 0, end: 5 }),
-        frameRate: 10,
-        repeat: -1
-      });
-    }
-    if (!this.anims.exists('uc-code-spin') && this.textures.exists('item-codigo')) {
-      this.anims.create({
-        key: 'uc-code-spin',
-        frames: this.anims.generateFrameNumbers('item-codigo', { start: 0, end: 11 }),
-        frameRate: 14,
-        repeat: -1
-      });
-    }
-  }
-
   createRoomVisuals() {
     this.roomGraphics = this.add.graphics().setDepth(0);
-    this.drawBlueprintBackdrop(this.roomGraphics, 0);
+    this.roomGraphics.fillStyle(0x000000, 1);
+    this.roomGraphics.fillRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
 
-    // Chão sólido visual + corpo estático
-    const floorBody = this.add.rectangle(SCENE_WIDTH / 2, FLOOR_Y + 16, SCENE_WIDTH, 32, 0x1e2538, 0);
+    if (this.textures.exists('canteiro-obras')) {
+      this.roomBackdropImage = this.add
+        .image(SCENE_WIDTH / 2, SCENE_HEIGHT / 2 + ROOM_BACKDROP_OFFSET_Y, 'canteiro-obras')
+        .setDisplaySize(
+          SCENE_WIDTH * ROOM_BACKDROP_SCALE_X,
+          SCENE_HEIGHT * ROOM_BACKDROP_SCALE_Y
+        )
+        .setDepth(1);
+    }
+
+    // Chão sólido invisível alinhado exatamente ao piso iluminado da imagem
+    const floorBody = this.add.rectangle(
+      SCENE_WIDTH / 2,
+      ROOM_FLOOR_Y + 16,
+      SCENE_WIDTH,
+      32,
+      0x000000,
+      0
+    );
     this.physics.add.existing(floorBody, true);
     this.floorColliderBody = floorBody;
 
-    for (let x = 8; x < SCENE_WIDTH; x += 16) {
-      if (this.textures.exists('bloco-fixo')) {
-        const tile = this.add.image(x, FLOOR_Y + 8, 'bloco-fixo').setDepth(2);
-        const tile2 = this.add.image(x, FLOOR_Y + 24, 'bloco-fixo').setDepth(2);
-        this.roomDecor.push(tile, tile2);
-      }
-    }
+    // Único bloco >>> central sob o foco de luz com brilho suave surgindo por trás
+    this.miniBlockGlow = this.add.graphics().setDepth(3);
+    this.drawMiniBlockGlow(0);
 
-    // Placas de bloqueio decorativas nas laterais
-    if (this.textures.exists('item-bloqueio')) {
-      const leftSign = this.add.image(28, FLOOR_Y, 'item-bloqueio').setOrigin(0.5, 1).setDepth(3);
-      const rightSign = this.add.image(292, FLOOR_Y, 'item-bloqueio').setOrigin(0.5, 1).setDepth(3);
-      this.roomDecor.push(leftSign, rightSign);
-    }
-
-    // Indicação discreta de saída pela esquerda
-    const exitText = this.add
-      .text(8, FLOOR_Y - 26, '<- MAPA', {
-        fontFamily: '"Press Start 2P", monospace',
-        fontSize: '6px',
-        color: '#f6b94e',
-        stroke: '#090a10',
-        strokeThickness: 2
-      })
-      .setDepth(4);
-    this.roomDecor.push(exitText);
-
-    // Blocos quebráveis no ar formando "TODO" ou "404" (separados do bloco >>> e em altura confortável)
-    const word = this.content.blockWord || 'TODO';
-    const spacing = 18;
-    const totalWidth = (word.length - 1) * spacing;
-    const startX = Math.round(WORD_CENTER_X - totalWidth / 2);
-    const wordY = WORD_Y;
-
-    this.breakableGroup = this.physics.add.staticGroup();
-    for (let i = 0; i < word.length; i += 1) {
-      const bx = startX + i * spacing;
-      const sprite = this.textures.exists('bloco-comum')
-        ? this.breakableGroup.create(bx, wordY, 'bloco-comum')
-        : this.breakableGroup.create(bx, wordY, '__DEFAULT');
-      sprite.setDepth(4).refreshBody();
-      const letter = this.add
-        .text(bx, wordY, word[i], {
-          fontFamily: '"Press Start 2P", monospace',
-          fontSize: '7px',
-          color: '#ffffff',
-          stroke: '#090a10',
-          strokeThickness: 2
-        })
-        .setOrigin(0.5)
-        .setDepth(5);
-      this.roomBlocks.push({ sprite, letter, broken: false, x: bx, y: wordY });
-    }
-
-    // Bloco >>> central que inicia o minigame Corrida Infinita
     this.miniBlockGroup = this.physics.add.staticGroup();
     this.miniBlock = this.textures.exists('bloco-entrada')
       ? this.miniBlockGroup.create(MINI_BLOCK_X, MINI_BLOCK_Y, 'bloco-entrada')
       : this.miniBlockGroup.create(MINI_BLOCK_X, MINI_BLOCK_Y, '__DEFAULT');
     this.miniBlock.setDepth(4).refreshBody();
-
-    this.miniBlockLabel = this.add
-      .text(MINI_BLOCK_X, MINI_BLOCK_Y - 15, 'MINIGAME', {
-        fontFamily: '"Press Start 2P", monospace',
-        fontSize: '6px',
-        color: '#f6b94e',
-        stroke: '#090a10',
-        strokeThickness: 2
-      })
-      .setOrigin(0.5)
-      .setDepth(5);
   }
 
-  drawBlueprintBackdrop(graphics, scrollX = 0) {
-    graphics.clear();
-    graphics.fillStyle(0x121826, 1);
-    graphics.fillRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+  drawMiniBlockGlow(elapsedSec = 0) {
+    if (!this.miniBlockGlow) return;
+    const pulse = this.prefs?.confortoVisual ? 0.5 : (Math.sin(elapsedSec * 3.2) + 1) * 0.5;
+    const outerR = 17 + pulse * 4;
+    const midR = 12 + pulse * 2.5;
+    const innerR = 9 + pulse * 1;
 
-    // Grade estilo rascunho/blueprint 8-bits
-    graphics.lineStyle(1, 0x1d2942, 0.9);
-    const offset = ((scrollX % 16) + 16) % 16;
-    for (let x = -offset; x <= SCENE_WIDTH; x += 16) {
-      graphics.beginPath();
-      graphics.moveTo(Math.round(x), 0);
-      graphics.lineTo(Math.round(x), FLOOR_Y);
-      graphics.strokePath();
-    }
-    for (let y = 0; y <= FLOOR_Y; y += 16) {
-      graphics.beginPath();
-      graphics.moveTo(0, y);
-      graphics.lineTo(SCENE_WIDTH, y);
-      graphics.strokePath();
-    }
-
-    // Faixa de obra amarela e preta no topo do piso
-    graphics.fillStyle(0x0b0f19, 1);
-    graphics.fillRect(0, FLOOR_Y, SCENE_WIDTH, SCENE_HEIGHT - FLOOR_Y);
-    const stripeOffset = ((scrollX % 16) + 16) % 16;
-    for (let x = -stripeOffset - 16; x < SCENE_WIDTH + 16; x += 16) {
-      graphics.fillStyle(0xf6b94e, 0.9);
-      graphics.fillRect(Math.round(x), FLOOR_Y, 8, 3);
-      graphics.fillStyle(0x181b27, 1);
-      graphics.fillRect(Math.round(x) + 8, FLOOR_Y, 8, 3);
-    }
+    this.miniBlockGlow.clear();
+    this.miniBlockGlow.fillStyle(0xf6b94e, 0.14 + pulse * 0.08);
+    this.miniBlockGlow.fillCircle(MINI_BLOCK_X, MINI_BLOCK_Y, outerR);
+    this.miniBlockGlow.fillStyle(0xf6b94e, 0.24 + pulse * 0.12);
+    this.miniBlockGlow.fillCircle(MINI_BLOCK_X, MINI_BLOCK_Y, midR);
+    this.miniBlockGlow.fillStyle(0xffdead, 0.34 + pulse * 0.14);
+    this.miniBlockGlow.fillCircle(MINI_BLOCK_X, MINI_BLOCK_Y, innerR);
   }
 
   createRoomPlayer() {
-    this.player = this.physics.add.sprite(56, FLOOR_Y - 16, 'professor', 0);
-    this.player.setDepth(6);
-    this.player.setCollideWorldBounds(false);
-    this.player.body.setSize(12, 22);
-    this.player.body.setOffset(6, 10);
+    this.player = new Player(this, ROOM_SPAWN_X, ROOM_FLOOR_Y);
+    this.player.sprite.setDepth(6);
+    this.player.sprite.setCollideWorldBounds(false);
 
-    this.physics.add.collider(this.player, this.floorColliderBody);
-    this.physics.add.collider(this.player, this.breakableGroup, (_player, blockSprite) => {
-      if (this.mode !== 'construction' || this.paused) return;
-      if (this.player.body.blocked.up || this.player.body.touching.up) {
-        this.breakRoomBlock(blockSprite);
-      }
-    });
-    this.physics.add.collider(this.player, this.miniBlockGroup, () => {
+    this.physics.add.collider(this.player.sprite, this.floorColliderBody);
+    this.updatePlayerSpotlightTint();
+    this.physics.add.collider(this.player.sprite, this.miniBlockGroup, () => {
       if (this.mode !== 'construction' || this.paused || this.dialogActive) return;
       if (
         this.miniBlockHitCooldown <= 0 &&
         (this.player.body.blocked.up || this.player.body.touching.up)
       ) {
-        this.miniBlockHitCooldown = 0.4;
+        this.miniBlockHitCooldown = 0.45;
         this.startRunnerMinigame();
       }
     });
-  }
-
-  breakRoomBlock(blockSprite) {
-    const entry = this.roomBlocks.find((item) => item.sprite === blockSprite && !item.broken);
-    if (!entry) return;
-    entry.broken = true;
-    entry.sprite.disableBody(true, true);
-    entry.letter.setVisible(false);
-
-    if (!this.prefs?.confortoVisual) {
-      this.spawnBlockShards(entry.x, entry.y);
-      this.cameras.main.shake(90, 0.004);
-    }
-  }
-
-  spawnBlockShards(x, y) {
-    const velocities = [
-      { vx: -55, vy: -155 },
-      { vx: 55, vy: -155 },
-      { vx: -30, vy: -120 },
-      { vx: 30, vy: -120 }
-    ];
-    for (const vel of velocities) {
-      const rect = this.add.rectangle(x, y, 4, 4, 0xf6b94e).setDepth(7);
-      this.particles.push({
-        sprite: rect,
-        vx: vel.vx,
-        vy: vel.vy,
-        life: 0.48
-      });
-    }
-  }
-
-  createRunnerVisuals() {
-    this.runnerGraphics = this.add.graphics().setDepth(1);
-    this.runnerPlayerSprite = this.add
-      .sprite(RUNNER_PLAYER_X, FLOOR_Y, 'professor', 6)
-      .setOrigin(0.5, 1)
-      .setDepth(6)
-      .setVisible(false);
   }
 
   createInputAndOverlays() {
@@ -382,10 +236,23 @@ export class UnderConstructionScene extends Phaser.Scene {
       onAdvanceRequest: () => this.advanceStageDialogue()
     });
 
+    this.tamagotchiOverlay = new TamagotchiOverlay({
+      onJumpTap: () => {
+        if (this.paused || this.isTransitioning || this.mode !== 'runner') return;
+        if (this.runnerState?.active) {
+          this.runnerTouchTap = true;
+          this.runnerTouchHeld = true;
+        }
+      },
+      onJumpRelease: () => {
+        this.runnerTouchHeld = false;
+      }
+    });
+
     this.creditsOverlay = new CreditsOverlay({
       onClose: () => {
-        if (this.pauseOverlay && this.paused) {
-          this.openPause('manual');
+        if (this.paused) {
+          this.syncPauseUi('manual');
         }
       },
       onToggleDevMode: (enabled) => {
@@ -412,14 +279,23 @@ export class UnderConstructionScene extends Phaser.Scene {
         this.cleanupAll();
         this.scene.start('StartScreenScene');
       },
-      onToggleComfort: (enabled) => {
+      onToggleComfort: () => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
-        this.prefs = savePrefs(storage, { ...this.prefs, confortoVisual: Boolean(enabled) });
+        this.prefs = savePrefs(storage, {
+          ...this.prefs,
+          confortoVisual: !this.prefs?.confortoVisual
+        });
+        if (this.paused && this.mode === 'construction') {
+          this.syncPauseUi();
+        }
       },
-      onChangeTouchLayout: (touchLayout) => {
+      onChangeTouchLayout: (touchPatch) => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
-        this.prefs = savePrefs(storage, { ...this.prefs, touchLayout });
-        this.inputManager?.applyTouchLayout(touchLayout);
+        this.prefs = savePrefs(storage, { ...this.prefs, ...touchPatch });
+        this.inputManager?.applyTouchLayout?.(this.prefs);
+        if (this.paused && this.mode === 'construction') {
+          this.syncPauseUi();
+        }
       },
       onChangeVolumes: (volumes) => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
@@ -428,8 +304,8 @@ export class UnderConstructionScene extends Phaser.Scene {
       onOpenCredits: () => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
         const devMode = Boolean(loadGlobalPlayerState(storage).devMode);
-        this.pauseOverlay.hide();
-        this.creditsOverlay.show({ devMode });
+        this.pauseOverlay?.update({ visible: false });
+        this.creditsOverlay?.show({ devMode });
       },
       onOpenMap: () => {
         this.closePause();
@@ -438,24 +314,21 @@ export class UnderConstructionScene extends Phaser.Scene {
     });
 
     this.keyDownHandler = (event) => {
-      if (this.paused || this.isTransitioning) return;
+      if (this.isTransitioning || this.paused) return;
+
       if (this.dialogActive) {
-        if (event.code === 'Space' || event.code === 'Enter' || event.code === 'KeyX') {
+        if (
+          event.code === 'Space' ||
+          event.code === 'Enter' ||
+          event.code === 'KeyX' ||
+          event.code === 'KeyZ' ||
+          event.code === 'ArrowLeft' ||
+          event.code === 'ArrowRight' ||
+          event.code === 'ArrowUp' ||
+          event.code === 'ArrowDown'
+        ) {
           event.preventDefault();
           this.advanceStageDialogue();
-        }
-        return;
-      }
-      if (this.mode === 'runner' && this.runnerState?.gameOver) {
-        if (event.code === 'ArrowUp' || event.code === 'KeyW' || event.code === 'ArrowLeft') {
-          event.preventDefault();
-          this.moveRunnerOverlayFocus(-1);
-        } else if (event.code === 'ArrowDown' || event.code === 'KeyS' || event.code === 'ArrowRight') {
-          event.preventDefault();
-          this.moveRunnerOverlayFocus(1);
-        } else if (event.code === 'Space' || event.code === 'Enter' || event.code === 'KeyX') {
-          event.preventDefault();
-          this.activateRunnerOverlayButton();
         }
       }
     };
@@ -468,10 +341,6 @@ export class UnderConstructionScene extends Phaser.Scene {
       if (this.paused || this.isTransitioning) return;
       if (this.dialogActive) {
         this.advanceStageDialogue();
-        return;
-      }
-      if (this.mode === 'runner' && this.runnerState?.active) {
-        this.runnerTouchTap = true;
       }
     };
     this.input.on('pointerdown', this.canvasTapHandler);
@@ -480,55 +349,134 @@ export class UnderConstructionScene extends Phaser.Scene {
   createBannerHud() {
     if (typeof document === 'undefined') return;
     document.getElementById('under-construction-banner')?.remove();
+    document.getElementById('under-construction-scoreboard')?.remove();
+    document.getElementById('under-construction-back-btn')?.remove();
+    document.getElementById('under-construction-pause-btn')?.remove();
 
     const banner = document.createElement('div');
     banner.id = 'under-construction-banner';
     banner.style.position = 'fixed';
-    banner.style.top = '10px';
+    banner.style.top = '8px';
     banner.style.left = '50%';
     banner.style.transform = 'translateX(-50%)';
-    banner.style.zIndex = '40';
-    banner.style.width = 'min(540px, calc(100vw - 96px))';
-    banner.style.padding = '8px 12px';
+    banner.style.zIndex = '20';
+    banner.style.width = 'min(640px, calc(100vw - 120px))';
+    banner.style.padding = '8px 16px';
     banner.style.background = 'rgba(18, 24, 38, 0.92)';
     banner.style.border = '2px solid #f6b94e';
-    banner.style.borderRadius = '6px';
-    banner.style.color = '#eff0ff';
+    banner.style.borderRadius = '8px';
+    banner.style.color = '#f4f6ff';
     banner.style.textAlign = 'center';
-    banner.style.boxShadow = '0 4px 0 rgba(0, 0, 0, 0.65)';
+    banner.style.boxShadow = '0 4px 0 rgba(0, 0, 0, 0.72)';
     banner.style.pointerEvents = 'auto';
 
     const title = document.createElement('div');
     title.style.fontFamily = '"Press Start 2P", monospace';
-    title.style.fontSize = 'clamp(8px, 1.35vw, 11px)';
+    title.style.fontSize = 'clamp(10px, 1.35vw, 12px)';
     title.style.color = '#f6b94e';
-    title.style.marginBottom = '4px';
+    title.style.marginBottom = '5px';
+    title.style.letterSpacing = '0.03em';
     title.textContent = `${this.content.stageLabel.toUpperCase()} · EM CONSTRUÇÃO`;
 
     const msg = document.createElement('p');
-    msg.style.margin = '0 0 6px';
+    msg.style.margin = '0 0 8px';
     msg.style.fontFamily = '"Varela Round", sans-serif';
-    msg.style.fontSize = 'clamp(11px, 1.5vw, 13px)';
+    msg.style.fontSize = 'clamp(13px, 1.75vw, 16px)';
     msg.style.lineHeight = '1.35';
+    msg.style.color = '#eff2ff';
     msg.textContent = this.content.bannerText;
 
     const link = document.createElement('a');
     link.href = this.content.repoUrl;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.textContent = `Abrir repositório: ${this.content.repoLabel}`;
+    link.textContent = 'ABRIR REPOSITÓRIO';
     link.style.display = 'inline-block';
-    link.style.padding = '4px 10px';
-    link.style.borderRadius = '4px';
-    link.style.border = '1px solid #f6b94e';
-    link.style.background = '#202840';
-    link.style.color = '#f6b94e';
-    link.style.fontFamily = '"Varela Round", sans-serif';
-    link.style.fontSize = 'clamp(11px, 1.4vw, 13px)';
-    link.style.fontWeight = '700';
+    link.style.padding = '7px 16px';
+    link.style.borderRadius = '6px';
+    link.style.border = '2px solid #ffe08a';
+    link.style.background = '#f6b94e';
+    link.style.color = '#141824';
+    link.style.fontFamily = '"Press Start 2P", monospace';
+    link.style.fontSize = 'clamp(9px, 1.1vw, 11px)';
+    link.style.letterSpacing = '0.04em';
     link.style.textDecoration = 'none';
+    link.style.boxShadow = '0 3px 0 #9b6a16';
 
     banner.append(title, msg, link);
+
+    // Painel de placar com identidade de obra + visor LCD do Tamagotchi, centralizado abaixo da luz da luminária
+    const scoreboard = document.createElement('div');
+    scoreboard.id = 'under-construction-scoreboard';
+    scoreboard.style.position = 'fixed';
+    scoreboard.style.bottom = 'clamp(8px, 1.8vh, 16px)';
+    scoreboard.style.left = '50%';
+    scoreboard.style.transform = 'translateX(-50%)';
+    scoreboard.style.zIndex = '20';
+    scoreboard.style.display = 'flex';
+    scoreboard.style.flexDirection = 'column';
+    scoreboard.style.alignItems = 'center';
+    scoreboard.style.background = 'rgba(18, 22, 34, 0.94)';
+    scoreboard.style.border = '2px solid #f6b94e';
+    scoreboard.style.borderRadius = '8px';
+    scoreboard.style.overflow = 'hidden';
+    scoreboard.style.boxShadow = '0 4px 0 rgba(0, 0, 0, 0.78), 0 0 24px rgba(246, 185, 78, 0.16)';
+    scoreboard.style.pointerEvents = 'none';
+
+    const hazardBar = document.createElement('div');
+    hazardBar.style.width = '100%';
+    hazardBar.style.height = '4px';
+    hazardBar.style.background =
+      'repeating-linear-gradient(-45deg, #f6b94e 0px, #f6b94e 6px, #181b27 6px, #181b27 12px)';
+
+    const boardBody = document.createElement('div');
+    boardBody.style.display = 'flex';
+    boardBody.style.alignItems = 'center';
+    boardBody.style.justifyContent = 'center';
+    boardBody.style.gap = '14px';
+    boardBody.style.padding = '6px 14px 7px';
+    boardBody.style.width = '100%';
+    boardBody.style.boxSizing = 'border-box';
+
+    const makeLcdBox = (captionText, isRecord = false) => {
+      const wrap = document.createElement('div');
+      wrap.style.display = 'flex';
+      wrap.style.flexDirection = 'column';
+      wrap.style.alignItems = 'center';
+      wrap.style.gap = '3px';
+
+      const cap = document.createElement('span');
+      cap.style.fontFamily = '"Press Start 2P", monospace';
+      cap.style.fontSize = '7px';
+      cap.style.color = isRecord ? '#f6b94e' : '#b8c4e0';
+      cap.textContent = captionText;
+
+      const lcd = document.createElement('div');
+      lcd.style.padding = '4px 10px';
+      lcd.style.borderRadius = '4px';
+      lcd.style.background = '#8e9d7a';
+      lcd.style.border = '2px solid #2b3448';
+      lcd.style.boxShadow = 'inset 0 2px 3px rgba(0, 0, 0, 0.35)';
+      lcd.style.fontFamily = '"Press Start 2P", monospace';
+      lcd.style.fontSize = 'clamp(10px, 1.35vw, 13px)';
+      lcd.style.color = '#162015';
+      lcd.style.letterSpacing = '0.08em';
+      lcd.textContent = '0000';
+
+      wrap.append(cap, lcd);
+      return { wrap, lcd };
+    };
+
+    const currentBox = makeLcdBox('ÚLTIMA', false);
+    const bestBox = makeLcdBox('★ RECORDE', true);
+
+    boardBody.append(currentBox.wrap, bestBox.wrap);
+    scoreboard.append(hazardBar, boardBody);
+
+    this.scoreboardEl = scoreboard;
+    this.scoreCurrentEl = currentBox.lcd;
+    this.scoreBestEl = bestBox.lcd;
+    this.updateConstructionScoreboard();
 
     const pauseBtn = document.createElement('button');
     pauseBtn.type = 'button';
@@ -538,7 +486,7 @@ export class UnderConstructionScene extends Phaser.Scene {
     pauseBtn.style.position = 'fixed';
     pauseBtn.style.top = '10px';
     pauseBtn.style.right = '12px';
-    pauseBtn.style.zIndex = '45';
+    pauseBtn.style.zIndex = '28';
     pauseBtn.style.minWidth = '40px';
     pauseBtn.style.minHeight = '40px';
     pauseBtn.style.border = '2px solid #f6b94e';
@@ -549,127 +497,35 @@ export class UnderConstructionScene extends Phaser.Scene {
     pauseBtn.style.cursor = 'pointer';
     pauseBtn.addEventListener('click', (event) => {
       event.preventDefault();
-      this.openPause('manual');
+      event.stopPropagation();
+      if (this.mode === 'runner') {
+        this.closeTamagotchi();
+        return;
+      }
+      if (this.paused) {
+        this.closePause();
+      } else {
+        this.openPause('manual');
+      }
     });
 
     const root = document.getElementById('app') || document.body;
-    root.append(banner, pauseBtn);
+    root.append(banner, scoreboard, pauseBtn);
     this.bannerEl = banner;
     this.pauseBtnEl = pauseBtn;
   }
 
-  createRunnerHud() {
-    if (typeof document === 'undefined') return;
-    document.getElementById('runner-minigame-hud')?.remove();
-
-    const hud = document.createElement('div');
-    hud.id = 'runner-minigame-hud';
-    hud.hidden = true;
-    hud.style.position = 'fixed';
-    hud.style.top = '10px';
-    hud.style.left = '50%';
-    hud.style.transform = 'translateX(-50%)';
-    hud.style.zIndex = '40';
-    hud.style.display = 'flex';
-    hud.style.alignItems = 'center';
-    hud.style.gap = '16px';
-    hud.style.padding = '6px 14px';
-    hud.style.background = 'rgba(18, 24, 38, 0.88)';
-    hud.style.border = '2px solid #f6b94e';
-    hud.style.borderRadius = '6px';
-    hud.style.fontFamily = '"Press Start 2P", monospace';
-    hud.style.fontSize = 'clamp(8px, 1.4vw, 11px)';
-    hud.style.color = '#eff0ff';
-    hud.style.pointerEvents = 'none';
-
-    const scoreEl = document.createElement('span');
-    scoreEl.textContent = 'PTS 0000';
-    const bestEl = document.createElement('span');
-    bestEl.style.color = '#f6b94e';
-    bestEl.textContent = 'RECORDE 0000';
-    const hintEl = document.createElement('span');
-    hintEl.style.fontFamily = '"Varela Round", sans-serif';
-    hintEl.style.fontSize = '12px';
-    hintEl.style.color = '#b8c4e0';
-    hintEl.textContent = 'Pulo: Espaço / Toque / A';
-
-    hud.append(scoreEl, bestEl, hintEl);
-    const root = document.getElementById('app') || document.body;
-    root.appendChild(hud);
-
-    this.runnerHudEl = hud;
-    this.runnerScoreEl = scoreEl;
-    this.runnerBestEl = bestEl;
-  }
-
-  createRunnerGameOverOverlay() {
-    if (typeof document === 'undefined') return;
-    document.getElementById('runner-gameover-overlay')?.remove();
-
-    const backdrop = document.createElement('div');
-    backdrop.id = 'runner-gameover-overlay';
-    backdrop.className = 'modal-backdrop';
-    backdrop.hidden = true;
-
-    const dialog = document.createElement('section');
-    dialog.className = 'modal-dialog';
-    dialog.setAttribute('role', 'dialog');
-    dialog.setAttribute('aria-modal', 'true');
-    dialog.style.maxWidth = '380px';
-    dialog.style.textAlign = 'center';
-
-    const title = document.createElement('h2');
-    title.className = 'modal-dialog__title';
-    title.textContent = 'FIM DA CORRIDA';
-
-    const badge = document.createElement('p');
-    badge.style.margin = '0 0 8px';
-    badge.style.fontFamily = '"Press Start 2P", monospace';
-    badge.style.fontSize = '10px';
-    badge.style.color = '#f6b94e';
-    badge.hidden = true;
-    badge.textContent = 'NOVO RECORDE!';
-
-    const stats = document.createElement('p');
-    stats.className = 'modal-dialog__message';
-    stats.style.marginBottom = '14px';
-
-    const actions = document.createElement('div');
-    actions.style.display = 'flex';
-    actions.style.flexDirection = 'column';
-    actions.style.gap = '8px';
-
-    const makeBtn = (label, primary, handler) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = primary ? 'button-primary' : 'button-secondary';
-      btn.style.width = '100%';
-      btn.textContent = label;
-      btn.addEventListener('click', handler);
-      return btn;
-    };
-
-    const retryBtn = makeBtn('Jogar de novo', true, () => this.startRunnerMinigame());
-    const roomBtn = makeBtn('Voltar ao Canteiro', false, () => this.returnToConstructionRoom());
-    const mapBtn = makeBtn('Voltar ao Mapa', false, () => this.exitToWorldMap());
-
-    actions.append(retryBtn, roomBtn, mapBtn);
-    dialog.append(title, badge, stats, actions);
-    backdrop.appendChild(dialog);
-
-    const root = document.getElementById('app') || document.body;
-    root.appendChild(backdrop);
-
-    this.runnerOverlayEl = backdrop;
-    this.runnerBadgeEl = badge;
-    this.runnerStatsEl = stats;
-    this.runnerOverlayButtons = [retryBtn, roomBtn, mapBtn];
+  getSpeechBubbleAnchor() {
+    const px = this.player?.sprite?.x ?? ROOM_SPAWN_X;
+    const py = (this.player?.sprite?.y ?? ROOM_FLOOR_Y) - 32;
+    return getPhaserPointViewportCenter(this, px, py);
   }
 
   startStageDialogue() {
     if (!this.content?.dialogLines?.length) return;
     this.dialogIndex = 0;
     this.dialogActive = true;
+    this.prevDialogueDirHeld = false;
     this.showCurrentDialogueLine(false);
   }
 
@@ -680,7 +536,7 @@ export class UnderConstructionScene extends Phaser.Scene {
       this.speechBubble?.hide();
       return;
     }
-    const anchor = getPhaserPointViewportCenter(this.game, this.player.x, this.player.y - 16);
+    const anchor = this.getSpeechBubbleAnchor();
     this.speechBubble.showLine(line, {
       x: anchor.x,
       y: anchor.y,
@@ -711,163 +567,126 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.showCurrentDialogueLine(true);
   }
 
-  setSceneMode(nextMode) {
-    this.mode = nextMode;
-    const isRoom = nextMode === 'construction';
-
-    this.roomGraphics?.setVisible(isRoom);
-    this.runnerGraphics?.setVisible(!isRoom);
-    this.player?.setVisible(isRoom);
-    if (this.player?.body) {
-      this.player.body.enable = isRoom;
-    }
-    this.runnerPlayerSprite?.setVisible(!isRoom);
-
-    for (const item of this.roomDecor) {
-      item.setVisible(isRoom);
-    }
-    for (const block of this.roomBlocks) {
-      if (!block.broken) {
-        block.sprite.setVisible(isRoom);
-        block.letter.setVisible(isRoom);
-      }
-    }
-    this.miniBlock?.setVisible(isRoom);
-    this.miniBlockLabel?.setVisible(isRoom);
-
-    if (this.bannerEl) {
-      this.bannerEl.hidden = !isRoom;
-    }
-    if (this.runnerHudEl) {
-      this.runnerHudEl.hidden = isRoom;
-    }
-    if (isRoom) {
-      this.clearRunnerEntitySprites();
-      if (this.runnerOverlayEl) {
-        this.runnerOverlayEl.hidden = true;
-      }
-    }
+  updateConstructionScoreboard() {
+    if (!this.scoreCurrentEl || !this.scoreBestEl) return;
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    const best = loadRunnerBestScore(storage);
+    const current = Number.isFinite(this.lastRunnerScore)
+      ? Math.max(0, Math.floor(this.lastRunnerScore))
+      : 0;
+    this.scoreCurrentEl.textContent = String(current).padStart(4, '0');
+    this.scoreBestEl.textContent = String(best).padStart(4, '0');
   }
 
   startRunnerMinigame() {
     this.dialogActive = false;
     this.speechBubble?.hide();
-    if (this.runnerOverlayEl) {
-      this.runnerOverlayEl.hidden = true;
+    this.mode = 'runner';
+    if (this.player?.body) {
+      this.player.body.setVelocity(0, 0);
+      this.player.body.enable = false;
     }
-    this.clearRunnerEntitySprites();
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     const bestScore = loadRunnerBestScore(storage);
     this.runnerState = createRunnerState(bestScore);
     this.runnerAccumulator = 0;
-    this.runnerAnimElapsed = 0;
-    this.gridOffsetX = 0;
+    this.runnerElapsedSec = 0;
+    this.runnerCloseTimer = 0;
     this.runnerTouchTap = false;
+    this.runnerTouchHeld = false;
 
-    this.setSceneMode('runner');
-    this.updateRunnerHud();
-    this.renderRunnerEntities();
+    if (this.pauseBtnEl) {
+      this.pauseBtnEl.textContent = '✕';
+      this.pauseBtnEl.setAttribute('aria-label', 'Fechar Tamagotchi');
+    }
+
+    if (!this.tamagotchiOverlay?.visible) {
+      this.tamagotchiOverlay?.show({ comfortMode: Boolean(this.prefs?.confortoVisual) });
+    }
+    this.tamagotchiOverlay?.renderState(this.runnerState, 0);
   }
 
-  returnToConstructionRoom() {
-    if (this.runnerOverlayEl) {
-      this.runnerOverlayEl.hidden = true;
+  closeTamagotchi() {
+    if (this.mode !== 'runner') return;
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    if (this.runnerState) {
+      const score = Math.max(0, Math.floor(this.runnerState.score || 0));
+      saveRunnerBestScore(storage, score);
+      this.lastRunnerScore = score;
     }
+
+    this.mode = 'construction';
     this.runnerState = null;
-    this.setSceneMode('construction');
+    this.runnerCloseTimer = 0;
+    this.runnerTouchTap = false;
+    this.runnerTouchHeld = false;
+    this.tamagotchiOverlay?.hide({ comfortMode: Boolean(this.prefs?.confortoVisual) });
+    if (this.pauseBtnEl) {
+      this.pauseBtnEl.textContent = '⏸';
+      this.pauseBtnEl.setAttribute('aria-label', 'Pausar');
+    }
+    this.updateConstructionScoreboard();
+
     if (this.player) {
-      this.player.setPosition(MINI_BLOCK_X - 36, FLOOR_Y - 16);
+      this.player.body.enable = true;
+      this.player.sprite.setPosition(ROOM_SPAWN_X, ROOM_FLOOR_Y);
       this.player.body.setVelocity(0, 0);
+      this.updatePlayerSpotlightTint();
     }
-  }
-
-  clearRunnerEntitySprites() {
-    for (const sprite of this.obstacleSprites.values()) {
-      sprite.destroy();
-    }
-    this.obstacleSprites.clear();
-    for (const sprite of this.collectibleSprites.values()) {
-      sprite.destroy();
-    }
-    this.collectibleSprites.clear();
-  }
-
-  updateRunnerHud() {
-    if (!this.runnerState || !this.runnerScoreEl || !this.runnerBestEl) return;
-    const pts = String(this.runnerState.score).padStart(4, '0');
-    const best = String(this.runnerState.bestScore).padStart(4, '0');
-    this.runnerScoreEl.textContent = `PTS ${pts}`;
-    this.runnerBestEl.textContent = `RECORDE ${best}`;
   }
 
   showRunnerGameOver() {
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     const saved = saveRunnerBestScore(storage, this.runnerState.score);
+    this.lastRunnerScore = this.runnerState.score;
     this.runnerState = {
       ...this.runnerState,
       bestScore: saved.bestScore,
       isNewRecord: saved.isNewRecord
     };
-    this.updateRunnerHud();
 
-    if (this.runnerPlayerSprite && this.textures.exists('professor-acoes')) {
-      this.runnerPlayerSprite.setTexture('professor-acoes', 3);
-    }
-    if (!this.prefs?.confortoVisual) {
-      this.cameras.main.shake(120, 0.006);
-    }
-
-    if (this.runnerOverlayEl) {
-      this.runnerBadgeEl.hidden = !saved.isNewRecord;
-      this.runnerStatsEl.textContent = `Pontuação: ${this.runnerState.score} · Recorde local: ${saved.bestScore}`;
-      this.runnerOverlayIndex = 0;
-      this.runnerOverlayEl.hidden = false;
-      this.focusRunnerOverlayButton();
-    }
+    this.tamagotchiOverlay?.renderState(this.runnerState, this.runnerElapsedSec);
+    this.tamagotchiOverlay?.showCrashNotice({
+      score: this.runnerState.score,
+      bestScore: saved.bestScore,
+      isNewRecord: saved.isNewRecord
+    });
+    this.updateConstructionScoreboard();
+    this.runnerCloseTimer = this.prefs?.confortoVisual ? 0.25 : 0.7;
   }
 
-  moveRunnerOverlayFocus(delta) {
-    const len = this.runnerOverlayButtons.length;
-    if (len === 0) return;
-    this.runnerOverlayIndex = (this.runnerOverlayIndex + delta + len) % len;
-    this.focusRunnerOverlayButton();
-  }
-
-  focusRunnerOverlayButton() {
-    const btn = this.runnerOverlayButtons[this.runnerOverlayIndex];
-    if (btn && typeof btn.focus === 'function') {
-      btn.focus();
-    }
-  }
-
-  activateRunnerOverlayButton() {
-    const btn = this.runnerOverlayButtons[this.runnerOverlayIndex];
-    if (btn) {
-      btn.click();
-    }
+  syncPauseUi(reason = 'manual') {
+    this.pauseOverlay?.update({
+      visible: this.paused,
+      reason,
+      canResume: true,
+      canOpenMap: true,
+      prefs: this.prefs,
+      controlMode: this.inputManager?.state?.activeSource || 'keyboard'
+    });
   }
 
   openPause(reason = 'manual') {
     if (this.paused || this.isTransitioning) return;
+    if (this.mode === 'runner') {
+      this.closeTamagotchi();
+      return;
+    }
     this.paused = true;
+    this.runnerTouchTap = false;
+    this.runnerTouchHeld = false;
     this.physics.world.pause();
+    this.speechBubble?.setPaused?.(true);
     this.inputManager?.releaseAll();
-
-    this.pauseOverlay?.show({
-      reason,
-      prefs: this.prefs,
-      canRestart: true,
-      canReturnToMap: true,
-      canResetStage: false,
-      canOpenCredits: true
-    });
+    this.syncPauseUi(reason);
   }
 
   closePause() {
     if (!this.paused) return;
     this.paused = false;
-    this.pauseOverlay?.hide();
+    this.pauseOverlay?.update({ visible: false });
+    this.speechBubble?.setPaused?.(false);
     this.physics.world.resume();
   }
 
@@ -876,11 +695,12 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.isTransitioning = true;
     this.dialogActive = false;
     this.speechBubble?.hide();
+    this.tamagotchiOverlay?.hide({ comfortMode: true });
     this.physics.world.pause();
 
-    const px = this.mode === 'runner' ? RUNNER_PLAYER_X : this.player?.x ?? 48;
-    const py = this.mode === 'runner' ? FLOOR_Y - 12 : (this.player?.y ?? FLOOR_Y) - 12;
-    const center = getPhaserPointViewportCenter(this.game, px, py);
+    const px = this.player?.sprite?.x ?? ROOM_SPAWN_X;
+    const py = (this.player?.sprite?.y ?? ROOM_FLOOR_Y) - 16;
+    const center = getPhaserPointViewportCenter(this, px, py);
 
     playIrisClose({
       x: center.x,
@@ -903,7 +723,9 @@ export class UnderConstructionScene extends Phaser.Scene {
     if (this.isTransitioning) return;
 
     if (sample?.pauseJustPressed) {
-      if (this.paused) {
+      if (this.mode === 'runner') {
+        this.closeTamagotchi();
+      } else if (this.paused) {
         this.closePause();
       } else {
         this.openPause('manual');
@@ -913,14 +735,23 @@ export class UnderConstructionScene extends Phaser.Scene {
 
     if (this.paused) return;
 
-    this.updateParticles(dtSec);
+    this.miniBlockGlowElapsed += dtSec;
+    this.drawMiniBlockGlow(this.miniBlockGlowElapsed);
 
     if (this.dialogActive) {
-      if (sample?.jumpJustPressed || sample?.fireJustPressed) {
+      const anchor = this.getSpeechBubbleAnchor();
+      this.speechBubble?.setPosition(anchor.x, anchor.y);
+
+      const dirHeld = Boolean(sample?.left || sample?.right || sample?.up || sample?.down);
+      const dirJustPressed = dirHeld && !this.prevDialogueDirHeld;
+      this.prevDialogueDirHeld = dirHeld;
+
+      if (sample?.jumpJustPressed || sample?.fireJustPressed || dirJustPressed) {
         this.advanceStageDialogue();
       }
       return;
     }
+    this.prevDialogueDirHeld = false;
 
     if (this.mode === 'construction') {
       this.updateConstructionRoom(dtSec, sample);
@@ -929,53 +760,58 @@ export class UnderConstructionScene extends Phaser.Scene {
     }
   }
 
+  updatePlayerSpotlightTint() {
+    if (!this.player?.sprite) return;
+    const x = this.player.sprite.x;
+    let distOutside = 0;
+    if (x < ROOM_LIGHT_MIN_X) {
+      distOutside = ROOM_LIGHT_MIN_X - x;
+    } else if (x > ROOM_LIGHT_MAX_X) {
+      distOutside = x - ROOM_LIGHT_MAX_X;
+    }
+
+    if (distOutside <= 0) {
+      this.player.sprite.clearTint();
+      return;
+    }
+
+    const linear = Math.max(0, 1 - distOutside / ROOM_DARK_FALLOFF_PX);
+    const brightness = linear * linear;
+    const channel = Math.round(brightness * 255);
+    const tint = (channel << 16) | (channel << 8) | channel;
+    this.player.sprite.setTint(tint);
+    return distOutside >= ROOM_DARK_FALLOFF_PX;
+  }
+
   updateConstructionRoom(dtSec, sample) {
     if (this.miniBlockHitCooldown > 0) {
       this.miniBlockHitCooldown = Math.max(0, this.miniBlockHitCooldown - dtSec);
     }
 
-    const moveDir = (sample?.right ? 1 : 0) - (sample?.left ? 1 : 0);
-    const speed = sample?.run ? ROOM_RUN_SPEED : ROOM_WALK_SPEED;
-    this.player.body.setVelocityX(moveDir * speed);
+    if (this.player && sample) {
+      this.player.step(sample, dtSec, {
+        hasFloorAhead: true,
+        hasFloorUnder: true,
+        isDangerousDrop: false
+      });
 
-    if (moveDir !== 0) {
-      this.player.setFlipX(moveDir < 0);
-      if (this.player.body.blocked.down && this.anims.exists('uc-prof-run')) {
-        this.player.play('uc-prof-run', true);
+      // Sem parede invisível na área iluminada; apenas evita sair para fora da tela
+      if (this.player.sprite.x < ROOM_EDGE_MARGIN_X) {
+        this.player.sprite.x = ROOM_EDGE_MARGIN_X;
+        if (this.player.body.velocity.x < 0) {
+          this.player.body.setVelocityX(0);
+        }
+      } else if (this.player.sprite.x > SCENE_WIDTH - ROOM_EDGE_MARGIN_X) {
+        this.player.sprite.x = SCENE_WIDTH - ROOM_EDGE_MARGIN_X;
+        if (this.player.body.velocity.x > 0) {
+          this.player.body.setVelocityX(0);
+        }
       }
-    } else if (this.player.body.blocked.down) {
-      this.player.anims.stop();
-      this.player.setFrame(0);
-    }
 
-    if (sample?.jumpJustPressed && this.player.body.blocked.down) {
-      this.player.body.setVelocityY(ROOM_JUMP_VELOCITY);
-      this.player.setFrame(12);
-      this.roomJumpCutApplied = false;
-    }
-
-    const jumpHeldNow = Boolean(sample?.jumpHeld);
-    if (
-      !jumpHeldNow &&
-      this.prevRoomJumpHeld &&
-      !this.roomJumpCutApplied &&
-      this.player.body.velocity.y < 0
-    ) {
-      this.player.body.setVelocityY(this.player.body.velocity.y * 0.45);
-      this.roomJumpCutApplied = true;
-    }
-    if (this.player.body.blocked.down) {
-      this.roomJumpCutApplied = false;
-    }
-    this.prevRoomJumpHeld = jumpHeldNow;
-
-    // Impede sair pela borda direita; sair pela esquerda volta ao mapa
-    if (this.player.x > SCENE_WIDTH - 12) {
-      this.player.x = SCENE_WIDTH - 12;
-      this.player.body.setVelocityX(0);
-    }
-    if (this.player.x < 8) {
-      this.exitToWorldMap();
+      const completelyDark = this.updatePlayerSpotlightTint();
+      if (completelyDark) {
+        this.exitToWorldMap();
+      }
     }
   }
 
@@ -983,22 +819,15 @@ export class UnderConstructionScene extends Phaser.Scene {
     if (!this.runnerState) return;
 
     if (this.runnerState.gameOver) {
-      const dir = (sample?.right ? 1 : 0) - (sample?.left ? 1 : 0);
-      if (dir !== 0 && dir !== this.prevOverlayDir) {
-        this.moveRunnerOverlayFocus(dir);
+      this.runnerCloseTimer -= dtSec;
+      if (this.runnerCloseTimer <= 0) {
+        this.closeTamagotchi();
       }
-      this.prevOverlayDir = dir;
-
-      const confirm = Boolean(sample?.jumpJustPressed);
-      if (confirm && !this.prevOverlayConfirm) {
-        this.activateRunnerOverlayButton();
-      }
-      this.prevOverlayConfirm = confirm;
       return;
     }
 
     const jumpJustPressed = Boolean(sample?.jumpJustPressed || this.runnerTouchTap);
-    const jumpPressed = Boolean(sample?.jumpHeld || this.runnerTouchTap);
+    const jumpPressed = Boolean(sample?.jumpHeld || this.runnerTouchTap || this.runnerTouchHeld);
     this.runnerTouchTap = false;
 
     this.runnerAccumulator += dtSec;
@@ -1009,128 +838,16 @@ export class UnderConstructionScene extends Phaser.Scene {
         jumpPressed,
         jumpJustPressed: firstStep ? jumpJustPressed : false
       });
-      this.gridOffsetX += this.runnerState.speedPxPerSec * FIXED_DT;
+      this.runnerElapsedSec += FIXED_DT;
       firstStep = false;
       this.runnerAccumulator -= FIXED_DT;
     }
 
-    this.drawBlueprintBackdrop(this.runnerGraphics, this.gridOffsetX);
-    this.renderRunnerEntities();
-    this.updateRunnerHud();
-
-    if (this.runnerState.grounded && !this.prefs?.confortoVisual) {
-      this.dustTimer += dtSec;
-      if (this.dustTimer >= 0.14) {
-        this.dustTimer = 0;
-        const dust = this.add.rectangle(RUNNER_PLAYER_X - 8, FLOOR_Y - 2, 2, 2, 0xd4dcff).setDepth(5);
-        this.particles.push({ sprite: dust, vx: -45, vy: -18, life: 0.25 });
-      }
-    }
+    this.tamagotchiOverlay?.renderState(this.runnerState, this.runnerElapsedSec);
 
     if (this.runnerState.gameOver) {
       this.showRunnerGameOver();
     }
-  }
-
-  renderRunnerEntities() {
-    if (!this.runnerState) return;
-
-    // Professor correndo/pulando
-    this.runnerPlayerSprite.setPosition(RUNNER_PLAYER_X, Math.round(this.runnerState.playerY));
-    if (!this.runnerState.gameOver) {
-      if (this.runnerPlayerSprite.texture.key !== 'professor') {
-        this.runnerPlayerSprite.setTexture('professor', 6);
-      }
-      if (!this.runnerState.grounded) {
-        this.runnerPlayerSprite.anims.stop();
-        this.runnerPlayerSprite.setFrame(12);
-      } else if (this.anims.exists('uc-prof-run')) {
-        this.runnerPlayerSprite.play('uc-prof-run', true);
-      }
-    }
-
-    // Obstáculos
-    const activeObstacleIds = new Set();
-    for (const obs of this.runnerState.obstacles) {
-      activeObstacleIds.add(obs.id);
-      let sprite = this.obstacleSprites.get(obs.id);
-      if (!sprite) {
-        sprite = this.createObstacleVisual(obs);
-        this.obstacleSprites.set(obs.id, sprite);
-      }
-      sprite.setPosition(Math.round(obs.x), Math.round(obs.y));
-    }
-    for (const [id, sprite] of this.obstacleSprites.entries()) {
-      if (!activeObstacleIds.has(id)) {
-        sprite.destroy();
-        this.obstacleSprites.delete(id);
-      }
-    }
-
-    // Coletáveis (linhas de código)
-    const activeCollectibleIds = new Set();
-    for (const item of this.runnerState.collectibles) {
-      activeCollectibleIds.add(item.id);
-      let sprite = this.collectibleSprites.get(item.id);
-      if (!sprite) {
-        sprite = this.textures.exists('item-codigo')
-          ? this.add.sprite(item.x, item.y, 'item-codigo', 0).setOrigin(0.5, 1).setScale(0.65).setDepth(5)
-          : this.add.rectangle(item.x, item.y - 6, 8, 8, 0x5e8bff).setDepth(5);
-        if (sprite.play && this.anims.exists('uc-code-spin')) {
-          sprite.play('uc-code-spin');
-        }
-        this.collectibleSprites.set(item.id, sprite);
-      }
-      sprite.setPosition(Math.round(item.x), Math.round(item.y));
-    }
-    for (const [id, sprite] of this.collectibleSprites.entries()) {
-      if (!activeCollectibleIds.has(id)) {
-        sprite.destroy();
-        this.collectibleSprites.delete(id);
-      }
-    }
-  }
-
-  createObstacleVisual(obs) {
-    if (obs.kind === 'bug' && this.textures.exists('personagem-bug-software')) {
-      const bug = this.add
-        .sprite(obs.x, obs.y, 'personagem-bug-software', 0)
-        .setOrigin(0.5, 1)
-        .setScale(0.75)
-        .setFlipX(true)
-        .setDepth(5);
-      if (this.anims.exists('uc-bug-walk')) {
-        bug.play('uc-bug-walk');
-      }
-      return bug;
-    }
-    if (obs.kind === 'bloqueio' && this.textures.exists('item-bloqueio')) {
-      return this.add.image(obs.x, obs.y, 'item-bloqueio').setOrigin(0.5, 1).setScale(0.85).setDepth(5);
-    }
-    // Janela pop-up retrô 8-bits em container leve
-    const container = this.add.container(obs.x, obs.y).setDepth(5);
-    const body = this.add.rectangle(0, -7, 20, 14, 0xeef2ff).setStrokeStyle(1, 0x090a10);
-    const bar = this.add.rectangle(0, -12, 20, 4, 0x2a5be0);
-    const closeDot = this.add.rectangle(7, -12, 3, 3, 0xff5449);
-    container.add([body, bar, closeDot]);
-    return container;
-  }
-
-  updateParticles(dtSec) {
-    const alive = [];
-    for (const p of this.particles) {
-      p.life -= dtSec;
-      if (p.life <= 0) {
-        p.sprite.destroy();
-        continue;
-      }
-      p.vy += 420 * dtSec;
-      p.sprite.x += p.vx * dtSec;
-      p.sprite.y += p.vy * dtSec;
-      p.sprite.alpha = Math.max(0, p.life * 2);
-      alive.push(p);
-    }
-    this.particles = alive;
   }
 
   cleanupAll() {
@@ -1142,19 +859,16 @@ export class UnderConstructionScene extends Phaser.Scene {
       this.input.off('pointerdown', this.canvasTapHandler);
       this.canvasTapHandler = null;
     }
-    this.clearRunnerEntitySprites();
-    for (const p of this.particles) {
-      p.sprite?.destroy();
-    }
-    this.particles = [];
     this.bannerEl?.remove();
     this.bannerEl = null;
+    this.scoreboardEl?.remove();
+    this.scoreboardEl = null;
+    this.scoreCurrentEl = null;
+    this.scoreBestEl = null;
     this.pauseBtnEl?.remove();
     this.pauseBtnEl = null;
-    this.runnerHudEl?.remove();
-    this.runnerHudEl = null;
-    this.runnerOverlayEl?.remove();
-    this.runnerOverlayEl = null;
+    this.tamagotchiOverlay?.destroy?.();
+    this.tamagotchiOverlay = null;
     this.speechBubble?.destroy?.();
     this.speechBubble = null;
     this.pauseOverlay?.destroy?.();

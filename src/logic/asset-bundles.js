@@ -2,7 +2,7 @@ import { WATERFALL_ASSET_PATHS, WATERFALL_TEXTURE_KEYS } from './waterfall-anim.
 
 export const OFFLINE_CACHE_STORAGE_KEY = 'mundo-python:offline-cache';
 export const OFFLINE_CACHE_SCHEMA_VERSION = 1;
-export const APP_CACHE_VERSION = '1.5.0';
+export const APP_CACHE_VERSION = '1.6.0';
 
 export const BACKGROUND_LAYERS = Object.freeze([
   ['bg-ceu', 'assets/images/fase1/fundo/fundo-0-ceu.png'],
@@ -162,6 +162,8 @@ export const ASSET_BUNDLES = Object.freeze({
         frameConfig: { frameWidth: 32, frameHeight: 48 }
       },
       { type: 'image', key: 'item-bloqueio', path: 'assets/images/itens/item-bloqueio.png' },
+      { type: 'image', key: 'canteiro-obras', path: 'assets/images/obras/canteiro-obras.jpeg' },
+      { type: 'image', key: 'tamagotchi-python', path: 'assets/images/obras/tamagotchi-python.png' },
       ...SCENERY_SPRITES.map((name) => ({
         type: 'image',
         key: name,

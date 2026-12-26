@@ -91,7 +91,7 @@ export function getMainMenuItems({
   const items = [{ id: 'resume', label: 'Retomar', kind: 'primary' }];
 
   if (canOpenMap) {
-    items.push({ id: 'map', label: 'Voltar ao mapa', kind: 'action' });
+    items.push({ id: 'map', label: 'Voltar ao Mapa', kind: 'action' });
   }
 
   if (canRestart || canResetStage || canResetAll) {

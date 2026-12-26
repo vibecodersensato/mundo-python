@@ -23,6 +23,7 @@ import {
   saveGlobalPlayerState
 } from '../src/logic/player-state.js';
 import { createDefaultSave, loadSave, SAVE_STORAGE_KEY } from '../src/logic/save-storage.js';
+import { LCD_COLS, LCD_ROWS, LCD_SPRITES } from '../src/ui/tamagotchi-overlay.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -43,20 +44,22 @@ function createMemoryStorage() {
 }
 
 describe('Fase em Construcao e Minigame Corrida Infinita', () => {
-  it('permite entrada em 3-1 a 4-2 quando devMode esta ativo', () => {
+  it('permite entrada em 3-1 a 4-2 quando liberada no mapa ou em devMode', () => {
     for (const stageId of UNDER_CONSTRUCTION_STAGES) {
       expect(isUnderConstructionStage(stageId)).toBe(true);
       expect(canEnterUnderConstructionStage(stageId, { devMode: true })).toBe(true);
+      expect(canEnterUnderConstructionStage(stageId, { devMode: false, unlocked: true })).toBe(true);
     }
     expect(getUnderConstructionStageForNode(5)).toBe('3-1');
     expect(getUnderConstructionStageForNode(6)).toBe('3-2');
     expect(getUnderConstructionStageForNode(7)).toBe('4-1');
     expect(getUnderConstructionStageForNode(8)).toBe('4-2');
-    expect(canEnterUnderConstructionStage('1-1', { devMode: true })).toBe(false);
+    expect(canEnterUnderConstructionStage('1-1', { devMode: true, unlocked: true })).toBe(false);
   });
 
-  it('bloqueia entrada em 3-1 a 4-2 quando devMode esta desligado', () => {
+  it('bloqueia entrada em 3-1 a 4-2 quando bloqueada no mapa e devMode desligado', () => {
     for (const stageId of UNDER_CONSTRUCTION_STAGES) {
+      expect(canEnterUnderConstructionStage(stageId, { devMode: false, unlocked: false })).toBe(false);
       expect(canEnterUnderConstructionStage(stageId, { devMode: false })).toBe(false);
       expect(canEnterUnderConstructionStage(stageId)).toBe(false);
     }
@@ -202,5 +205,46 @@ describe('Fase em Construcao e Minigame Corrida Infinita', () => {
       bestScore: 3000,
       pendrives: [1, 2]
     });
+  });
+
+  it('fornece assets em baixa resolucao em matriz binaria para tela LCD do Tamagotchi', () => {
+    expect(LCD_COLS).toBeGreaterThanOrEqual(32);
+    expect(LCD_ROWS).toBeGreaterThanOrEqual(16);
+
+    const requiredSprites = [
+      'playerRun1',
+      'playerRun2',
+      'playerJump',
+      'playerCrash',
+      'bug1',
+      'bug2',
+      'obstacleLow',
+      'obstacleHigh',
+      'obstacleAir',
+      'codeItem'
+    ];
+
+    for (const key of requiredSprites) {
+      const bitmap = LCD_SPRITES[key];
+      expect(Array.isArray(bitmap)).toBe(true);
+      expect(bitmap.length).toBeGreaterThan(0);
+      expect(bitmap.length).toBeLessThan(LCD_ROWS);
+      for (const row of bitmap) {
+        expect(row).toMatch(/^[01]+$/);
+        expect(row.length).toBeLessThan(LCD_COLS);
+      }
+    }
+
+    expect(LCD_SPRITES.obstacleHigh.length).toBeGreaterThan(LCD_SPRITES.obstacleLow.length);
+
+    // Colisão com obstáculo alto encerra a rodada
+    const highHit = stepRunnerState(
+      {
+        ...createRunnerState(0),
+        obstacles: [{ id: 1, kind: 'alto', x: RUNNER_PLAYER_X + 1, y: RUNNER_GROUND_Y, width: 14, height: 24 }]
+      },
+      { dtSec: 1 / 60 }
+    );
+    expect(highHit.gameOver).toBe(true);
   });
 });
