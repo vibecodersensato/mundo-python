@@ -49,6 +49,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.paused = false;
     this.isTransitioning = false;
     this.shouldOpenIris = false;
+    this.irisDurationMs = 420;
     this.shouldFadeIn = false;
     this.startSleepingOnSofa = false;
     this.spawnX = ROOM_ZERO_BOUNDS.spawnX;
@@ -63,6 +64,10 @@ export class RoomZeroScene extends Phaser.Scene {
 
   init(data) {
     this.shouldOpenIris = Boolean(data?.irisOpen);
+    this.irisDurationMs =
+      Number.isFinite(data?.irisDurationMs) && data.irisDurationMs > 0
+        ? data.irisDurationMs
+        : 420;
     this.shouldFadeIn = Boolean(data?.fadeIn);
     this.startSleepingOnSofa = Boolean(data?.startSleepingOnSofa);
     this.spawnX = clampRoomZeroX(
@@ -149,7 +154,7 @@ export class RoomZeroScene extends Phaser.Scene {
         playIrisOpen({
           x: window.innerWidth / 2,
           y: window.innerHeight / 2,
-          durationMs: 420
+          durationMs: this.irisDurationMs
         });
       });
     }
