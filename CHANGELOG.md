@@ -4,6 +4,24 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.4.0] - 2026-12-26
+
+### Adicionado
+
+- **Tela inicial de abertura (Start):** nova tela de abertura com animação de perseguição dos inimigos atrás do professor Guanabara, texto de comando adaptado ao controle ativo (teclado, toque ou joystick), animação de queda de cara no chão com deslizamento e pulinho do inimigo nas costas antes da transição de íris suave. Em jogos já iniciados, a tela de abertura leva direto ao mapa posicionado na última fase liberada; em um jogo novo, inicia a introdução na Fase 0.
+- **Introdução narrativa na Fase 0 (Casa do Professor):** ao começar um novo jogo, o professor aparece dormindo no sofá com entrada em fade-in, acorda com balão de diálogo 16 bits em tema escuro (avançável também pelas setas) e exibe falas em ciclo caso tente sair pela porta antes de usar o computador. A introdução completa ocorre uma única vez por jogo e é reiniciada ao escolher **"Zerar Tudo"** (que também retorna à tela de abertura).
+- **Cena interativa do computador (YouTube travado):** ao interagir com o computador na Fase 0, uma animação suave de zoom entra na tela exibindo uma aula de Python no YouTube com o professor animado, seguida de cena de travamento com diálogos, fala de saída após o zoom out e falas em ciclo nas visitas seguintes ao computador.
+- **Diálogo de primeira entrada na Fase 1-1:** fala introdutória exibida na primeira vez em que o jogador entra na fase `1-1`.
+- **Tela de Game Over:** nova tela ao perder todas as vidas com opções para **Continuar** ou **Reiniciar**.
+- **Efeito luminoso no checkpoint:** brilho temporário global atrás da bandeira de checkpoint ao ativar o ponto de retorno.
+
+### Corrigido
+
+- Alinhada a estrela final e seus raios luminosos à superfície real do chão atrás da camada de terreno, com altura ajustada também na fase `2-1`.
+- Ajustada a ordem das camadas na tela de abertura (inimigos acima do professor) e no efeito de brilho do checkpoint (atrás da bandeira).
+- Corrigida a exibição da dica de interação logo no início da Fase 0, a altura do balão de diálogo na tela do computador e a posição do professor diante da porta ao retornar do mapa para a Fase 0.
+- Ajustado o tempo de fechamento da tela de abertura logo após a queda e removido o cumprimento vulcano na primeira entrada da fase `1-1`.
+
 ## [1.3.0] - 2026-12-26
 
 ### Adicionado

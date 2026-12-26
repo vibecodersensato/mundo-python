@@ -14,7 +14,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.3.0** (2026-12-26) — Fase 2-2 subaquática completa (introdução na ponte sobre a cachoeira, física de nado com múltiplos saltos, fundo oceânico animado, 4 inimigos marinhos, 4 plataformas de coral, abismos com correnteza e batalha contra o chefão Laço Infinito com alavanca `break;`), novo chão de pedra com musgo na fase 2-1 e menu de pausa padrão em todas as cenas.
+**v1.4.0** (2026-12-26) — Tela inicial de abertura com perseguição animada (levando direto à última fase liberada em jogos em andamento), introdução narrativa na Fase 0 com diálogos 16 bits e cena interativa do computador (YouTube travado), tela de Game Over com continuar/reiniciar, efeito luminoso na bandeira de checkpoint e ajustes visuais na estrela final e nas entradas de fase.
 
 ## O que já funciona
 
@@ -32,7 +32,8 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 - **Mapa dos mundos e dica curta de Python:** botão **Mapa** no topo e no resumo final exibindo os 4 mundos, total de pendrives (`0–48`), status da roupa dourada, melhor pontuação e pendrives de cada fase, além de 1 dica curta de Python pulável ao concluir cada fase.
 - **Áudio 8 bits e créditos:** sintetizador Web Audio próprio para efeitos sonoros (com volumes separados de música e efeitos salvos no aparelho na pausa) e tela de **Créditos** com autores, licenças e aviso de não afiliação à Python Software Foundation.
 - **Mundo 1 — Fundamentos:** história inicial do estúdio, 4 fases sequenciais validadas automaticamente (`1-1` a `1-4`), suporte ao movimento em onda da Janela Pop-up e confronto final contra o chefe Erro de Sintaxe na `1-4`.
-- **Fase 0 — Casa do Professor:** cômodo inicial fechado sem rolagem de tela com interação pelo botão de pulo (sofá que recarrega a vida e solta corações em 100%, abajour que alterna iluminação, porta com transição de íris para o mapa e computador reservado).
+- **Fase 0 — Casa do Professor:** cômodo inicial fechado sem rolagem de tela com introdução narrativa na primeira partida (professor dormindo no sofá e diálogos em estilo 16 bits), interação pelo botão de pulo (sofá que recarrega a vida e solta corações em 100%, abajour que alterna iluminação, porta com transição de íris para o mapa e computador interativo com zoom na tela de aula de Python no YouTube travado).
+- **Tela inicial de abertura e Game Over:** tela de abertura com animação de perseguição do professor, texto adaptado ao controle ativo e entrada direta no mapa na última fase liberada para jogos já iniciados; tela de **Game Over** com opções de **Continuar** e **Reiniciar**, além de retorno à abertura ao acionar **"Zerar Tudo"**.
 - **Estado global unificado:** vidas (4 iniciais), barra vermelha (HP com fundo preto, sem recarga automática entre fases), barra azul (100 linhas = +1 vida), pontuação global acumulada, tiros de teclado, crachá (+15% HP e proteção de 1 golpe), pendrives por fase e itens especiais únicos; apenas o cronômetro (300 s) é local por fase.
 - **Mapa dos mundos e trilha animada:** mapa em alta resolução nativa (`WebP` 1600×900) com 9 nós (`0` Casa e `1-1` a `4-2`, 24 pendrives no total), sprite animado andando/nadando, ícones de estado, menu de pausa, barra global de vida e trilha amarela 8-bits revelada com animação na primeira liberação de cada trecho.
 - **Fase 2-1 (Mundo 2 — Cachoeiras e Pontes):** fase aquática sobre cachoeiras emolduradas dinâmicas em parallax, com pontes quebradas reais pisáveis, ilhotas dentro das quedas d'água, montanhas de segundo plano e chão de pedra com musgo compartilhado com o fundo do mar.
