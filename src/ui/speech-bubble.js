@@ -61,19 +61,20 @@ function ensureSpeechBubbleStyles() {
       min-width: min(230px, 78vw);
       max-width: min(360px, 86vw);
       padding: 12px 16px 14px;
-      background: #fff9eb;
-      color: #181b27;
+      background: #181b27;
+      color: #eff0ff;
       font-family: var(--font-arcade, 'Press Start 2P', monospace);
       font-size: clamp(9px, 1.55vw, 12px);
       line-height: 1.7;
       letter-spacing: 0.03em;
-      border: 3px solid #181b27;
+      text-shadow: 0 2px 0 #090a10;
+      border: 3px solid #f6b94e;
       border-radius: 2px;
       box-shadow:
-        inset 3px 3px 0 #ffffff,
-        inset -3px -3px 0 #dfd0b0,
-        0 0 0 2px #f6b94e,
-        0 6px 0 rgba(10, 12, 20, 0.78);
+        inset 3px 3px 0 #2f354c,
+        inset -3px -3px 0 #0e1018,
+        0 0 0 3px #090a10,
+        0 7px 0 rgba(0, 0, 0, 0.72);
       image-rendering: pixelated;
       user-select: none;
       cursor: pointer;
@@ -110,7 +111,7 @@ function ensureSpeechBubbleStyles() {
       position: absolute;
       right: 10px;
       bottom: 7px;
-      color: #c85c00;
+      color: #f6b94e;
       font-size: 9px;
       line-height: 1;
       animation: mpBubbleArrowBob 700ms steps(2, end) infinite;
@@ -167,19 +168,19 @@ export class SpeechBubble {
     arrowEl.textContent = '▼';
     arrowEl.style.visibility = 'hidden';
 
-    // Cauda em pixel art 16 bits apontando para o personagem
+    // Cauda em pixel art 16 bits escura combinando com o tema da interface
     const tailEl = document.createElement('div');
     tailEl.className = 'mp-speech-bubble__tail';
     tailEl.innerHTML = `
       <svg width="18" height="13" viewBox="0 0 18 13" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="0" y="0" width="18" height="3" fill="#fff9eb"/>
-        <rect x="0" y="0" width="3" height="6" fill="#181b27"/>
-        <rect x="15" y="0" width="3" height="6" fill="#181b27"/>
-        <rect x="3" y="3" width="12" height="3" fill="#fff9eb"/>
-        <rect x="3" y="6" width="3" height="4" fill="#181b27"/>
-        <rect x="12" y="6" width="3" height="4" fill="#181b27"/>
-        <rect x="6" y="6" width="6" height="4" fill="#dfd0b0"/>
-        <rect x="6" y="10" width="6" height="3" fill="#181b27"/>
+        <rect x="0" y="0" width="18" height="3" fill="#181b27"/>
+        <rect x="0" y="0" width="3" height="6" fill="#f6b94e"/>
+        <rect x="15" y="0" width="3" height="6" fill="#f6b94e"/>
+        <rect x="3" y="3" width="12" height="3" fill="#181b27"/>
+        <rect x="3" y="6" width="3" height="4" fill="#f6b94e"/>
+        <rect x="12" y="6" width="3" height="4" fill="#f6b94e"/>
+        <rect x="6" y="6" width="6" height="4" fill="#0e1018"/>
+        <rect x="6" y="10" width="6" height="3" fill="#f6b94e"/>
       </svg>
     `;
 
