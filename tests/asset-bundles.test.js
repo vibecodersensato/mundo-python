@@ -6,6 +6,7 @@ import {
   APP_CACHE_VERSION,
   ASSET_BUNDLES,
   BACKGROUND_BUNDLE_ORDER,
+  clearOfflineCacheState,
   computeOverallProgress,
   createPreloadQueueState,
   getNextPendingBundle,
@@ -30,6 +31,9 @@ function createMemoryStorage() {
     getItem: (k) => (data.has(k) ? data.get(k) : null),
     setItem: (k, v) => {
       data.set(k, String(v));
+    },
+    removeItem: (k) => {
+      data.delete(k);
     }
   };
 }
@@ -117,6 +121,14 @@ describe('asset-bundles', () => {
     storage.setItem(OFFLINE_CACHE_STORAGE_KEY, '{invalido');
     expect(readOfflineCacheRecord(storage)).toBeNull();
     expect(shouldShowOfflineBar(storage, APP_CACHE_VERSION)).toBe(true);
+
+    markOfflineCacheReady(storage, APP_CACHE_VERSION);
+    expect(clearOfflineCacheState(storage)).toBe(true);
+    expect(readOfflineCacheRecord(storage)).toBeNull();
+
+    const emptyQueue = createPreloadQueueState([]);
+    expect(emptyQueue.ready).toEqual([]);
+    expect(computeOverallProgress(emptyQueue)).toBe(0);
 
     expect(shouldShowOfflineBar(null, APP_CACHE_VERSION)).toBe(true);
     expect(markOfflineCacheReady(null, APP_CACHE_VERSION)).toBe(false);

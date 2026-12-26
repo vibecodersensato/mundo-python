@@ -628,7 +628,7 @@ function createBundleManager(game) {
           await Promise.all(keys.map((k) => caches.delete(k)));
         }
 
-        state = createPreloadQueueState({ initialReady: [] });
+        state = createPreloadQueueState([]);
         overrideStatus = {
           percent: 0,
           readyCount: 0,
