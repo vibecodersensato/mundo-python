@@ -4,6 +4,22 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.2.0] - 2026-12-26
+
+### Adicionado
+
+- **Fase 2-1 (Mundo 2 — Cachoeiras e Pontes):** nova fase aquática jogável com 5 cachoeiras emolduradas dinâmicas (rolagem vertical contínua *seamless* em múltiplas velocidades, espuma dupla em contramovimento e descida até o fim da tela), pontes quebradas reais pisáveis nas margens, ilhotas rochosas posicionadas dentro das cachoeiras, montanhas de segundo plano em parallax e novo tileset de ruína antiga com musgo e entalhes.
+- **Modo desenvolvedor:** botão de cadeado no canto inferior direito da janela de **Créditos** que alterna o modo desenvolvedor global (salvo no navegador e mantido após **"Zerar Tudo"**), destravando todas as fases do mapa para navegação e teste.
+- **Créditos na Fase 0:** o menu de pausa da Casa do Professor agora também abre a janela de **Créditos** com o botão de cadeado.
+- **Fase 1-2 e regras globais de jogabilidade:** fase `1-2` com chefe Erro de Sintaxe e degraus altos vencíveis por plataformas/blocos, ajuste do elenco da `1-1` (bugs e patos até a estrela), dano a inimigos em cima de blocos ao bater por baixo e patrulha segura em beiras.
+- **Otimização por trechos em cenários animados:** *culling* horizontal por proximidade da câmera nas cachoeiras emolduradas e colunas d'água, ocultando e pausando a atualização de textura fora da tela.
+
+### Corrigido
+
+- Corrigido o reinício de fase ao perder todas as vidas ou clicar em **Reiniciar fase**: o jogo agora reinicia a mesma fase restaurando vidas e vida sem recarregar a página inteira desde a Fase 0.
+- Corrigida a referência de tempo (`delta`) na atualização da camada de cachoeiras da fase `2-1`, eliminando a tela preta ao entrar na fase.
+- Substituído o sprite ausente de inimigo na `2-1` pelo pato de borracha.
+
 ## [1.1.0] - 2026-12-25
 
 ### Adicionado
