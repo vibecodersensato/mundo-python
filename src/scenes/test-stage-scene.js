@@ -2148,19 +2148,32 @@ export class TestStageScene extends Phaser.Scene {
     }
   }
 
+  findGroundSurfaceY(worldX, startY) {
+    if (this.terrainLayer) {
+      const maxY = this.parsedMap?.heightPx ?? 240;
+      for (let scanY = Math.max(0, Math.floor(startY)); scanY < maxY; scanY += 8) {
+        const tile = this.terrainLayer.getTileAtWorldXY(worldX, scanY);
+        if (tile && tile.index > 0) {
+          return tile.pixelY;
+        }
+      }
+    }
+    return Math.min(160, startY + 16);
+  }
+
   spawnVictoryStar(x, y) {
     this.clearVictoryRays({ immediate: true });
 
-    const groundY = Math.max(y + 16, 160);
+    const groundY = this.findGroundSurfaceY(x, y);
     const rays = [];
     const comfort = Boolean(this.prefs?.confortoVisual);
 
-    // Base luminosa surgindo suavemente no chão bem abaixo da estrela (fillAlpha=1 para o tween de alpha funcionar!)
+    // Base luminosa atrás da camada do chão (depth 5.5 < terreno 6), ligeiramente abaixo da borda superior da terra
     const baseGlow = this.add
-      .ellipse(x, groundY + 1, 38, 9, 0xf6d06b, 1)
+      .ellipse(x, groundY + 4, 38, 9, 0xf6d06b, 1)
       .setAlpha(comfort ? 0.42 : 0)
       .setScale(comfort ? 1 : 0.2, 1)
-      .setDepth(17);
+      .setDepth(5.5);
     rays.push(baseGlow);
     if (!comfort && this.tweens) {
       this.tweens.add({
@@ -2197,12 +2210,12 @@ export class TestStageScene extends Phaser.Scene {
 
     for (const cfg of rayConfigs) {
       const ray = this.add
-        .rectangle(x + cfg.dx, groundY + 2, cfg.w, cfg.h, cfg.color, 1)
+        .rectangle(x + cfg.dx, groundY + 4, cfg.w, cfg.h, cfg.color, 1)
         .setOrigin(0.5, 1)
         .setRotation(cfg.angle)
         .setAlpha(comfort ? cfg.baseAlpha : 0)
         .setScale(1, comfort ? 1 : 0.05)
-        .setDepth(17);
+        .setDepth(5.5);
       rays.push(ray);
 
       if (!comfort && this.tweens) {
@@ -2234,9 +2247,10 @@ export class TestStageScene extends Phaser.Scene {
 
     this.victoryRays = rays;
 
-    const star = this.collectiblesGroup.create(x, y, 'item-estrela', 0);
+    const starRestY = Math.min(y, groundY - 14);
+    const star = this.collectiblesGroup.create(x, starRestY, 'item-estrela', 0);
     star.setData('kind', 'fim-fase');
-    star.setDepth(18);
+    star.setDepth(5.8);
     star.body.setSize(18, 18);
     star.body.setOffset(3, 3);
 
@@ -2244,14 +2258,31 @@ export class TestStageScene extends Phaser.Scene {
       star.play('item-estrela-spin');
     }
 
-    this.tweens.add({
-      targets: star,
-      y: y - 10,
-      duration: 500,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    });
+    if (!comfort && this.tweens) {
+      star.y = groundY + 4;
+      this.tweens.add({
+        targets: star,
+        y: starRestY,
+        duration: 460,
+        ease: 'Cubic.easeOut',
+        onComplete: () => {
+          if (!star.active) {
+            return;
+          }
+          star.setDepth(18);
+          this.tweens.add({
+            targets: star,
+            y: starRestY - 10,
+            duration: 500,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+          });
+        }
+      });
+    } else {
+      star.setDepth(18);
+    }
   }
 
   triggerVictoryCelebration(x, y) {
