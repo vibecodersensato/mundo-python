@@ -54,7 +54,9 @@ export class RoomZeroScene extends Phaser.Scene {
     this.doorBlockedIndex = 0;
     this.dialogueState = null;
     this.youtubeOpen = false;
+    this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
+    this.prevDialogueDirHeld = false;
     this.lampOn = false;
     this.backgroundImage = null;
     this.healthHud = null;
@@ -75,7 +77,9 @@ export class RoomZeroScene extends Phaser.Scene {
     this.speechBubble = null;
     this.youtubeOverlay = null;
     this.youtubeOpen = false;
+    this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
+    this.prevDialogueDirHeld = false;
     this.dialogueKeyHandler = null;
     this.spawnX = ROOM_ZERO_BOUNDS.spawnX;
     this.feedbackTimer = null;
@@ -110,7 +114,9 @@ export class RoomZeroScene extends Phaser.Scene {
     this.doorBlockedIndex = 0;
     this.dialogueState = null;
     this.youtubeOpen = false;
+    this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
+    this.prevDialogueDirHeld = false;
     this.lampOn = false;
     this.idleSinceInteractMs = 0;
     this.hintVisible = false;
@@ -610,6 +616,7 @@ export class RoomZeroScene extends Phaser.Scene {
   startDialogueLines(lines, { showHintAfter = false } = {}) {
     this.dialogueState = createDialogueState(lines);
     this.dialogueShowHintAfter = Boolean(showHintAfter);
+    this.prevDialogueDirHeld = true;
     if (!this.dialogueState.active || !this.speechBubble) {
       return;
     }
@@ -671,7 +678,15 @@ export class RoomZeroScene extends Phaser.Scene {
         if (
           event.code === 'Enter' ||
           event.code === 'KeyX' ||
-          event.code === 'KeyZ'
+          event.code === 'KeyZ' ||
+          event.code === 'ArrowLeft' ||
+          event.code === 'ArrowRight' ||
+          event.code === 'ArrowUp' ||
+          event.code === 'ArrowDown' ||
+          event.code === 'KeyA' ||
+          event.code === 'KeyD' ||
+          event.code === 'KeyW' ||
+          event.code === 'KeyS'
         ) {
           event.preventDefault();
           this.handleDialogueAdvance();
@@ -700,6 +715,22 @@ export class RoomZeroScene extends Phaser.Scene {
     }
   }
 
+  applyComputerZoomProgress(t) {
+    const cam = this.cameras?.main;
+    if (!cam) {
+      return;
+    }
+    const startX = ROOM_ZERO_BOUNDS.width / 2;
+    const startY = ROOM_ZERO_BOUNDS.height / 2;
+    const targetX = 264;
+    const targetY = 106;
+    const zoom = 1 + (3.5 - 1) * t;
+    const cx = startX + (targetX - startX) * t;
+    const cy = startY + (targetY - startY) * t;
+    cam.setZoom(zoom);
+    cam.centerOn(cx, cy);
+  }
+
   openComputerWithZoom() {
     if (this.youtubeOpen || this.isTransitioning) {
       return;
@@ -711,7 +742,6 @@ export class RoomZeroScene extends Phaser.Scene {
     this.player.body.setVelocity(0, 0);
 
     const comfort = Boolean(this.prefs?.confortoVisual);
-    const zoomMs = comfort ? 180 : 520;
     const cam = this.cameras?.main;
 
     if (!cam || comfort) {
@@ -722,17 +752,37 @@ export class RoomZeroScene extends Phaser.Scene {
       return;
     }
 
-    cam.pan(262, 102, zoomMs, 'Cubic.easeInOut', true);
-    cam.zoomTo(3.4, zoomMs, 'Cubic.easeInOut', true);
+    if (this.computerZoomTween) {
+      this.computerZoomTween.stop();
+      this.computerZoomTween = null;
+    }
 
-    this.time.delayedCall(Math.round(zoomMs * 0.72), () => {
-      if (!this.youtubeOpen) {
-        return;
+    cam.removeBounds();
+    const state = { t: 0 };
+    let overlayShown = false;
+
+    this.computerZoomTween = this.tweens.add({
+      targets: state,
+      t: 1,
+      duration: 560,
+      ease: 'Cubic.easeInOut',
+      onUpdate: () => {
+        this.applyComputerZoomProgress(state.t);
+        if (!overlayShown && state.t >= 0.68) {
+          overlayShown = true;
+          if (this.youtubeOverlay) {
+            this.youtubeOverlay.show({ comfortMode: false });
+          }
+        }
+      },
+      onComplete: () => {
+        this.computerZoomTween = null;
+        this.applyComputerZoomProgress(1);
+        if (!overlayShown && this.youtubeOverlay) {
+          this.youtubeOverlay.show({ comfortMode: false });
+        }
+        this.isTransitioning = false;
       }
-      if (this.youtubeOverlay) {
-        this.youtubeOverlay.show({ comfortMode: false });
-      }
-      this.isTransitioning = false;
     });
   }
 
@@ -747,25 +797,31 @@ export class RoomZeroScene extends Phaser.Scene {
       return;
     }
 
-    const zoomMs = 520;
-    this.isTransitioning = true;
-    cam.pan(
-      ROOM_ZERO_BOUNDS.width / 2,
-      ROOM_ZERO_BOUNDS.height / 2,
-      zoomMs,
-      'Cubic.easeInOut',
-      true
-    );
-    cam.zoomTo(1, zoomMs, 'Cubic.easeInOut', true);
+    if (this.computerZoomTween) {
+      this.computerZoomTween.stop();
+      this.computerZoomTween = null;
+    }
 
-    this.time.delayedCall(zoomMs + 20, () => {
-      if (cam) {
+    this.isTransitioning = true;
+    const state = { t: 1 };
+
+    this.computerZoomTween = this.tweens.add({
+      targets: state,
+      t: 0,
+      duration: 540,
+      ease: 'Cubic.easeInOut',
+      onUpdate: () => {
+        this.applyComputerZoomProgress(state.t);
+      },
+      onComplete: () => {
+        this.computerZoomTween = null;
+        cam.setBounds(0, 0, ROOM_ZERO_BOUNDS.width, ROOM_ZERO_BOUNDS.height);
         cam.setZoom(1);
         cam.setScroll(0, 0);
+        this.youtubeOpen = false;
+        this.isTransitioning = false;
+        this.idleSinceInteractMs = 0;
       }
-      this.youtubeOpen = false;
-      this.isTransitioning = false;
-      this.idleSinceInteractMs = 0;
     });
   }
 
@@ -874,7 +930,10 @@ export class RoomZeroScene extends Phaser.Scene {
         const anchor = this.getSpeechBubbleAnchor();
         this.speechBubble.setPosition(anchor.x, anchor.y);
       }
-      if (input.jumpJustPressed || input.fireJustPressed) {
+      const dirHeld = Boolean(input.left || input.right);
+      const dirJustPressed = dirHeld && !this.prevDialogueDirHeld;
+      this.prevDialogueDirHeld = dirHeld;
+      if (input.jumpJustPressed || input.fireJustPressed || dirJustPressed) {
         this.handleDialogueAdvance();
       }
       return;

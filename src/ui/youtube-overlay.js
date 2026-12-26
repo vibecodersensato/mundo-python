@@ -196,15 +196,15 @@ export class YoutubeOverlay {
     this.openGuardUntil = Date.now() + 320;
     this.applyFrame(0);
 
-    const enterMs = this.comfortMode ? 120 : 240;
+    const enterMs = this.comfortMode ? 120 : 300;
     this.rootEl.style.transition = `opacity ${enterMs}ms ease-out`;
     this.rootEl.style.opacity = '0';
     this.rootEl.style.display = 'flex';
     if (this.stageEl) {
       this.stageEl.style.transition = this.comfortMode
         ? 'none'
-        : `transform ${enterMs + 20}ms cubic-bezier(0.22, 1, 0.36, 1)`;
-      this.stageEl.style.transform = this.comfortMode ? 'scale(1)' : 'scale(0.86)';
+        : `transform ${enterMs + 40}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      this.stageEl.style.transform = this.comfortMode ? 'scale(1)' : 'scale(0.92)';
     }
 
     requestAnimationFrame(() => {
