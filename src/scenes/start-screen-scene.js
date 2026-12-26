@@ -68,6 +68,10 @@ export class StartScreenScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#000000');
     this.cameras.main.setBounds(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     this.cameras.main.setScroll(0, 0);
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('mp-start-screen-active');
+      document.body.classList.add('mp-start-screen-active');
+    }
 
     this.chaseState = createChaseSequenceState({ width: CANVAS_WIDTH });
     this.createRunners();
@@ -613,6 +617,10 @@ export class StartScreenScene extends Phaser.Scene {
   }
 
   cleanup() {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('mp-start-screen-active');
+      document.body.classList.remove('mp-start-screen-active');
+    }
     if (this.keydownHandler && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownHandler);
       this.keydownHandler = null;

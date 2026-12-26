@@ -93,11 +93,28 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 #game-container canvas {
+  display: block;
+  margin: 0 !important;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+@media (orientation: portrait) {
+  body:not(.mp-start-screen-active) #game-container canvas {
+    border-top: 2px solid var(--color-outline-variant);
+    border-bottom: 2px solid var(--color-outline-variant);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+  }
+}
+
+body.mp-start-screen-active,
+body.mp-start-screen-active #app,
+html.mp-start-screen-active {
+  background-color: #000000 !important;
 }
 
 .hud-bar {
