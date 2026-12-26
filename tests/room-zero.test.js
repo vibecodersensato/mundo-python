@@ -6,12 +6,14 @@ import {
   DOOR_BLOCKED_LINES,
   findNearestInteractable,
   getInteractHintMessage,
+  getYoutubeProfessorFramePosition,
   HINT_IDLE_DELAY_MS,
   nextDoorBlockedMessage,
   ROOM_ZERO_BOUNDS,
   ROOM_ZERO_INTERACTABLES,
   SOFA_REST_POSITION,
-  WAKEUP_DIALOGUE_LINES
+  WAKEUP_DIALOGUE_LINES,
+  YOUTUBE_PROFESSOR_GRID
 } from '../src/logic/room-zero.js';
 
 describe('room-zero', () => {
@@ -94,5 +96,31 @@ describe('room-zero', () => {
     }
     expect(seen.slice(0, 6)).toEqual(DOOR_BLOCKED_LINES);
     expect(seen[6]).toBe(DOOR_BLOCKED_LINES[0]);
+  });
+
+  it('mapeia corretamente os 24 quadros (6x4) do professor na aula do YouTube com wrap-around', () => {
+    expect(YOUTUBE_PROFESSOR_GRID.totalFrames).toBe(24);
+    expect(getYoutubeProfessorFramePosition(0)).toEqual({
+      frame: 0,
+      col: 0,
+      row: 0,
+      xPercent: 0,
+      yPercent: 0
+    });
+    expect(getYoutubeProfessorFramePosition(5)).toEqual({
+      frame: 5,
+      col: 5,
+      row: 0,
+      xPercent: 100,
+      yPercent: 0
+    });
+    expect(getYoutubeProfessorFramePosition(23)).toEqual({
+      frame: 23,
+      col: 5,
+      row: 3,
+      xPercent: 100,
+      yPercent: 100
+    });
+    expect(getYoutubeProfessorFramePosition(24).frame).toBe(0);
   });
 });

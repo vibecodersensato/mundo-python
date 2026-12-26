@@ -94,6 +94,28 @@ export const SOFA_REST_POSITION = Object.freeze({
   y: 128
 });
 
+export const YOUTUBE_PROFESSOR_GRID = Object.freeze({
+  cols: 6,
+  rows: 4,
+  totalFrames: 24
+});
+
+export function getYoutubeProfessorFramePosition(frameIndex) {
+  const { cols, rows, totalFrames } = YOUTUBE_PROFESSOR_GRID;
+  const safeFrame = Number.isInteger(frameIndex)
+    ? ((frameIndex % totalFrames) + totalFrames) % totalFrames
+    : 0;
+  const col = safeFrame % cols;
+  const row = Math.floor(safeFrame / cols);
+  return {
+    frame: safeFrame,
+    col,
+    row,
+    xPercent: (col / (cols - 1)) * 100,
+    yPercent: (row / (rows - 1)) * 100
+  };
+}
+
 export const ROOM_ZERO_INTERACTABLES = Object.freeze([
   Object.freeze({
     id: 'sofa',

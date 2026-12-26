@@ -35,6 +35,7 @@ import {
 } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { SpeechBubble } from '../ui/speech-bubble.js';
+import { YoutubeOverlay } from '../ui/youtube-overlay.js';
 import { preloadWorldMapAssets } from './world-map-scene.js';
 
 const FEEDBACK_DURATION_MS = 2200;
@@ -52,6 +53,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.doorBlockedUntilStudy = this.startSleepingOnSofa;
     this.doorBlockedIndex = 0;
     this.dialogueState = null;
+    this.youtubeOpen = false;
     this.dialogueGuardUntilMs = 0;
     this.lampOn = false;
     this.backgroundImage = null;
@@ -71,6 +73,8 @@ export class RoomZeroScene extends Phaser.Scene {
     this.doorBlockedIndex = 0;
     this.dialogueState = null;
     this.speechBubble = null;
+    this.youtubeOverlay = null;
+    this.youtubeOpen = false;
     this.dialogueGuardUntilMs = 0;
     this.dialogueKeyHandler = null;
     this.spawnX = ROOM_ZERO_BOUNDS.spawnX;
@@ -105,6 +109,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.doorBlockedUntilStudy = this.startSleepingOnSofa;
     this.doorBlockedIndex = 0;
     this.dialogueState = null;
+    this.youtubeOpen = false;
     this.dialogueGuardUntilMs = 0;
     this.lampOn = false;
     this.idleSinceInteractMs = 0;
@@ -153,6 +158,12 @@ export class RoomZeroScene extends Phaser.Scene {
     this.speechBubble = new SpeechBubble({
       comfortMode: Boolean(this.prefs?.confortoVisual),
       onAdvanceRequest: () => this.handleDialogueAdvance()
+    });
+    this.youtubeOverlay = new YoutubeOverlay({
+      onClose: () => {
+        this.youtubeOpen = false;
+        this.idleSinceInteractMs = 0;
+      }
     });
     this.bindDialogueExtraKeys();
     this.healthHud = new HealthHud(this, {
@@ -714,6 +725,16 @@ export class RoomZeroScene extends Phaser.Scene {
       this.returnToMap();
       return;
     }
+    if (item.id === 'computador') {
+      this.doorBlockedUntilStudy = false;
+      this.youtubeOpen = true;
+      if (this.youtubeOverlay) {
+        this.youtubeOverlay.show({
+          comfortMode: Boolean(this.prefs?.confortoVisual)
+        });
+      }
+      return;
+    }
     this.feedbackText.setText(item.feedback).setVisible(true);
     if (this.feedbackTimer) {
       this.feedbackTimer.remove(false);
@@ -731,6 +752,18 @@ export class RoomZeroScene extends Phaser.Scene {
     }
 
     const input = this.inputManager.sample();
+    if (this.youtubeOpen) {
+      this.player.body.setVelocity(0, 0);
+      if (
+        (input.pauseJustPressed || input.jumpJustPressed) &&
+        this.youtubeOverlay &&
+        Date.now() >= this.youtubeOverlay.openGuardUntil
+      ) {
+        this.youtubeOverlay.close();
+      }
+      return;
+    }
+
     if (input.pauseJustPressed) {
       this.togglePause();
       return;
@@ -862,6 +895,10 @@ export class RoomZeroScene extends Phaser.Scene {
     if (this.speechBubble) {
       this.speechBubble.destroy();
       this.speechBubble = null;
+    }
+    if (this.youtubeOverlay) {
+      this.youtubeOverlay.destroy();
+      this.youtubeOverlay = null;
     }
     if (this.player) {
       this.player.destroy();
