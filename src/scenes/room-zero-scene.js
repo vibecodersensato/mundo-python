@@ -10,7 +10,9 @@ import {
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { clearSaveProgress, loadSave } from '../logic/save-storage.js';
 import {
+  advanceDialogueState,
   clampRoomZeroX,
+  createDialogueState,
   findNearestInteractable,
   getInteractHintMessage,
   HINT_DURATION_MS,
@@ -18,14 +20,20 @@ import {
   ROOM_ZERO_BOUNDS,
   ROOM_ZERO_INTERACTABLES,
   SOFA_HEAL_RATE_PER_SEC,
-  SOFA_REST_POSITION
+  SOFA_REST_POSITION,
+  WAKEUP_DIALOGUE_LINES
 } from '../logic/room-zero.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
 import { Player } from '../objects/player.js';
 import { CreditsOverlay } from '../ui/credits-overlay.js';
 import { HealthHud } from '../ui/health-hud.js';
-import { playIrisClose, playIrisOpen } from '../ui/iris-transition.js';
+import {
+  getPhaserPointViewportCenter,
+  playIrisClose,
+  playIrisOpen
+} from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
+import { SpeechBubble } from '../ui/speech-bubble.js';
 import { preloadWorldMapAssets } from './world-map-scene.js';
 
 const FEEDBACK_DURATION_MS = 2200;
@@ -39,6 +47,9 @@ export class RoomZeroScene extends Phaser.Scene {
     this.creditsOverlay = null;
     this.activeInteractable = null;
     this.isSleepingOnSofa = false;
+    this.pendingWakeupDialogue = this.startSleepingOnSofa;
+    this.dialogueState = null;
+    this.dialogueGuardUntilMs = 0;
     this.lampOn = false;
     this.backgroundImage = null;
     this.healthHud = null;
@@ -52,6 +63,11 @@ export class RoomZeroScene extends Phaser.Scene {
     this.irisDurationMs = 420;
     this.shouldFadeIn = false;
     this.startSleepingOnSofa = false;
+    this.pendingWakeupDialogue = false;
+    this.dialogueState = null;
+    this.speechBubble = null;
+    this.dialogueGuardUntilMs = 0;
+    this.dialogueKeyHandler = null;
     this.spawnX = ROOM_ZERO_BOUNDS.spawnX;
     this.feedbackTimer = null;
     this.hintTimer = null;
@@ -80,6 +96,9 @@ export class RoomZeroScene extends Phaser.Scene {
     this.isTransitioning = false;
     this.activeInteractable = null;
     this.isSleepingOnSofa = false;
+    this.pendingWakeupDialogue = this.startSleepingOnSofa;
+    this.dialogueState = null;
+    this.dialogueGuardUntilMs = 0;
     this.lampOn = false;
     this.idleSinceInteractMs = 0;
     this.hintVisible = false;
@@ -124,6 +143,11 @@ export class RoomZeroScene extends Phaser.Scene {
     this.createPromptAndFeedback();
     this.createControls();
     this.createPauseOverlay();
+    this.speechBubble = new SpeechBubble({
+      comfortMode: Boolean(this.prefs?.confortoVisual),
+      onAdvanceRequest: () => this.handleDialogueAdvance()
+    });
+    this.bindDialogueExtraKeys();
     this.healthHud = new HealthHud(this, {
       onTogglePause: () => this.togglePause(),
       showTimer: false,
@@ -549,6 +573,97 @@ export class RoomZeroScene extends Phaser.Scene {
     this.player.body.setAllowGravity(true);
     this.player.sprite.setPosition(SOFA_REST_POSITION.x, ROOM_ZERO_BOUNDS.floorY);
     this.player.body.setVelocity(0, 0);
+
+    if (this.pendingWakeupDialogue) {
+      this.pendingWakeupDialogue = false;
+      this.startWakeupDialogue();
+    }
+  }
+
+  getSpeechBubbleAnchor() {
+    const px = this.player?.sprite?.x ?? SOFA_REST_POSITION.x;
+    const py = (this.player?.sprite?.y ?? ROOM_ZERO_BOUNDS.floorY) - 34;
+    return getPhaserPointViewportCenter(this, px, py);
+  }
+
+  startWakeupDialogue() {
+    this.dialogueState = createDialogueState(WAKEUP_DIALOGUE_LINES);
+    if (!this.dialogueState.active || !this.speechBubble) {
+      return;
+    }
+    this.hideInteractHint();
+    this.dialogueGuardUntilMs = (this.time?.now ?? 0) + 220;
+    const anchor = this.getSpeechBubbleAnchor();
+    this.speechBubble.showLine(this.dialogueState.lines[0], {
+      x: anchor.x,
+      y: anchor.y,
+      comfortMode: Boolean(this.prefs?.confortoVisual),
+      isContinuation: false
+    });
+  }
+
+  handleDialogueAdvance() {
+    if (!this.dialogueState?.active || !this.speechBubble || this.paused) {
+      return;
+    }
+    if ((this.time?.now ?? 0) < this.dialogueGuardUntilMs) {
+      return;
+    }
+    this.dialogueGuardUntilMs = (this.time?.now ?? 0) + 140;
+
+    if (this.speechBubble.isTyping) {
+      this.speechBubble.completeTyping();
+      return;
+    }
+
+    const res = advanceDialogueState(this.dialogueState);
+    this.dialogueState = res.state;
+    if (res.finished) {
+      this.speechBubble.hide();
+      this.idleSinceInteractMs = 0;
+      this.showInteractHint(this.getInitialControlSource());
+      return;
+    }
+
+    const anchor = this.getSpeechBubbleAnchor();
+    this.speechBubble.showLine(this.dialogueState.lines[this.dialogueState.index], {
+      x: anchor.x,
+      y: anchor.y,
+      comfortMode: Boolean(this.prefs?.confortoVisual),
+      isContinuation: true
+    });
+  }
+
+  bindDialogueExtraKeys() {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    this.dialogueKeyHandler = (event) => {
+      if (this.paused || this.isTransitioning) {
+        return;
+      }
+      if (this.dialogueState?.active) {
+        if (
+          event.code === 'Enter' ||
+          event.code === 'KeyX' ||
+          event.code === 'KeyZ'
+        ) {
+          event.preventDefault();
+          this.handleDialogueAdvance();
+        }
+        return;
+      }
+      if (
+        this.isSleepingOnSofa &&
+        (event.code === 'Enter' ||
+          event.code === 'KeyX' ||
+          event.code === 'KeyZ')
+      ) {
+        event.preventDefault();
+        this.standUpFromSofa();
+      }
+    };
+    window.addEventListener('keydown', this.dialogueKeyHandler);
   }
 
   toggleLamp() {
@@ -612,7 +727,13 @@ export class RoomZeroScene extends Phaser.Scene {
     const dt = dtMs / 1000;
 
     if (this.isSleepingOnSofa) {
-      if (input.left || input.right || input.jumpJustPressed) {
+      if (
+        input.left ||
+        input.right ||
+        input.jumpJustPressed ||
+        input.run ||
+        input.fireJustPressed
+      ) {
         this.standUpFromSofa();
       } else {
         this.player.body.setVelocity(0, 0);
@@ -624,6 +745,21 @@ export class RoomZeroScene extends Phaser.Scene {
             this.spawnRecoveryHearts();
           }
         }
+      }
+      return;
+    }
+
+    if (this.dialogueState?.active) {
+      this.player.body.setVelocity(0, 0);
+      if (this.player.sprite.anims.currentAnim?.key !== 'professor-idle') {
+        this.player.sprite.play('professor-idle', true);
+      }
+      if (this.speechBubble) {
+        const anchor = this.getSpeechBubbleAnchor();
+        this.speechBubble.setPosition(anchor.x, anchor.y);
+      }
+      if (input.jumpJustPressed || input.fireJustPressed) {
+        this.handleDialogueAdvance();
       }
       return;
     }
@@ -697,6 +833,14 @@ export class RoomZeroScene extends Phaser.Scene {
     if (this.creditsOverlay) {
       this.creditsOverlay.destroy();
       this.creditsOverlay = null;
+    }
+    if (this.dialogueKeyHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.dialogueKeyHandler);
+      this.dialogueKeyHandler = null;
+    }
+    if (this.speechBubble) {
+      this.speechBubble.destroy();
+      this.speechBubble = null;
     }
     if (this.player) {
       this.player.destroy();

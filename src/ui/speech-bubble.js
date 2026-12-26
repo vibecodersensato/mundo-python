@@ -1,0 +1,339 @@
+const STYLE_ELEMENT_ID = 'mundo-python-speech-bubble-styles';
+const TYPEWRITER_CHAR_MS = 26;
+
+function ensureSpeechBubbleStyles() {
+  if (typeof document === 'undefined' || document.getElementById(STYLE_ELEMENT_ID)) {
+    return;
+  }
+  const style = document.createElement('style');
+  style.id = STYLE_ELEMENT_ID;
+  style.textContent = `
+    @keyframes mpBubblePopIn {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -100%) scale(0.35, 0.25) translateY(12px);
+      }
+      65% {
+        opacity: 1;
+        transform: translate(-50%, -100%) scale(1.06, 1.05) translateY(-3px);
+      }
+      100% {
+        opacity: 1;
+        transform: translate(-50%, -100%) scale(1, 1) translateY(0);
+      }
+    }
+
+    @keyframes mpBubbleNextPulse {
+      0% {
+        transform: translate(-50%, -100%) scale(0.94, 0.92);
+      }
+      55% {
+        transform: translate(-50%, -100%) scale(1.04, 1.03);
+      }
+      100% {
+        transform: translate(-50%, -100%) scale(1, 1);
+      }
+    }
+
+    @keyframes mpBubblePopOut {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -100%) scale(1, 1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -100%) scale(0.5, 0.35) translateY(8px);
+      }
+    }
+
+    @keyframes mpBubbleArrowBob {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(3px);
+      }
+    }
+
+    .mp-speech-bubble {
+      position: fixed;
+      z-index: 80;
+      min-width: min(230px, 78vw);
+      max-width: min(360px, 86vw);
+      padding: 12px 16px 14px;
+      background: #fff9eb;
+      color: #181b27;
+      font-family: var(--font-arcade, 'Press Start 2P', monospace);
+      font-size: clamp(9px, 1.55vw, 12px);
+      line-height: 1.7;
+      letter-spacing: 0.03em;
+      border: 3px solid #181b27;
+      border-radius: 2px;
+      box-shadow:
+        inset 3px 3px 0 #ffffff,
+        inset -3px -3px 0 #dfd0b0,
+        0 0 0 2px #f6b94e,
+        0 6px 0 rgba(10, 12, 20, 0.78);
+      image-rendering: pixelated;
+      user-select: none;
+      cursor: pointer;
+      transform-origin: bottom center;
+      transform: translate(-50%, -100%);
+    }
+
+    .mp-speech-bubble--enter {
+      animation: mpBubblePopIn 260ms cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+    }
+
+    .mp-speech-bubble--pulse {
+      animation: mpBubbleNextPulse 180ms cubic-bezier(0.22, 1.2, 0.36, 1) forwards;
+    }
+
+    .mp-speech-bubble--exit {
+      animation: mpBubblePopOut 150ms ease-in forwards;
+      pointer-events: none;
+    }
+
+    .mp-speech-bubble--comfort {
+      animation: none !important;
+      transition: opacity 140ms ease;
+    }
+
+    .mp-speech-bubble__text {
+      display: block;
+      min-height: 1.7em;
+      padding-right: 16px;
+      word-break: break-word;
+    }
+
+    .mp-speech-bubble__arrow {
+      position: absolute;
+      right: 10px;
+      bottom: 7px;
+      color: #c85c00;
+      font-size: 9px;
+      line-height: 1;
+      animation: mpBubbleArrowBob 700ms steps(2, end) infinite;
+    }
+
+    .mp-speech-bubble--comfort .mp-speech-bubble__arrow {
+      animation: none;
+    }
+
+    .mp-speech-bubble__tail {
+      position: absolute;
+      bottom: -13px;
+      width: 18px;
+      height: 13px;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+export class SpeechBubble {
+  constructor({ comfortMode = false, onAdvanceRequest = null } = {}) {
+    this.comfortMode = Boolean(comfortMode);
+    this.onAdvanceRequest = onAdvanceRequest;
+    this.el = null;
+    this.textEl = null;
+    this.arrowEl = null;
+    this.tailEl = null;
+    this.fullText = '';
+    this.visibleChars = 0;
+    this.typeTimer = null;
+    this.hideTimer = null;
+    this.isTyping = false;
+    this.isOpen = false;
+  }
+
+  ensureElements() {
+    if (this.el || typeof document === 'undefined') {
+      return;
+    }
+    ensureSpeechBubbleStyles();
+
+    const el = document.createElement('div');
+    el.className = 'mp-speech-bubble';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+
+    const textEl = document.createElement('span');
+    textEl.className = 'mp-speech-bubble__text';
+
+    const arrowEl = document.createElement('span');
+    arrowEl.className = 'mp-speech-bubble__arrow';
+    arrowEl.textContent = '▼';
+    arrowEl.style.visibility = 'hidden';
+
+    // Cauda em pixel art 16 bits apontando para o personagem
+    const tailEl = document.createElement('div');
+    tailEl.className = 'mp-speech-bubble__tail';
+    tailEl.innerHTML = `
+      <svg width="18" height="13" viewBox="0 0 18 13" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="0" y="0" width="18" height="3" fill="#fff9eb"/>
+        <rect x="0" y="0" width="3" height="6" fill="#181b27"/>
+        <rect x="15" y="0" width="3" height="6" fill="#181b27"/>
+        <rect x="3" y="3" width="12" height="3" fill="#fff9eb"/>
+        <rect x="3" y="6" width="3" height="4" fill="#181b27"/>
+        <rect x="12" y="6" width="3" height="4" fill="#181b27"/>
+        <rect x="6" y="6" width="6" height="4" fill="#dfd0b0"/>
+        <rect x="6" y="10" width="6" height="3" fill="#181b27"/>
+      </svg>
+    `;
+
+    el.appendChild(textEl);
+    el.appendChild(arrowEl);
+    el.appendChild(tailEl);
+
+    el.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      if (typeof this.onAdvanceRequest === 'function') {
+        this.onAdvanceRequest();
+      }
+    });
+
+    const root = document.getElementById('app') || document.body;
+    root.appendChild(el);
+
+    this.el = el;
+    this.textEl = textEl;
+    this.arrowEl = arrowEl;
+    this.tailEl = tailEl;
+  }
+
+  setPosition(anchorX, anchorY) {
+    if (!this.el || typeof window === 'undefined') {
+      return;
+    }
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const halfWidth = Math.min(180, vw * 0.42);
+    const clampedX = Math.max(halfWidth + 12, Math.min(vw - halfWidth - 12, anchorX));
+    const clampedY = Math.max(92, Math.min(vh - 36, anchorY));
+
+    this.el.style.left = `${Math.round(clampedX)}px`;
+    this.el.style.top = `${Math.round(clampedY)}px`;
+
+    if (this.tailEl) {
+      const offsetFromCenter = anchorX - clampedX;
+      const tailPct = Math.max(16, Math.min(84, 50 + (offsetFromCenter / (halfWidth * 2)) * 100));
+      this.tailEl.style.left = `${tailPct.toFixed(1)}%`;
+    }
+  }
+
+  showLine(text, { x, y, comfortMode = this.comfortMode, isContinuation = false } = {}) {
+    this.comfortMode = Boolean(comfortMode);
+    this.ensureElements();
+    if (!this.el) {
+      return;
+    }
+
+    if (this.hideTimer) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
+    this.stopTypewriter();
+
+    this.fullText = String(text ?? '');
+    this.isOpen = true;
+    this.el.style.display = 'block';
+    this.el.classList.remove(
+      'mp-speech-bubble--enter',
+      'mp-speech-bubble--pulse',
+      'mp-speech-bubble--exit',
+      'mp-speech-bubble--comfort'
+    );
+
+    if (this.comfortMode) {
+      this.el.classList.add('mp-speech-bubble--comfort');
+      this.el.style.opacity = '1';
+    } else {
+      // Reinicia animação CSS com reflow limpo
+      void this.el.offsetWidth;
+      this.el.classList.add(
+        isContinuation ? 'mp-speech-bubble--pulse' : 'mp-speech-bubble--enter'
+      );
+    }
+
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      this.setPosition(x, y);
+    }
+
+    if (this.comfortMode) {
+      this.completeTyping();
+      return;
+    }
+
+    this.visibleChars = 0;
+    this.isTyping = true;
+    this.textEl.textContent = '';
+    this.arrowEl.style.visibility = 'hidden';
+
+    this.typeTimer = setInterval(() => {
+      this.visibleChars += 1;
+      this.textEl.textContent = this.fullText.slice(0, this.visibleChars);
+      if (this.visibleChars >= this.fullText.length) {
+        this.completeTyping();
+      }
+    }, TYPEWRITER_CHAR_MS);
+  }
+
+  stopTypewriter() {
+    if (this.typeTimer) {
+      clearInterval(this.typeTimer);
+      this.typeTimer = null;
+    }
+  }
+
+  completeTyping() {
+    this.stopTypewriter();
+    this.isTyping = false;
+    this.visibleChars = this.fullText.length;
+    if (this.textEl) {
+      this.textEl.textContent = this.fullText;
+    }
+    if (this.arrowEl) {
+      this.arrowEl.style.visibility = 'visible';
+    }
+  }
+
+  hide() {
+    this.stopTypewriter();
+    this.isTyping = false;
+    this.isOpen = false;
+    if (!this.el) {
+      return;
+    }
+    if (this.comfortMode) {
+      this.el.style.display = 'none';
+      return;
+    }
+    this.el.classList.remove('mp-speech-bubble--enter', 'mp-speech-bubble--pulse');
+    this.el.classList.add('mp-speech-bubble--exit');
+    this.hideTimer = setTimeout(() => {
+      this.hideTimer = null;
+      if (this.el && !this.isOpen) {
+        this.el.style.display = 'none';
+      }
+    }, 160);
+  }
+
+  destroy() {
+    this.stopTypewriter();
+    if (this.hideTimer) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
+    if (this.el && this.el.parentNode) {
+      this.el.parentNode.removeChild(this.el);
+    }
+    this.el = null;
+    this.textEl = null;
+    this.arrowEl = null;
+    this.tailEl = null;
+    this.isOpen = false;
+    this.isTyping = false;
+  }
+}

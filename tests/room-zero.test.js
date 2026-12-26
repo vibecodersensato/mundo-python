@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  advanceDialogueState,
   clampRoomZeroX,
+  createDialogueState,
   findNearestInteractable,
   getInteractHintMessage,
   HINT_IDLE_DELAY_MS,
   ROOM_ZERO_BOUNDS,
   ROOM_ZERO_INTERACTABLES,
-  SOFA_REST_POSITION
+  SOFA_REST_POSITION,
+  WAKEUP_DIALOGUE_LINES
 } from '../src/logic/room-zero.js';
 
 describe('room-zero', () => {
@@ -46,5 +49,27 @@ describe('room-zero', () => {
     expect(getInteractHintMessage('touch')).toBe('Aperte ▲ para interagir');
     expect(getInteractHintMessage('gamepad')).toBe('Aperte A para interagir');
     expect(HINT_IDLE_DELAY_MS).toBe(30000);
+  });
+
+  it('percorre corretamente os diálogos de despertar do sofá e encerra ao final', () => {
+    expect(WAKEUP_DIALOGUE_LINES).toEqual([
+      'Ufa! Foi só um sonho!',
+      'Preciso voltar a estudar'
+    ]);
+
+    const initial = createDialogueState();
+    expect(initial.active).toBe(true);
+    expect(initial.index).toBe(0);
+    expect(initial.lines[initial.index]).toBe('Ufa! Foi só um sonho!');
+
+    const step1 = advanceDialogueState(initial);
+    expect(step1.finished).toBe(false);
+    expect(step1.state.active).toBe(true);
+    expect(step1.state.index).toBe(1);
+    expect(step1.state.lines[step1.state.index]).toBe('Preciso voltar a estudar');
+
+    const step2 = advanceDialogueState(step1.state);
+    expect(step2.finished).toBe(true);
+    expect(step2.state.active).toBe(false);
   });
 });

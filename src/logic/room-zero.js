@@ -11,6 +11,55 @@ export const HINT_DURATION_MS = 4000;
 export const HINT_IDLE_DELAY_MS = 30000;
 export const SOFA_HEAL_RATE_PER_SEC = 10;
 
+export const WAKEUP_DIALOGUE_LINES = Object.freeze([
+  'Ufa! Foi só um sonho!',
+  'Preciso voltar a estudar'
+]);
+
+export function createDialogueState(lines = WAKEUP_DIALOGUE_LINES) {
+  const safeLines = Array.isArray(lines)
+    ? lines.filter((line) => typeof line === 'string' && line.trim().length > 0)
+    : [];
+  return {
+    lines: safeLines,
+    index: 0,
+    active: safeLines.length > 0
+  };
+}
+
+export function advanceDialogueState(state) {
+  if (!state || !state.active || !Array.isArray(state.lines) || state.lines.length === 0) {
+    return {
+      state: {
+        lines: Array.isArray(state?.lines) ? state.lines : [],
+        index: state?.index ?? 0,
+        active: false
+      },
+      finished: true
+    };
+  }
+
+  const nextIndex = state.index + 1;
+  if (nextIndex < state.lines.length) {
+    return {
+      state: {
+        ...state,
+        index: nextIndex,
+        active: true
+      },
+      finished: false
+    };
+  }
+
+  return {
+    state: {
+      ...state,
+      active: false
+    },
+    finished: true
+  };
+}
+
 export function getInteractHintMessage(activeSource = 'keyboard') {
   if (activeSource === 'touch') {
     return 'Aperte ▲ para interagir';
