@@ -62,6 +62,7 @@ import {
   UNDERWATER_PHYSICS
 } from '../logic/underwater-physics.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
+import { playCheckpointLightBurst } from '../objects/checkpoint-light.js';
 import { Player } from '../objects/player.js';
 import { CreditsOverlay } from '../ui/credits-overlay.js';
 import { HealthHud } from '../ui/health-hud.js';
@@ -1473,6 +1474,9 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
       this.checkpointReached = true;
       this.audio?.playSfx('collect');
       this.spawnPlayerBubbles(8, 14);
+      playCheckpointLightBurst(this, CHECKPOINT_X, FLOOR_TOP_Y, {
+        comfortMode: Boolean(this.prefs?.confortoVisual)
+      });
       if (this.checkpointFlag && this.anims.exists('bandeira-checkpoint-subir')) {
         this.checkpointFlag.play('bandeira-checkpoint-subir');
         this.checkpointFlag.once('animationcomplete-bandeira-checkpoint-subir', () => {

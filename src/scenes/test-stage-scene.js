@@ -115,6 +115,7 @@ import { getStageById } from '../logic/world-catalog.js';
 import { getTrailNodeIndexForStage } from '../logic/world-map-trail.js';
 import { loadPrefs, savePrefs } from '../logic/prefs.js';
 import { ParticleRenderer } from '../objects/particle-renderer.js';
+import { playCheckpointLightBurst } from '../objects/checkpoint-light.js';
 import { ensureAuxTextures } from '../objects/placeholder-textures.js';
 import { Player } from '../objects/player.js';
 import { CreditsOverlay } from '../ui/credits-overlay.js';
@@ -3410,6 +3411,10 @@ export class TestStageScene extends Phaser.Scene {
           { visualComfort: this.prefs.confortoVisual }
         );
         this.showFloatingBanner('PONTO DE RETORNO!');
+        const cpGroundY = this.findGroundSurfaceY(itemSprite.x, itemSprite.y - 8);
+        playCheckpointLightBurst(this, itemSprite.x, cpGroundY, {
+          comfortMode: Boolean(this.prefs?.confortoVisual)
+        });
         if (this.anims.exists('bandeira-checkpoint-subir')) {
           itemSprite.play('bandeira-checkpoint-subir');
           itemSprite.once('animationcomplete-bandeira-checkpoint-subir', () => {
