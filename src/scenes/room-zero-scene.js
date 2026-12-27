@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getSoundEngine } from '../audio/sound-engine.js';
 import { InputManager } from '../input/input-manager.js';
 import { MAX_HP } from '../logic/combat.js';
 import {
@@ -143,6 +144,12 @@ export class RoomZeroScene extends Phaser.Scene {
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     this.prefs = loadPrefs(storage);
+    this.audio = getSoundEngine();
+    this.audio.setVolumes({
+      musicVolume: this.prefs.volumeMusica,
+      sfxVolume: this.prefs.volumeEfeitos
+    });
+    this.audio.playMusic('fase0-casa', { loop: true, fadeInMs: 450 });
     this.saveState = loadSave(storage).save;
     this.globalPlayerState = loadGlobalPlayerState(storage);
     // Toda a introdução (dormir no sofá -> diálogos -> porta bloqueada -> PC travando)
@@ -427,6 +434,10 @@ export class RoomZeroScene extends Phaser.Scene {
       },
       onChangeVolumes: (partial) => {
         this.prefs = savePrefs(storage, partial).prefs;
+        this.audio?.setVolumes({
+          musicVolume: this.prefs.volumeMusica,
+          sfxVolume: this.prefs.volumeEfeitos
+        });
         this.syncPauseUi();
       },
       onOpenMap: () => this.returnToMap(),
@@ -1147,6 +1158,9 @@ export class RoomZeroScene extends Phaser.Scene {
   }
 
   cleanup() {
+    if (this.audio && this.audio.currentTrackId === 'fase0-casa') {
+      this.audio.stopMusic({ fadeOutMs: 250 });
+    }
     if (typeof document !== 'undefined') {
       document.documentElement.classList.remove('mp-black-stage-active');
       document.body.classList.remove('mp-black-stage-active');

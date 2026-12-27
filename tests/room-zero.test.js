@@ -1,4 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { SOUND_TRACKS } from '../src/audio/sound-engine.js';
+import { ASSET_BUNDLES } from '../src/logic/asset-bundles.js';
 import {
   advanceDialogueState,
   clampRoomZeroX,
@@ -163,5 +168,33 @@ describe('room-zero', () => {
     }
     expect(seen.slice(0, 5)).toEqual(COMPUTER_STILL_DOWN_LINES);
     expect(seen[5]).toBe(COMPUTER_STILL_DOWN_LINES[0]);
+  });
+
+  it('toca a trilha fase0-casa em loop com fade-in e ajuste de volume ao vivo na Fase 0', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const sceneCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/room-zero-scene.js'),
+      'utf8'
+    );
+    expect(sceneCode).toContain('getSoundEngine()');
+    expect(sceneCode).toContain("this.audio.playMusic('fase0-casa', { loop: true, fadeInMs: 450 })");
+    expect(sceneCode).toContain('this.audio?.setVolumes(');
+  });
+
+  it('encerra a trilha fase0-casa com fade-out ao sair da Fase 0', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const sceneCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/room-zero-scene.js'),
+      'utf8'
+    );
+    expect(sceneCode).toContain("this.audio.currentTrackId === 'fase0-casa'");
+    expect(sceneCode).toContain('this.audio.stopMusic({ fadeOutMs: 250 })');
+  });
+
+  it('registra fase0-casa.mp3 na SoundEngine e no pacote offline room-zero', () => {
+    expect(SOUND_TRACKS['fase0-casa']).toBe('assets/audio/fase0-casa.mp3');
+    expect(ASSET_BUNDLES['room-zero'].cacheOnlyUrls).toContain(
+      'assets/audio/fase0-casa.mp3'
+    );
   });
 });
