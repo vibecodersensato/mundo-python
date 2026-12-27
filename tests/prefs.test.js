@@ -56,11 +56,11 @@ describe('preferences storage logic', () => {
     expect(savePrefs(brokenStorage, { confortoVisual: true }).ok).toBe(false);
   });
 
-  it('retorna padrões Grande e Alta quando não há preferências salvas', () => {
+  it('retorna padrões Grande e Média quando não há preferências salvas', () => {
     const storage = createMemoryStorage();
     const loaded = loadPrefs(storage);
     expect(loaded.toqueTamanho).toBe('grande');
-    expect(loaded.toquePosicao).toBe('alta');
+    expect(loaded.toquePosicao).toBe('media');
   });
 
   it('aceita e persiste o tamanho gigante dos botões de toque', () => {
@@ -68,11 +68,11 @@ describe('preferences storage logic', () => {
     const saved = savePrefs(storage, { toqueTamanho: 'gigante' });
     expect(saved.ok).toBe(true);
     expect(saved.prefs.toqueTamanho).toBe('gigante');
-    expect(saved.prefs.toquePosicao).toBe('alta');
+    expect(saved.prefs.toquePosicao).toBe('media');
     expect(loadPrefs(storage).toqueTamanho).toBe('gigante');
   });
 
-  it('preserva preferências válidas salvas e faz fallback seguro para grande e alta', () => {
+  it('preserva preferências válidas salvas e faz fallback seguro para grande e media', () => {
     const storage = createMemoryStorage();
 
     const saved = savePrefs(storage, {
@@ -106,7 +106,7 @@ describe('preferences storage logic', () => {
       versaoEsquema: PREFS_SCHEMA_VERSION,
       confortoVisual: true,
       toqueTamanho: 'grande',
-      toquePosicao: 'alta',
+      toquePosicao: 'media',
       volumeMusica: DEFAULT_PREFS.volumeMusica,
       volumeEfeitos: DEFAULT_PREFS.volumeEfeitos
     });

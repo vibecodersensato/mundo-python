@@ -8,7 +8,7 @@ export const DEFAULT_PREFS = Object.freeze({
   versaoEsquema: PREFS_SCHEMA_VERSION,
   confortoVisual: false,
   toqueTamanho: 'grande',
-  toquePosicao: 'alta',
+  toquePosicao: 'media',
   volumeMusica: 0.5,
   volumeEfeitos: 0.7
 });

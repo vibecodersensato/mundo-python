@@ -839,7 +839,7 @@ export class PauseOverlay {
       btn.setAttribute('aria-pressed', String(btn.dataset.value === tamanho));
     }
 
-    const posicao = prefs.toquePosicao || 'alta';
+    const posicao = prefs.toquePosicao || 'media';
     for (const btn of this.posButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.value === posicao));
     }
