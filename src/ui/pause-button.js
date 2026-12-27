@@ -20,6 +20,7 @@ export class PauseButton {
     onClick,
     mode = 'pause',
     ariaLabel = 'Pausar jogo',
+    inline = false,
     root = typeof document !== 'undefined' ? document.getElementById('app') || document.body : null
   } = {}) {
     if (typeof document !== 'undefined') {
@@ -40,7 +41,7 @@ export class PauseButton {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = PAUSE_BUTTON_ID;
-    btn.className = 'mp-pause-button';
+    btn.className = inline ? 'mp-pause-button mp-pause-button--inline' : 'mp-pause-button';
     btn.dataset.mode = this.mode;
     btn.setAttribute('aria-label', ariaLabel);
     btn.innerHTML = getPauseButtonIconSvg(this.mode);

@@ -106,7 +106,10 @@ export class HealthHud {
       timerEl.hidden = !this.showTimer;
       centerCol.appendChild(timerEl);
 
-      // Direita: pontuação e pendrives
+      // Direita: pontuação/pendrives colados ao botão de pausa no extremo direito da HUD
+      const rightGroup = document.createElement('div');
+      rightGroup.className = 'mp-hud__right-group';
+
       const rightCol = document.createElement('div');
       rightCol.className = 'mp-hud__right';
       rightCol.hidden = !this.showStageCounters;
@@ -126,8 +129,19 @@ export class HealthHud {
       pendriveRow.append(pendriveIcon, pendrivesEl);
 
       rightCol.append(pointsEl, pendriveRow);
+      rightGroup.appendChild(rightCol);
 
-      hud.append(leftCol, centerCol, rightCol);
+      this.pauseButton = new PauseButton({
+        inline: true,
+        root: rightGroup,
+        onClick: () => {
+          if (typeof onTogglePause === 'function') {
+            onTogglePause();
+          }
+        }
+      });
+
+      hud.append(leftCol, centerCol, rightGroup);
       const root = document.getElementById('app') || document.body;
       root.appendChild(hud);
 
@@ -141,15 +155,15 @@ export class HealthHud {
       this.timerEl = timerEl;
       this.pointsEl = pointsEl;
       this.pendrivesEl = pendrivesEl;
-    }
-
-    this.pauseButton = new PauseButton({
-      onClick: () => {
-        if (typeof onTogglePause === 'function') {
-          onTogglePause();
+    } else {
+      this.pauseButton = new PauseButton({
+        onClick: () => {
+          if (typeof onTogglePause === 'function') {
+            onTogglePause();
+          }
         }
-      }
-    });
+      });
+    }
 
     this.update({
       hp: 100,

@@ -724,6 +724,15 @@ html.mp-portrait-handheld .mp-speech-bubble--bottom {
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.65);
 }
 
+.mp-pause-button--inline {
+  position: static;
+  top: auto;
+  right: auto;
+  flex: 0 0 auto;
+  width: clamp(34px, 5.8vh, 42px);
+  height: clamp(34px, 5.8vh, 42px);
+}
+
 .mp-pause-button[hidden] {
   display: none;
 }
@@ -734,12 +743,11 @@ html.mp-portrait-handheld .mp-speech-bubble--bottom {
   top: max(10px, env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
-  z-index: 22;
+  z-index: 28;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: start;
   gap: 8px;
-  padding-right: 54px;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -882,13 +890,18 @@ html.mp-portrait-handheld .mp-speech-bubble--bottom {
   color: var(--color-error);
 }
 
-.mp-hud__right {
+.mp-hud__right-group {
   justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mp-hud__right {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
-  padding-top: 2px;
 }
 
 .mp-hud__points {
@@ -985,6 +998,11 @@ html.mp-portrait-handheld .mp-hud__points {
 
 html.mp-portrait-handheld .mp-hud__pendrives {
   font-size: 10px;
+}
+
+html.mp-portrait-handheld .mp-pause-button--inline {
+  width: 36px;
+  height: 36px;
 }
 
 
