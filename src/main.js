@@ -19,7 +19,7 @@ const config = {
   parent: 'game-container',
   width: 320,
   height: 180,
-  backgroundColor: '#000000',
+  transparent: true,
   pixelArt: true,
   roundPixels: true,
   fps: {

@@ -44,12 +44,12 @@ export class StartScreenScene extends Phaser.Scene {
     this.isTripping = false;
     this.enemyHoppedProfessor = false;
     this.overlayEl = null;
+    this.logoOverlayEl = null;
     this.promptEl = null;
     this.keydownHandler = null;
     this.pointerHandler = null;
     this.resizeHandler = null;
     this.prevPadConfirm = false;
-    this.stageWidth = CANVAS_WIDTH;
     this.actorScale = 1;
   }
 
@@ -72,7 +72,8 @@ export class StartScreenScene extends Phaser.Scene {
       sfxVolume: this.prefs.sfxVolume
     });
 
-    this.cameras.main.setBackgroundColor('#000000');
+    this.cameras.main.setBackgroundColor('rgba(0, 0, 0, 0)');
+    this.cameras.main.setBounds(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     this.cameras.main.setScroll(0, 0);
     if (typeof document !== 'undefined') {
       document.documentElement.classList.add('mp-start-screen-active');
@@ -80,7 +81,7 @@ export class StartScreenScene extends Phaser.Scene {
     }
 
     this.syncStageDimensions();
-    this.chaseState = createChaseSequenceState({ width: this.stageWidth });
+    this.chaseState = createChaseSequenceState({ width: CANVAS_WIDTH });
     this.createRunners();
     this.createOverlay();
     this.bindInputs();
@@ -132,36 +133,16 @@ export class StartScreenScene extends Phaser.Scene {
 
   syncStageDimensions() {
     if (typeof window === 'undefined') {
-      this.stageWidth = CANVAS_WIDTH;
       this.actorScale = 1;
       return;
     }
-    const container =
-      typeof document !== 'undefined' ? document.getElementById('game-container') : null;
-    const vw = Math.max(1, Number(container?.clientWidth || window.innerWidth || CANVAS_WIDTH));
-    const vh = Math.max(1, Number(container?.clientHeight || window.innerHeight || CANVAS_HEIGHT));
     const isPortrait = isPortraitHandheldViewport({
-      width: Number(window.innerWidth || vw),
-      height: Number(window.innerHeight || vh),
+      width: Number(window.innerWidth || CANVAS_WIDTH),
+      height: Number(window.innerHeight || CANVAS_HEIGHT),
       isTouch: detectTouchCapability()
     });
     this.actorScale = isPortrait ? 1.55 : 1;
-    this.stageWidth = isPortrait
-      ? CANVAS_WIDTH
-      : Math.max(CANVAS_WIDTH, Math.min(900, Math.round(CANVAS_HEIGHT * (vw / vh))));
 
-    if (this.scale) {
-      if (this.scale.width !== this.stageWidth || this.scale.height !== CANVAS_HEIGHT) {
-        this.scale.resize(this.stageWidth, CANVAS_HEIGHT);
-      }
-      if (typeof this.scale.refresh === 'function') {
-        this.scale.refresh();
-      }
-    }
-    if (this.cameras?.main) {
-      this.cameras.main.setViewport(0, 0, this.stageWidth, CANVAS_HEIGHT);
-      this.cameras.main.setBounds(0, 0, this.stageWidth, CANVAS_HEIGHT);
-    }
     if (this.professorSprite && this.professorSprite.active) {
       this.professorSprite.setScale(this.actorScale);
     }
@@ -253,20 +234,21 @@ export class StartScreenScene extends Phaser.Scene {
       return;
     }
     const root = document.getElementById('app') || document.body;
-    const overlay = document.createElement('div');
-    overlay.className = 'start-screen-overlay';
-    overlay.setAttribute('role', 'region');
-    overlay.setAttribute('aria-label', 'Tela inicial do jogo');
-    overlay.style.cssText = [
+
+    // Logo oficial em segundo plano (atrás da animação dos personagens em todo tipo de tela)
+    const logoOverlay = document.createElement('div');
+    logoOverlay.className = 'start-screen-logo-layer';
+    logoOverlay.setAttribute('aria-hidden', 'true');
+    logoOverlay.style.cssText = [
       'position:fixed',
       'inset:0',
-      'z-index:60',
+      'z-index:1',
       'pointer-events:none',
       'display:flex',
       'flex-direction:column',
       'align-items:center',
-      'justify-content:space-between',
-      'padding:clamp(14px, 4.5vh, 38px) 16px clamp(14px, 4vh, 30px)'
+      'justify-content:flex-start',
+      'padding:clamp(14px, 4.5vh, 38px) 16px 0'
     ].join(';');
 
     const logoWrap = document.createElement('div');
@@ -293,6 +275,24 @@ export class StartScreenScene extends Phaser.Scene {
       'filter:drop-shadow(0 6px 18px rgba(0, 0, 0, 0.85))'
     ].join(';');
     logoWrap.appendChild(logoImg);
+    logoOverlay.appendChild(logoWrap);
+    root.appendChild(logoOverlay);
+
+    const overlay = document.createElement('div');
+    overlay.className = 'start-screen-overlay';
+    overlay.setAttribute('role', 'region');
+    overlay.setAttribute('aria-label', 'Tela inicial do jogo');
+    overlay.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'z-index:60',
+      'pointer-events:none',
+      'display:flex',
+      'flex-direction:column',
+      'align-items:center',
+      'justify-content:flex-end',
+      'padding:0 16px clamp(14px, 4vh, 30px)'
+    ].join(';');
 
     const footer = document.createElement('div');
     footer.style.cssText = [
@@ -327,10 +327,10 @@ export class StartScreenScene extends Phaser.Scene {
 
     footer.appendChild(prompt);
     footer.appendChild(copyright);
-    overlay.appendChild(logoWrap);
     overlay.appendChild(footer);
     root.appendChild(overlay);
 
+    this.logoOverlayEl = logoOverlay;
     this.overlayEl = overlay;
     this.promptEl = prompt;
   }
@@ -427,7 +427,7 @@ export class StartScreenScene extends Phaser.Scene {
     const plan = resolveTripStartPlan(
       this.chaseState.professorX,
       this.chaseState.direction,
-      { width: this.stageWidth }
+      { width: CANVAS_WIDTH }
     );
 
     const runFaceplant = () => {
@@ -443,7 +443,7 @@ export class StartScreenScene extends Phaser.Scene {
 
       const slideTargetX = Math.max(
         24,
-        Math.min(this.stageWidth - 24, this.professorSprite.x + plan.direction * 30)
+        Math.min(CANVAS_WIDTH - 24, this.professorSprite.x + plan.direction * 30)
       );
       this.tweens.add({
         targets: this.professorSprite,
@@ -604,7 +604,7 @@ export class StartScreenScene extends Phaser.Scene {
 
     if (!this.isTripping) {
       const stepResult = stepChaseActors(this.chaseState, dtSec, {
-        width: this.stageWidth,
+        width: CANVAS_WIDTH,
         comfortMode: Boolean(this.prefs?.confortoVisual)
       });
       this.chaseState = stepResult.state;
@@ -625,7 +625,7 @@ export class StartScreenScene extends Phaser.Scene {
         this.dustSpawnTimer = 0;
         if (
           this.chaseState.professorX > -8 &&
-          this.chaseState.professorX < this.stageWidth + 8
+          this.chaseState.professorX < CANVAS_WIDTH + 8
         ) {
           this.spawnDustPuff(
             this.chaseState.professorX,
@@ -635,7 +635,7 @@ export class StartScreenScene extends Phaser.Scene {
         }
         if (
           this.chaseState.characterX > -8 &&
-          this.chaseState.characterX < this.stageWidth + 8
+          this.chaseState.characterX < CANVAS_WIDTH + 8
         ) {
           this.spawnDustPuff(
             this.chaseState.characterX,
@@ -690,9 +690,10 @@ export class StartScreenScene extends Phaser.Scene {
       window.removeEventListener('orientationchange', this.resizeHandler);
       this.resizeHandler = null;
     }
-    if (this.scale && (this.scale.width !== CANVAS_WIDTH || this.scale.height !== CANVAS_HEIGHT)) {
-      this.scale.resize(CANVAS_WIDTH, CANVAS_HEIGHT);
+    if (this.logoOverlayEl && this.logoOverlayEl.parentNode) {
+      this.logoOverlayEl.parentNode.removeChild(this.logoOverlayEl);
     }
+    this.logoOverlayEl = null;
     if (this.overlayEl && this.overlayEl.parentNode) {
       this.overlayEl.parentNode.removeChild(this.overlayEl);
     }

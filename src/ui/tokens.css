@@ -1378,6 +1378,12 @@ body.mp-start-screen-active #app {
   padding: 0;
 }
 
+body.mp-start-screen-active #game-container {
+  position: relative;
+  z-index: 10;
+  background-color: transparent !important;
+}
+
 /* Tela de Start no modo retrato: logo no topo, corrida logo abaixo e rodapé embaixo */
 html.mp-portrait-handheld.mp-start-screen-active #game-container {
   margin-top: clamp(160px, 34vh, 270px);
