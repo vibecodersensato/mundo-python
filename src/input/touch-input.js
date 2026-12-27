@@ -78,6 +78,7 @@ export class TouchInput {
 
     this.onWindowBlur = () => this.releaseAll();
     this.onViewportSync = () => {
+      this.releaseAll();
       if (isTouchCapableDevice() && !this.visible) {
         this.setVisible(true);
       }

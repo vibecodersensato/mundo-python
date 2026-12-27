@@ -65,13 +65,16 @@ export class ViewportLayoutController {
     this.refreshScale = refreshScale;
     this.onChange = onChange;
     this.isPortraitHandheld = null;
+    this.delayedTimers = [];
 
     this.sync = () => {
       if (!this.win) {
         return false;
       }
-      const width = Number(this.win.innerWidth || 0);
-      const height = Number(this.win.innerHeight || 0);
+      const vvWidth = Number(this.win.visualViewport?.width || 0);
+      const vvHeight = Number(this.win.visualViewport?.height || 0);
+      const width = vvWidth > 0 ? vvWidth : Number(this.win.innerWidth || 0);
+      const height = vvHeight > 0 ? vvHeight : Number(this.win.innerHeight || 0);
       const next = isPortraitHandheldViewport({
         width,
         height,
@@ -96,9 +99,19 @@ export class ViewportLayoutController {
       return next;
     };
 
+    this.scheduleSync = () => {
+      this.sync();
+      this.clearDelayedTimers();
+      if (typeof setTimeout === 'function') {
+        // iOS Safari atualiza innerWidth/innerHeight e layout fixed 100–350 ms após orientationchange
+        this.delayedTimers.push(setTimeout(() => this.sync(), 120));
+        this.delayedTimers.push(setTimeout(() => this.sync(), 350));
+      }
+    };
+
     if (this.win && typeof this.win.addEventListener === 'function') {
       this.win.addEventListener('resize', this.sync);
-      this.win.addEventListener('orientationchange', this.sync);
+      this.win.addEventListener('orientationchange', this.scheduleSync);
       if (this.win.visualViewport && typeof this.win.visualViewport.addEventListener === 'function') {
         this.win.visualViewport.addEventListener('resize', this.sync);
       }
@@ -106,10 +119,18 @@ export class ViewportLayoutController {
     }
   }
 
+  clearDelayedTimers() {
+    for (const timer of this.delayedTimers) {
+      clearTimeout(timer);
+    }
+    this.delayedTimers = [];
+  }
+
   destroy() {
+    this.clearDelayedTimers();
     if (this.win && typeof this.win.removeEventListener === 'function') {
       this.win.removeEventListener('resize', this.sync);
-      this.win.removeEventListener('orientationchange', this.sync);
+      this.win.removeEventListener('orientationchange', this.scheduleSync);
       if (
         this.win.visualViewport &&
         typeof this.win.visualViewport.removeEventListener === 'function'
