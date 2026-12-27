@@ -7,8 +7,20 @@ export const DEFAULT_SFX_COOLDOWN_MS = 35;
 
 export const SOUND_TRACKS = Object.freeze({
   abertura: 'assets/audio/abertura.mp3',
-  'fase0-casa': 'assets/audio/fase0-casa.mp3'
+  'fase0-casa': 'assets/audio/fase0-casa.mp3',
+  mapa: 'assets/audio/mapa.mp3',
+  'fase1-1': 'assets/audio/fase1-1.mp3',
+  'fase1-2': 'assets/audio/fase1-2.mp3'
 });
+
+export const STAGE_MUSIC_TRACKS = Object.freeze({
+  '1-1': 'fase1-1',
+  '1-2': 'fase1-2'
+});
+
+export function getTrackIdForStage(stageId) {
+  return STAGE_MUSIC_TRACKS[stageId] || null;
+}
 
 export const SOUND_EFFECTS = Object.freeze({
   'guanabara-queda': 'assets/audio/guanabara-queda.mp3'
