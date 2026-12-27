@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { RetroAudio } from '../audio/retro-audio.js';
+import { getSoundEngine, getTrackIdForStage } from '../audio/sound-engine.js';
 import { InputManager } from '../input/input-manager.js';
 import {
   diffLoadedChunks,
@@ -350,6 +351,10 @@ export class TestStageScene extends Phaser.Scene {
       musicVolume: this.prefs.volumeMusica,
       sfxVolume: this.prefs.volumeEfeitos
     });
+    this.stageMusicTrackId = getTrackIdForStage(this.stageId);
+    if (this.stageMusicTrackId) {
+      getSoundEngine().playMusic(this.stageMusicTrackId, { loop: true, fadeInMs: 350 });
+    }
     this.creditsOverlay = new CreditsOverlay({
       onClose: () => this.syncPauseUi(),
       getDevMode: () => Boolean(this.globalPlayerState?.devMode),
@@ -3632,6 +3637,9 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.creditsOverlay) {
       this.creditsOverlay.destroy();
+    }
+    if (this.stageMusicTrackId && getSoundEngine().currentTrackId === this.stageMusicTrackId) {
+      getSoundEngine().stopMusic({ fadeOutMs: 250 });
     }
     if (this.retroAudio) {
       this.retroAudio.destroy();

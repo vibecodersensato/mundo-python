@@ -1,12 +1,17 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RetroAudio } from '../src/audio/retro-audio.js';
 import {
   getSoundEngine,
+  getTrackIdForStage,
   resetSoundEngine,
   SOUND_EFFECTS,
   SOUND_TRACKS,
   SoundEngine
 } from '../src/audio/sound-engine.js';
+import { ASSET_BUNDLES } from '../src/logic/asset-bundles.js';
 
 function createFakeAudio(src = '') {
   const audio = {
@@ -223,5 +228,40 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     // Destruir RetroAudio de uma cena não derruba a engine compartilhada
     retro.destroy();
     expect(a.destroyed).toBe(false);
+  });
+
+  it('integra trilha do Mapa dos mundos na WorldMapScene com volume ao vivo e fade-out', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const worldMapCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/world-map-scene.js'),
+      'utf8'
+    );
+    expect(worldMapCode).toContain("this.audio.playMusic('mapa', { loop: true, fadeInMs: 400 })");
+    expect(worldMapCode).toContain("this.audio.currentTrackId === 'mapa'");
+    expect(worldMapCode).toContain('this.audio?.setVolumes(');
+  });
+
+  it('mapeia e toca as trilhas das fases 1-1 e 1-2 na TestStageScene com fade-out ao sair', () => {
+    expect(getTrackIdForStage('1-1')).toBe('fase1-1');
+    expect(getTrackIdForStage('1-2')).toBe('fase1-2');
+    expect(getTrackIdForStage('9-9')).toBeNull();
+
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const stageCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/test-stage-scene.js'),
+      'utf8'
+    );
+    expect(stageCode).toContain('getTrackIdForStage(this.stageId)');
+    expect(stageCode).toContain('getSoundEngine().playMusic(this.stageMusicTrackId');
+    expect(stageCode).toContain('getSoundEngine().stopMusic({ fadeOutMs: 250 })');
+  });
+
+  it('registra mapa.mp3, fase1-1.mp3 e fase1-2.mp3 na SoundEngine e nos pacotes offline', () => {
+    expect(SOUND_TRACKS.mapa).toBe('assets/audio/mapa.mp3');
+    expect(SOUND_TRACKS['fase1-1']).toBe('assets/audio/fase1-1.mp3');
+    expect(SOUND_TRACKS['fase1-2']).toBe('assets/audio/fase1-2.mp3');
+    expect(ASSET_BUNDLES.critical.cacheOnlyUrls).toContain('assets/audio/mapa.mp3');
+    expect(ASSET_BUNDLES['world-1'].cacheOnlyUrls).toContain('assets/audio/fase1-1.mp3');
+    expect(ASSET_BUNDLES['world-1'].cacheOnlyUrls).toContain('assets/audio/fase1-2.mp3');
   });
 });
