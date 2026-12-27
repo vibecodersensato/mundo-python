@@ -4,6 +4,21 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.8.0] - 2026-12-27
+
+### Adicionado
+
+- **Controles de toque ergonômicos:** agora é possível arrastar o polegar entre `◀` e `▶` sem levantar o dedo (sem zona morta no vão entre as setas), deslizar de **Correr (`⚡`)** para **Pular (`▲`)** mantendo a corrida ativa durante o salto e aproveitar áreas de toque invisíveis ampliadas (`+10 px`) ao redor de cada botão virtual.
+
+### Alterado
+
+- **Tela de Start com logo em segundo plano:** a logo do título agora fica atrás da camada de animação do professor e dos inimigos em todo tipo de tela, e a chamada de abertura em telas de toque foi ajustada para **"Toque na tela para continuar"**.
+
+### Corrigido
+
+- Corrigida a distorção dos personagens na Tela de Start em celulares deitados (paisagem), mantendo a proporção `320×180` pura.
+- Corrigido o comportamento dos controles de toque no Safari do iPhone (iOS) após girar a tela de retrato para paisagem e voltar para retrato, com re-sincronização após o reflow do navegador, limpeza de ponteiros ativos e camada GPU dedicada.
+
 ## [1.7.0] - 2026-12-26
 
 ### Adicionado

@@ -22,7 +22,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.7.0** (2026-12-26) — Experiência mobile global com suporte livre a retrato (layout portátil com tela no topo e controles na área escura inferior) e paisagem sem bloqueio de orientação, botões de toque padrão **Grande** / altura **Média** com nova opção **Gigante**, HUD 8-bits unificada com botão de pausa único integrado, menus empilhados em coluna única, tela de Créditos e Licenças responsiva, setas proporcionais no Mapa dos mundos e Tela de Start refinada para retrato e paisagem.
+**v1.8.0** (2026-12-27) — Controles de toque ergonômicos (arrastar entre `◀` e `▶`, deslizar de Correr para Pular mantendo a corrida ligada e área de toque invisível ampliada), correção de rotação `retrato → paisagem → retrato` no Safari do iPhone, Tela de Start com proporção pura e logo em segundo plano, além de toda a experiência mobile global da `v1.7.0` (retrato/paisagem livres, HUD 8-bits unificada com botão de pausa integrado e menus responsivos).
 
 ## O que já funciona
 
