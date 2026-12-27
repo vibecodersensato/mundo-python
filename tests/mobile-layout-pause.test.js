@@ -14,7 +14,10 @@ import {
   PAUSE_BUTTON_ID,
   PauseButton
 } from '../src/ui/pause-button.js';
-import { resolveDpadSlideAction } from '../src/input/touch-input.js';
+import {
+  resolveActionSlideState,
+  resolveDpadSlideAction
+} from '../src/input/touch-input.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname, '..');
@@ -296,5 +299,17 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
     expect(resolveDpadSlideAction({ clientX: 95, leftRect, rightRect })).toBe('right');
     expect(resolveDpadSlideAction({ clientX: 150, leftRect, rightRect })).toBe('right');
     expect(resolveDpadSlideAction({ clientX: Number.NaN, leftRect, rightRect })).toBe(null);
+  });
+
+  it('resolveActionSlideState permite deslizar de Correr para Pular mantendo a corrida ativa', () => {
+    const runRect = { left: 200, right: 274 };
+    const jumpRect = { left: 282, right: 356 };
+
+    // Midpoint = 278
+    expect(resolveActionSlideState({ current: 'run', clientX: 250, runRect, jumpRect })).toBe('run');
+    expect(resolveActionSlideState({ current: 'run', clientX: 280, runRect, jumpRect })).toBe('run+jump');
+    expect(resolveActionSlideState({ current: 'run+jump', clientX: 310, runRect, jumpRect })).toBe('run+jump');
+    expect(resolveActionSlideState({ current: 'run+jump', clientX: 240, runRect, jumpRect })).toBe('run');
+    expect(resolveActionSlideState({ current: 'jump', clientX: 240, runRect, jumpRect })).toBe('jump');
   });
 });

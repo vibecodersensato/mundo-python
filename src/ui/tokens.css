@@ -486,6 +486,7 @@ html.mp-black-stage-active {
 }
 
 .button-touch-arcade {
+  position: relative;
   pointer-events: auto;
   touch-action: none;
   user-select: none;
@@ -499,6 +500,14 @@ html.mp-black-stage-active {
   color: var(--color-on-surface);
   font-family: var(--font-arcade);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+}
+
+/* Área de toque invisível ampliada (+10px em volta) sem alterar o visual do botão */
+.button-touch-arcade::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: inherit;
 }
 
 .button-touch-arcade--jump {

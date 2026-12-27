@@ -18,6 +18,22 @@ export function resolveDpadSlideAction({ clientX, leftRect, rightRect } = {}) {
   return clientX <= midX ? 'left' : 'right';
 }
 
+export function resolveActionSlideState({ current, clientX, runRect, jumpRect } = {}) {
+  if (
+    typeof clientX !== 'number' ||
+    !Number.isFinite(clientX) ||
+    !runRect ||
+    !jumpRect
+  ) {
+    return current;
+  }
+  if (current !== 'run' && current !== 'run+jump') {
+    return current;
+  }
+  const midX = (runRect.right + jumpRect.left) / 2;
+  return clientX >= midX ? 'run+jump' : 'run';
+}
+
 export class TouchInput {
   constructor({ tamanho = 'grande', posicao = 'media', onPause } = {}) {
     const existing = document.getElementById('touch-controls');
@@ -115,6 +131,27 @@ export class TouchInput {
           this.syncPressedClasses();
         }
       });
+    } else if (action === 'run') {
+      btn.addEventListener('pointermove', (event) => {
+        const current = this.activePointers.get(event.pointerId);
+        if (current !== 'run' && current !== 'run+jump') {
+          return;
+        }
+        event.preventDefault();
+        const nextState = resolveActionSlideState({
+          current,
+          clientX: event.clientX,
+          runRect: this.runBtn?.getBoundingClientRect?.(),
+          jumpRect: this.jumpBtn?.getBoundingClientRect?.()
+        });
+        if (nextState !== current) {
+          this.activePointers.set(event.pointerId, nextState);
+          if (nextState === 'run+jump') {
+            this.queuedJumpPress = true;
+          }
+          this.syncPressedClasses();
+        }
+      });
     }
 
     const release = (event) => {
@@ -139,6 +176,9 @@ export class TouchInput {
   isActionHeld(action) {
     for (const held of this.activePointers.values()) {
       if (held === action) {
+        return true;
+      }
+      if (held === 'run+jump' && (action === 'run' || action === 'jump')) {
         return true;
       }
     }
