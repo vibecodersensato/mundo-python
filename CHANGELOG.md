@@ -7,6 +7,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 ### Adicionado
 
 - **Trilha sonora 8-bits na Tela de Start e som de queda de abertura:** adicionada pré-tela rápida de entrada (`▶ JOGAR`) que libera o áudio automaticamente, trilha `abertura.mp3` otimizada em loop na Tela de Start (pausando ao trocar de aba e cortando imediatamente ao iniciar) e efeito sonoro `guanabara-queda.mp3` sincronizado com a queda do professor, com crédito registrado na tela de Créditos.
+- **Engine sonora unificada híbrida:** centralizado todo o áudio do jogo numa única engine (`SoundEngine`), combinando músicas em streaming leve (com continuidade entre cenas, fade, corte seco e pausa automática por foco) e efeitos sonoros em Web Audio API (`AudioBuffer` pré-decodificado com baixa latência, polifonia real, cooldown anti-estouro e fallback 8-bits), compartilhando um único `AudioContext` e o desbloqueio no modo silencioso em todo o jogo.
 
 ## [1.9.0] - 2026-12-27
 
