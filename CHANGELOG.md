@@ -7,6 +7,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 ### Adicionado
 
 - **Áudio em modo silencioso em dispositivos móveis:** músicas e efeitos sonoros agora tocam normalmente em celulares e tablets (incluindo Safari e PWA no iPhone/iPad) mesmo com a chave física lateral no modo silencioso, respeitando os volumes configurados no menu do jogo e pausando automaticamente ao trocar de aba ou bloquear a tela.
+- **Versão atual no menu de pausa:** adicionada uma linha discreta no rodapé da página principal do menu de pausa exibindo a versão atual do jogo (`Versão vX.Y.Z`), atualizada automaticamente a cada nova versão publicada.
 
 ### Corrigido
 

@@ -1149,6 +1149,19 @@ html.mp-portrait-handheld .mp-pause-button--inline {
   flex-shrink: 0;
 }
 
+.pause-menu__version {
+  margin: 4px 0 0;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: clamp(10px, 1.5vh, 11px);
+  line-height: 1.2;
+  color: var(--color-on-surface-variant);
+  opacity: 0.78;
+  letter-spacing: 0.02em;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .pause-submenu__panel {
   display: flex;
   flex-direction: column;
