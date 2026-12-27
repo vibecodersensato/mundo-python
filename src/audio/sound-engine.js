@@ -6,7 +6,8 @@ import {
 export const DEFAULT_SFX_COOLDOWN_MS = 35;
 
 export const SOUND_TRACKS = Object.freeze({
-  abertura: 'assets/audio/abertura.mp3'
+  abertura: 'assets/audio/abertura.mp3',
+  'fase0-casa': 'assets/audio/fase0-casa.mp3'
 });
 
 export const SOUND_EFFECTS = Object.freeze({

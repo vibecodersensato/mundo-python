@@ -135,7 +135,8 @@ export const ASSET_BUNDLES = Object.freeze({
     cacheOnlyUrls: Object.freeze([
       'assets/images/fase0/youtube/youtube-tela.webp',
       'assets/images/fase0/youtube/youtube-cenario.webp',
-      'assets/images/fase0/youtube/youtube-professor.webp'
+      'assets/images/fase0/youtube/youtube-professor.webp',
+      'assets/audio/fase0-casa.mp3'
     ])
   }),
 
