@@ -1081,6 +1081,10 @@ html.mp-portrait-handheld .mp-speech-bubble--bottom {
   flex: 0 0 auto;
 }
 
+body.mp-start-screen-active #app {
+  padding: 0;
+}
+
 /* Tela de Start no modo retrato: logo no topo, corrida logo abaixo e rodapé embaixo */
 html.mp-portrait-handheld.mp-start-screen-active #game-container {
   margin-top: clamp(160px, 34vh, 270px);

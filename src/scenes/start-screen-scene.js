@@ -136,22 +136,30 @@ export class StartScreenScene extends Phaser.Scene {
       this.actorScale = 1;
       return;
     }
-    const vw = Math.max(1, Number(window.innerWidth || CANVAS_WIDTH));
-    const vh = Math.max(1, Number(window.innerHeight || CANVAS_HEIGHT));
+    const container =
+      typeof document !== 'undefined' ? document.getElementById('game-container') : null;
+    const vw = Math.max(1, Number(container?.clientWidth || window.innerWidth || CANVAS_WIDTH));
+    const vh = Math.max(1, Number(container?.clientHeight || window.innerHeight || CANVAS_HEIGHT));
     const isPortrait = isPortraitHandheldViewport({
-      width: vw,
-      height: vh,
+      width: Number(window.innerWidth || vw),
+      height: Number(window.innerHeight || vh),
       isTouch: detectTouchCapability()
     });
     this.actorScale = isPortrait ? 1.55 : 1;
     this.stageWidth = isPortrait
       ? CANVAS_WIDTH
-      : Math.max(CANVAS_WIDTH, Math.min(560, Math.round(CANVAS_HEIGHT * (vw / vh))));
+      : Math.max(CANVAS_WIDTH, Math.min(900, Math.round(CANVAS_HEIGHT * (vw / vh))));
 
-    if (this.scale && (this.scale.width !== this.stageWidth || this.scale.height !== CANVAS_HEIGHT)) {
-      this.scale.resize(this.stageWidth, CANVAS_HEIGHT);
+    if (this.scale) {
+      if (this.scale.width !== this.stageWidth || this.scale.height !== CANVAS_HEIGHT) {
+        this.scale.resize(this.stageWidth, CANVAS_HEIGHT);
+      }
+      if (typeof this.scale.refresh === 'function') {
+        this.scale.refresh();
+      }
     }
     if (this.cameras?.main) {
+      this.cameras.main.setViewport(0, 0, this.stageWidth, CANVAS_HEIGHT);
       this.cameras.main.setBounds(0, 0, this.stageWidth, CANVAS_HEIGHT);
     }
     if (this.professorSprite && this.professorSprite.active) {
