@@ -144,12 +144,10 @@ describe('start-screen logic', () => {
       'utf8'
     );
     expect(preloadCode).toContain('▶ JOGAR');
-    expect(preloadCode).toContain("new Audio('assets/audio/abertura.mp3')");
-    expect(sceneCode).toContain("new Audio('assets/audio/abertura.mp3')");
-    expect(sceneCode).toContain('this.prefs?.volumeMusica');
-    expect(sceneCode).toContain('music.loop = true');
-    expect(sceneCode).toContain('visibilitychange');
-    expect(sceneCode).toContain('this.openingMusic.pause()');
+    expect(preloadCode).toContain("sound.playMusic('abertura', { loop: true })");
+    expect(sceneCode).toContain('getSoundEngine()');
+    expect(sceneCode).toContain('this.prefs.volumeMusica');
+    expect(sceneCode).toContain("this.audio.playMusic('abertura', { loop: true })");
   });
 
   it('corta a trilha de abertura ao iniciar e toca o efeito sonoro de queda do professor', () => {
@@ -158,12 +156,11 @@ describe('start-screen logic', () => {
       path.join(appRoot, 'src/scenes/start-screen-scene.js'),
       'utf8'
     );
-    expect(sceneCode).toContain("new Audio('assets/audio/guanabara-queda.mp3')");
-    const stopIdx = sceneCode.indexOf('this.stopOpeningMusic()');
-    const fallIdx = sceneCode.indexOf('this.playFallSfx()');
+    const stopIdx = sceneCode.indexOf('this.audio.stopMusic()');
+    const fallIdx = sceneCode.indexOf("this.audio.playSfx('guanabara-queda')");
     expect(stopIdx).toBeGreaterThan(-1);
     expect(fallIdx).toBeGreaterThan(stopIdx);
-    expect(sceneCode).toContain('this.prefs?.volumeEfeitos');
+    expect(sceneCode).toContain('this.prefs.volumeEfeitos');
   });
 
   it('pré-carrega abertura.mp3 e guanabara-queda.mp3 no pacote critical e credita a trilha sonora', () => {

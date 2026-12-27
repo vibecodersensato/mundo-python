@@ -1,0 +1,227 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RetroAudio } from '../src/audio/retro-audio.js';
+import {
+  getSoundEngine,
+  resetSoundEngine,
+  SOUND_EFFECTS,
+  SOUND_TRACKS,
+  SoundEngine
+} from '../src/audio/sound-engine.js';
+
+function createFakeAudio(src = '') {
+  const audio = {
+    src,
+    loop: false,
+    preload: '',
+    volume: 1,
+    currentTime: 0,
+    paused: true,
+    play: vi.fn(() => {
+      audio.paused = false;
+      return Promise.resolve();
+    }),
+    pause: vi.fn(() => {
+      audio.paused = true;
+    })
+  };
+  return audio;
+}
+
+function createFakeEnv() {
+  const winListeners = new Map();
+  const docListeners = new Map();
+  const createdBufferSources = [];
+  const createdOscillators = [];
+
+  class FakeAudioContext {
+    constructor() {
+      this.state = 'running';
+      this.currentTime = 0;
+      this.destination = { id: 'dest' };
+      this.resume = vi.fn(() => Promise.resolve());
+      this.close = vi.fn(() => Promise.resolve());
+      this.decodeAudioData = vi.fn(async () => ({ decoded: true }));
+      this.createGain = vi.fn(() => ({
+        gain: {
+          value: 1,
+          setValueAtTime: vi.fn(),
+          exponentialRampToValueAtTime: vi.fn()
+        },
+        connect: vi.fn()
+      }));
+      this.createBufferSource = vi.fn(() => {
+        const src = {
+          buffer: null,
+          connect: vi.fn(),
+          start: vi.fn()
+        };
+        createdBufferSources.push(src);
+        return src;
+      });
+      this.createOscillator = vi.fn(() => {
+        const osc = {
+          type: 'square',
+          frequency: {
+            setValueAtTime: vi.fn(),
+            exponentialRampToValueAtTime: vi.fn()
+          },
+          connect: vi.fn(),
+          start: vi.fn(),
+          stop: vi.fn()
+        };
+        createdOscillators.push(osc);
+        return osc;
+      });
+    }
+  }
+
+  const win = {
+    AudioContext: FakeAudioContext,
+    matchMedia: () => ({ matches: false }),
+    addEventListener: (ev, fn) => winListeners.set(ev, fn),
+    removeEventListener: (ev) => winListeners.delete(ev)
+  };
+  const doc = {
+    hidden: false,
+    addEventListener: (ev, fn) => docListeners.set(ev, fn),
+    removeEventListener: (ev) => docListeners.delete(ev)
+  };
+  const nav = {
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0)',
+    platform: 'Win32',
+    maxTouchPoints: 0,
+    audioSession: { type: 'ambient' }
+  };
+
+  return {
+    win,
+    doc,
+    nav,
+    winListeners,
+    docListeners,
+    createdBufferSources,
+    createdOscillators
+  };
+}
+
+describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
+  afterEach(() => {
+    resetSoundEngine();
+  });
+
+  it('gerencia BGM única com continuidade entre cenas, corte seco, volume ao vivo e pausa por foco', () => {
+    const { win, doc, nav, docListeners } = createFakeEnv();
+    const createdAudios = [];
+    const engine = new SoundEngine({
+      musicVolume: 0.5,
+      sfxVolume: 0.7,
+      tracks: { ...SOUND_TRACKS, mapa: 'assets/audio/mapa.mp3' },
+      win,
+      doc,
+      nav,
+      createAudio: (src) => {
+        const a = createFakeAudio(src);
+        createdAudios.push(a);
+        return a;
+      }
+    });
+
+    // Inicia abertura em loop
+    expect(engine.playMusic('abertura', { loop: true })).toBe(true);
+    expect(createdAudios).toHaveLength(1);
+    expect(createdAudios[0].src).toBe(SOUND_TRACKS.abertura);
+    expect(createdAudios[0].volume).toBe(0.5);
+    expect(createdAudios[0].paused).toBe(false);
+
+    // Continuidade: pedir a mesma faixa novamente não cria novo elemento nem reinicia
+    expect(engine.playMusic('abertura', { loop: true })).toBe(true);
+    expect(createdAudios).toHaveLength(1);
+
+    // Ajuste de volume ao vivo
+    engine.setVolumes({ musicVolume: 0.25 });
+    expect(createdAudios[0].volume).toBe(0.25);
+
+    // Pausa automática ao ocultar a aba e retomada ao voltar
+    doc.hidden = true;
+    docListeners.get('visibilitychange')();
+    expect(createdAudios[0].paused).toBe(true);
+
+    doc.hidden = false;
+    docListeners.get('visibilitychange')();
+    expect(createdAudios[0].paused).toBe(false);
+
+    // Corte seco imediato
+    engine.stopMusic();
+    expect(createdAudios[0].paused).toBe(true);
+    expect(createdAudios[0].currentTime).toBe(0);
+    expect(engine.currentTrackId).toBeNull();
+
+    engine.destroy();
+  });
+
+  it('reproduz SFX em MP3 via Web Audio AudioBuffer com polifonia, cooldown anti-estouro e fallback 8-bits', async () => {
+    const { win, doc, nav, createdBufferSources, createdOscillators } = createFakeEnv();
+    let clockMs = 1000;
+    const fakeFetch = vi.fn(async () => ({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(16)
+    }));
+
+    const engine = new SoundEngine({
+      musicVolume: 0.5,
+      sfxVolume: 0.8,
+      effects: SOUND_EFFECTS,
+      win,
+      doc,
+      nav,
+      fetchImpl: fakeFetch,
+      createAudio: (src) => createFakeAudio(src),
+      now: () => clockMs
+    });
+
+    await engine.preloadSfx(['guanabara-queda']);
+    expect(fakeFetch).toHaveBeenCalledWith(SOUND_EFFECTS['guanabara-queda']);
+
+    // Primeiro disparo usa AudioBuffer (Web Audio API)
+    expect(engine.playSfx('guanabara-queda')).toBe(true);
+    expect(createdBufferSources).toHaveLength(1);
+
+    // Dentro do cooldown (35 ms): bloqueado contra estouro
+    clockMs += 10;
+    expect(engine.playSfx('guanabara-queda')).toBe(false);
+    expect(createdBufferSources).toHaveLength(1);
+
+    // Após cooldown: toca segunda voz simultânea (polifonia real)
+    clockMs += 50;
+    expect(engine.playSfx('guanabara-queda')).toBe(true);
+    expect(createdBufferSources).toHaveLength(2);
+
+    // Efeito sem MP3 cai automaticamente no sintetizador 8-bits
+    expect(engine.playSfx('jump')).toBe(true);
+    expect(createdOscillators).toHaveLength(1);
+
+    // Mudo bloqueia qualquer SFX
+    engine.setMuted(true);
+    clockMs += 100;
+    expect(engine.playSfx('guanabara-queda')).toBe(false);
+
+    engine.destroy();
+  });
+
+  it('compartilha singleton global entre cenas e delega RetroAudio para a mesma SoundEngine', () => {
+    const a = getSoundEngine();
+    const b = getSoundEngine();
+    expect(a).toBe(b);
+
+    const retro = new RetroAudio({ musicVolume: 0.3, sfxVolume: 0.9 });
+    expect(a.musicVolume).toBe(0.3);
+    expect(a.sfxVolume).toBe(0.9);
+
+    retro.setMuted(true);
+    expect(a.muted).toBe(true);
+
+    // Destruir RetroAudio de uma cena não derruba a engine compartilhada
+    retro.destroy();
+    expect(a.destroyed).toBe(false);
+  });
+});
