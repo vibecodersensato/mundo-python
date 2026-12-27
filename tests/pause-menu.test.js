@@ -97,11 +97,11 @@ describe('pause-menu', () => {
       'Médio',
       'Alto'
     ]);
-    expect(MUSIC_VOLUME_PRESETS.find((p) => p.id === 'medium')?.value).toBe(0.35);
+    expect(MUSIC_VOLUME_PRESETS.find((p) => p.id === 'medium')?.value).toBe(0.6);
     expect(SFX_VOLUME_PRESETS.find((p) => p.id === 'high')?.value).toBe(1);
     expect(resolveAudioPresetId(0, 'music')).toBe('mute');
-    expect(resolveAudioPresetId(0.15, 'music')).toBe('low');
-    expect(resolveAudioPresetId(0.35, 'music')).toBe('medium');
+    expect(resolveAudioPresetId(0.25, 'music')).toBe('low');
+    expect(resolveAudioPresetId(0.6, 'music')).toBe('medium');
     expect(resolveAudioPresetId(1, 'music')).toBe('high');
     expect(resolveAudioPresetId(0, 'sfx')).toBe('mute');
     expect(resolveAudioPresetId(0.3, 'sfx')).toBe('low');
