@@ -1,15 +1,8 @@
 import { EMPTY_INPUT_SAMPLE } from '../logic/input-state.js';
+import { detectTouchCapability } from '../ui/viewport-layout.js';
 
 function isTouchCapableDevice() {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-  const hasCoarsePointer =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches;
-  const hasTouchPoints =
-    typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;
-  return Boolean(hasCoarsePointer || hasTouchPoints);
+  return detectTouchCapability();
 }
 
 export class TouchInput {
@@ -54,7 +47,14 @@ export class TouchInput {
     this.applyLayout({ tamanho, posicao });
 
     this.onWindowBlur = () => this.releaseAll();
+    this.onViewportSync = () => {
+      if (isTouchCapableDevice() && !this.visible) {
+        this.setVisible(true);
+      }
+    };
     window.addEventListener('blur', this.onWindowBlur);
+    window.addEventListener('resize', this.onViewportSync);
+    window.addEventListener('orientationchange', this.onViewportSync);
   }
 
   createButton(action, symbol, label) {
@@ -176,6 +176,8 @@ export class TouchInput {
 
   destroy() {
     window.removeEventListener('blur', this.onWindowBlur);
+    window.removeEventListener('resize', this.onViewportSync);
+    window.removeEventListener('orientationchange', this.onViewportSync);
     this.releaseAll();
     if (this.el) {
       this.el.remove();

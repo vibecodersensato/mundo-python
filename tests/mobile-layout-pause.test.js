@@ -3,6 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  detectTouchCapability,
+  isCompactMobileViewport,
   isPortraitHandheldViewport,
   PORTRAIT_HANDHELD_CLASS,
   ViewportLayoutController
@@ -121,6 +123,12 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
 
     const tokensCss = fs.readFileSync(path.join(APP_ROOT, 'src/ui/tokens.css'), 'utf8');
     expect(tokensCss).toContain('.touch-controls--gigante .button-touch-arcade');
+
+    // Emulação mobile / tela pequena detecta suporte a toque mesmo antes do primeiro toque
+    expect(detectTouchCapability({ ontouchstart: null, matchMedia: () => ({ matches: false }) }, { maxTouchPoints: 0 })).toBe(true);
+    expect(isCompactMobileViewport({ innerWidth: 390, matchMedia: () => ({ matches: false }) }, { maxTouchPoints: 0 })).toBe(true);
+    expect(isCompactMobileViewport({ innerWidth: 1280, matchMedia: () => ({ matches: false }) }, { maxTouchPoints: 0 })).toBe(false);
+    expect(pauseOverlayCode).toContain('isCompactMobileViewport()');
   });
 
   it('nenhuma cena bloqueia ou pausa por orientação retrato e manifesto usa orientation any', () => {

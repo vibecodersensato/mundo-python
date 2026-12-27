@@ -11,9 +11,27 @@ export function detectTouchCapability(
   const hasCoarse =
     Boolean(win) &&
     typeof win.matchMedia === 'function' &&
-    Boolean(win.matchMedia('(pointer: coarse)').matches);
+    Boolean(
+      win.matchMedia('(pointer: coarse)').matches ||
+        win.matchMedia('(any-pointer: coarse)').matches
+    );
   const hasTouch = Boolean(nav) && Number(nav.maxTouchPoints || 0) > 0;
-  return Boolean(hasCoarse || hasTouch);
+  const hasTouchStart = Boolean(win) && 'ontouchstart' in win;
+  return Boolean(hasCoarse || hasTouch || hasTouchStart);
+}
+
+export function isCompactMobileViewport(
+  win = typeof window !== 'undefined' ? window : null,
+  nav = typeof navigator !== 'undefined' ? navigator : null
+) {
+  if (detectTouchCapability(win, nav)) {
+    return true;
+  }
+  if (!win) {
+    return false;
+  }
+  const width = Number(win.innerWidth || 0);
+  return Number.isFinite(width) && width > 0 && width <= PORTRAIT_MAX_WIDTH;
 }
 
 export function isPortraitHandheldViewport({ width, height, isTouch = false } = {}) {

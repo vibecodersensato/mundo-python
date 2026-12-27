@@ -10,6 +10,7 @@ import {
   SUBMENU_TITLES
 } from '../logic/pause-menu.js';
 import { getActiveBundleManager } from '../objects/bundle-loader.js';
+import { isCompactMobileViewport } from './viewport-layout.js';
 
 const REASON_COPY = Object.freeze({
   manual: {
@@ -821,7 +822,7 @@ export class PauseOverlay {
       ? 'Reduzir efeitos: Ligado'
       : 'Reduzir efeitos: Desligado';
 
-    const isTouch = controlMode === 'touch';
+    const isTouch = controlMode === 'touch' || isCompactMobileViewport();
     this.touchControlsSection.hidden = !isTouch;
     if (this.nonTouchControlsCard) {
       this.nonTouchControlsCard.hidden = isTouch;
