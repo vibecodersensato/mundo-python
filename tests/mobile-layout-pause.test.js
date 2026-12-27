@@ -162,6 +162,15 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
     expect(tokensCss).toContain(
       `html.${PORTRAIT_HANDHELD_CLASS}[data-touch-pos='baixa'] .under-construction-banner`
     );
+    expect(tokensCss).toContain(`html.${PORTRAIT_HANDHELD_CLASS} #world-map-hud`);
+    expect(tokensCss).toContain(`html.${PORTRAIT_HANDHELD_CLASS} #world-map-stage`);
+    expect(tokensCss).toContain(`html.${PORTRAIT_HANDHELD_CLASS} .mp-youtube-overlay`);
+
+    const worldMapCode = fs.readFileSync(
+      path.join(APP_ROOT, 'src/scenes/world-map-scene.js'),
+      'utf8'
+    );
+    expect(worldMapCode).toContain('new TouchInput(');
   });
 
   it('reage à mudança entre retrato e paisagem atualizando classe e chamando scale.refresh sem reiniciar cena', () => {

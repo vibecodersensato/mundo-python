@@ -642,6 +642,33 @@ html.mp-portrait-handheld[data-touch-pos='baixa'] .under-construction-scoreboard
   bottom: auto;
 }
 
+/* Mapa dos mundos e zoom no computador (Fase 0) alinhados ao topo no modo retrato */
+html.mp-portrait-handheld #world-map-hud {
+  align-items: flex-start !important;
+  padding-top: env(safe-area-inset-top);
+}
+
+html.mp-portrait-handheld #world-map-stage {
+  width: 100% !important;
+  height: min(56.25vw, 56vh) !important;
+}
+
+html.mp-portrait-handheld .world-map-legacy-arrow {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html.mp-portrait-handheld .mp-youtube-overlay {
+  align-items: flex-start !important;
+  padding: max(8px, env(safe-area-inset-top)) 0 0 !important;
+}
+
+html.mp-portrait-handheld .mp-youtube-overlay__stage {
+  width: 100% !important;
+  max-height: 58vh !important;
+  border-radius: 0 !important;
+}
+
 /* Botão de pausa único e padronizado em 8 bits (canto superior direito) */
 .mp-pause-button {
   position: fixed;

@@ -28,6 +28,7 @@ import {
 } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { PauseButton } from '../ui/pause-button.js';
+import { TouchInput } from '../input/touch-input.js';
 import {
   computePolylineLength,
   getNextUnlockedNodeIndex,
@@ -314,6 +315,10 @@ export class WorldMapScene extends Phaser.Scene {
       },
       onChangeTouchLayout: (partial) => {
         this.prefs = savePrefs(storage, partial).prefs;
+        this.touchInput?.applyLayout({
+          tamanho: this.prefs.toqueTamanho,
+          posicao: this.prefs.toquePosicao
+        });
         this.syncPauseMenuUi();
       },
       onChangeVolumes: (partial) => {
@@ -402,7 +407,7 @@ export class WorldMapScene extends Phaser.Scene {
     hud.style.display = 'flex';
     hud.style.alignItems = 'center';
     hud.style.justifyContent = 'center';
-    hud.style.zIndex = '20';
+    hud.style.zIndex = '12';
     hud.style.overflow = 'hidden';
 
     // Palco travado em 16:9 exato (mesma proporção de mapa-mundo.jpeg)
@@ -664,7 +669,9 @@ export class WorldMapScene extends Phaser.Scene {
     };
 
     const leftBtn = makeArrowButton('←', 'Ir para o ponto anterior', -1);
+    leftBtn.className = 'world-map-legacy-arrow';
     const rightBtn = makeArrowButton('→', 'Ir para o próximo ponto', 1);
+    rightBtn.className = 'world-map-legacy-arrow';
 
     const actionBtn = document.createElement('button');
     actionBtn.type = 'button';
@@ -699,6 +706,17 @@ export class WorldMapScene extends Phaser.Scene {
     this.markerEl = marker;
     this.nodeLabelEl = badge;
     this.actionBtnEl = actionBtn;
+    this.touchSample = null;
+    this.touchInput = new TouchInput({
+      tamanho: this.prefs?.toqueTamanho || 'grande',
+      posicao: this.prefs?.toquePosicao || 'media'
+    });
+    if (this.touchInput.visible) {
+      leftBtn.style.visibility = 'hidden';
+      leftBtn.style.pointerEvents = 'none';
+      rightBtn.style.visibility = 'hidden';
+      rightBtn.style.pointerEvents = 'none';
+    }
   }
 
   refreshCompletedChecks() {
@@ -914,6 +932,11 @@ export class WorldMapScene extends Phaser.Scene {
   destroyOverlayHud() {
     this.clearTrailDots();
     this.destroyMenuOverlays();
+    if (this.touchInput) {
+      this.touchInput.destroy();
+      this.touchInput = null;
+    }
+    this.touchSample = null;
     if (this.pauseButton) {
       this.pauseButton.destroy();
       this.pauseButton = null;
@@ -1060,7 +1083,11 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   readDirectionInput() {
-    // 1. Botões de toque na tela
+    // 1. Controles globais de toque na tela
+    if (this.touchSample) {
+      if (this.touchSample.right && !this.touchSample.left) return 1;
+      if (this.touchSample.left && !this.touchSample.right) return -1;
+    }
     if (this.touchDir !== 0) {
       return this.touchDir;
     }
@@ -1104,6 +1131,9 @@ export class WorldMapScene extends Phaser.Scene {
   readActionJustPressed() {
     if (this.touchActionPressed) {
       this.touchActionPressed = false;
+      return true;
+    }
+    if (this.touchSample?.jumpJustPressed || this.touchSample?.fireJustPressed) {
       return true;
     }
 
@@ -1198,6 +1228,7 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   update(_time, delta) {
+    this.touchSample = this.touchInput ? this.touchInput.sample() : null;
     if (this.isTransitioning) {
       this.readActionJustPressed();
       this.readPauseJustPressed();
