@@ -121,6 +121,9 @@ export class TouchInput {
       `touch-controls--${tamanho}`,
       `touch-controls--${posicao}`
     );
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.touchPos = posicao;
+    }
   }
 
   setVisible(visible) {

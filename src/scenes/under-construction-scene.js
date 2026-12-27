@@ -365,12 +365,7 @@ export class UnderConstructionScene extends Phaser.Scene {
 
     const banner = document.createElement('div');
     banner.id = 'under-construction-banner';
-    banner.style.position = 'fixed';
-    banner.style.top = '8px';
-    banner.style.left = '50%';
-    banner.style.transform = 'translateX(-50%)';
-    banner.style.zIndex = '20';
-    banner.style.width = 'min(640px, calc(100vw - 120px))';
+    banner.className = 'under-construction-banner';
     banner.style.padding = '8px 16px';
     banner.style.background = 'rgba(18, 24, 38, 0.92)';
     banner.style.border = '2px solid #f6b94e';
@@ -418,11 +413,7 @@ export class UnderConstructionScene extends Phaser.Scene {
     // Painel de placar com identidade de obra + visor LCD do Tamagotchi, centralizado abaixo da luz da luminária
     const scoreboard = document.createElement('div');
     scoreboard.id = 'under-construction-scoreboard';
-    scoreboard.style.position = 'fixed';
-    scoreboard.style.bottom = 'clamp(8px, 1.8vh, 16px)';
-    scoreboard.style.left = '50%';
-    scoreboard.style.transform = 'translateX(-50%)';
-    scoreboard.style.zIndex = '20';
+    scoreboard.className = 'under-construction-scoreboard';
     scoreboard.style.display = 'flex';
     scoreboard.style.flexDirection = 'column';
     scoreboard.style.alignItems = 'center';

@@ -158,6 +158,10 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
     const tokensCss = fs.readFileSync(path.join(APP_ROOT, 'src/ui/tokens.css'), 'utf8');
     expect(tokensCss).toContain(`html.${PORTRAIT_HANDHELD_CLASS} #game-container`);
     expect(tokensCss).toContain(`html.${PORTRAIT_HANDHELD_CLASS} .touch-controls`);
+    expect(tokensCss).toContain(`html.${PORTRAIT_HANDHELD_CLASS} .under-construction-banner`);
+    expect(tokensCss).toContain(
+      `html.${PORTRAIT_HANDHELD_CLASS}[data-touch-pos='baixa'] .under-construction-banner`
+    );
   });
 
   it('reage à mudança entre retrato e paisagem atualizando classe e chamando scale.refresh sem reiniciar cena', () => {

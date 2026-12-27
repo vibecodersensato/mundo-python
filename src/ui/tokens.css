@@ -597,6 +597,51 @@ html.mp-portrait-handheld .touch-controls--gigante .button-touch-arcade {
   height: clamp(74px, 20vw, 88px);
 }
 
+/* Canteiro de Obras: banner do repositório e placar adaptados ao retrato conforme posição dos controles */
+.under-construction-banner {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(640px, calc(100vw - 120px));
+}
+
+.under-construction-scoreboard {
+  position: fixed;
+  bottom: clamp(8px, 1.8vh, 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+}
+
+html.mp-portrait-handheld .under-construction-banner {
+  width: calc(100vw - 24px);
+  max-width: 460px;
+  top: auto;
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+html.mp-portrait-handheld[data-touch-pos='baixa'] .under-construction-banner {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 12px);
+  bottom: auto;
+}
+
+html.mp-portrait-handheld .under-construction-scoreboard {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 10px);
+  bottom: auto;
+}
+
+html.mp-portrait-handheld[data-touch-pos='alta'] .under-construction-scoreboard {
+  top: auto;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 126px);
+}
+
+html.mp-portrait-handheld[data-touch-pos='baixa'] .under-construction-scoreboard {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 132px);
+  bottom: auto;
+}
+
 /* Botão de pausa único e padronizado em 8 bits (canto superior direito) */
 .mp-pause-button {
   position: fixed;
