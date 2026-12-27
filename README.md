@@ -10,6 +10,10 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
   <img src="screenshots/tela-inicial.png" alt="Tela inicial do Mundo Python, o jogo do professor Guanabara" width="760">
 </p>
 
+<p align="center">
+  🎮 <strong>Jogue agora no navegador:</strong> <a href="https://vibecodersensato.github.io/mundo-python/">Mundo Python — O Jogo do Professor Guanabara</a>
+</p>
+
 ## Para quem é
 
 - **Aluno do Curso em Vídeo:** descansar em pausas curtas entre uma aula e outra sem se afastar do universo e do humor do curso.
