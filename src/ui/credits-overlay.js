@@ -30,53 +30,47 @@ export class CreditsOverlay {
     this.backdrop.hidden = true;
 
     this.dialog = document.createElement('section');
-    this.dialog.className = 'modal-dialog';
-    this.dialog.style.position = 'relative';
+    this.dialog.className = 'modal-dialog credits-dialog';
     this.dialog.setAttribute('role', 'dialog');
     this.dialog.setAttribute('aria-modal', 'true');
     this.dialog.setAttribute('aria-labelledby', 'credits-title');
 
     const titleEl = document.createElement('h2');
     titleEl.id = 'credits-title';
-    titleEl.className = 'modal-dialog__title';
+    titleEl.className = 'modal-dialog__title credits-dialog__title';
     titleEl.textContent = 'Créditos e licenças';
 
+    const body = document.createElement('div');
+    body.className = 'credits-dialog__body';
+
     const list = document.createElement('ul');
-    list.style.listStyle = 'none';
-    list.style.padding = '0';
-    list.style.margin = '12px 0';
-    list.style.display = 'flex';
-    list.style.flexDirection = 'column';
-    list.style.gap = '8px';
+    list.className = 'credits-dialog__list';
 
     for (const entry of CREDITS_ENTRIES) {
       const li = document.createElement('li');
-      li.style.fontSize = 'var(--text-body-md)';
+      li.className = 'credits-dialog__item';
       const strong = document.createElement('strong');
-      strong.style.display = 'block';
-      strong.style.color = 'var(--color-primary)';
+      strong.className = 'credits-dialog__item-title';
       strong.textContent = entry.item;
       const meta = document.createElement('span');
-      meta.style.color = 'var(--color-on-surface-variant)';
+      meta.className = 'credits-dialog__item-meta';
       meta.textContent = `${entry.author} — ${entry.license}`;
       li.append(strong, meta);
       list.appendChild(li);
     }
 
     const disclaimer = document.createElement('p');
-    disclaimer.className = 'modal-dialog__message';
-    disclaimer.style.fontSize = 'var(--text-body-md)';
-    disclaimer.style.borderTop = '2px solid var(--color-outline-variant)';
-    disclaimer.style.paddingTop = '10px';
+    disclaimer.className = 'modal-dialog__message credits-dialog__disclaimer';
     disclaimer.textContent = PSF_DISCLAIMER;
 
-    const actions = document.createElement('div');
-    actions.className = 'modal-dialog__actions';
-    actions.style.paddingRight = '52px';
+    body.append(list, disclaimer);
+
+    const footer = document.createElement('div');
+    footer.className = 'credits-dialog__footer';
 
     this.closeBtn = document.createElement('button');
     this.closeBtn.type = 'button';
-    this.closeBtn.className = 'button-primary';
+    this.closeBtn.className = 'button-primary credits-dialog__close';
     this.closeBtn.textContent = 'Fechar';
     this.closeBtn.addEventListener('click', () => {
       this.hide();
@@ -88,7 +82,7 @@ export class CreditsOverlay {
     this.devModeBtn = document.createElement('button');
     this.devModeBtn.type = 'button';
     this.devModeBtn.id = 'credits-dev-mode-btn';
-    this.devModeBtn.className = 'modal-dialog__lock-btn';
+    this.devModeBtn.className = 'modal-dialog__lock-btn credits-dialog__lock-btn';
     this.devModeBtn.addEventListener('click', () => {
       if (this.onToggleDevMode) {
         const next = this.onToggleDevMode();
@@ -100,8 +94,8 @@ export class CreditsOverlay {
 
     this.syncDevMode(Boolean(this.getDevMode()));
 
-    actions.appendChild(this.closeBtn);
-    this.dialog.append(titleEl, list, disclaimer, actions, this.devModeBtn);
+    footer.append(this.closeBtn, this.devModeBtn);
+    this.dialog.append(titleEl, body, footer);
     this.backdrop.appendChild(this.dialog);
 
     const root = document.getElementById('app') || document.body;
