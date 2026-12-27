@@ -166,6 +166,7 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
     expect(tokensCss).toContain(`html.${PORTRAIT_HANDHELD_CLASS} #world-map-stage`);
     expect(tokensCss).toContain(`html.${PORTRAIT_HANDHELD_CLASS} .mp-youtube-overlay`);
     expect(tokensCss).toContain(`html.${PORTRAIT_HANDHELD_CLASS} .mp-speech-bubble--bottom`);
+    expect(tokensCss).not.toContain('grid-template-columns: repeat(2');
 
     const worldMapCode = fs.readFileSync(
       path.join(APP_ROOT, 'src/scenes/world-map-scene.js'),

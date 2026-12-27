@@ -960,9 +960,10 @@ html.mp-portrait-handheld .mp-speech-bubble--bottom {
 
 @media (max-height: 480px) {
   .pause-dialog {
-    width: min(520px, calc(100vw - 20px));
+    width: min(400px, calc(100vw - 24px));
     padding: 10px 14px;
-    gap: 6px;
+    gap: 5px;
+    overflow-y: auto;
   }
 
   .pause-dialog__subtitle {
@@ -970,23 +971,19 @@ html.mp-portrait-handheld .mp-speech-bubble--bottom {
   }
 
   .pause-menu__list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .pause-menu__btn--primary {
-    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
   }
 
   .pause-menu__btn {
-    min-height: 34px;
-    padding: 6px 10px;
+    min-height: 30px;
+    padding: 5px 10px;
     font-size: 9px;
   }
 
   .pause-submenu__panel {
-    gap: 6px;
+    gap: 5px;
   }
 
   .pause-submenu__group {
