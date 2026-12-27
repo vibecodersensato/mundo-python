@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getSoundEngine } from '../audio/sound-engine.js';
 import { MAX_HP } from '../logic/combat.js';
 import {
   addRevealedTrail,
@@ -156,6 +157,12 @@ export class WorldMapScene extends Phaser.Scene {
 
     const storage = typeof window !== 'undefined' ? window.localStorage : null;
     this.prefs = loadPrefs(storage);
+    this.audio = getSoundEngine();
+    this.audio.setVolumes({
+      musicVolume: this.prefs.volumeMusica,
+      sfxVolume: this.prefs.volumeEfeitos
+    });
+    this.audio.playMusic('mapa', { loop: true, fadeInMs: 400 });
     this.saveState = loadSave(storage).save;
     this.globalPlayerState = loadGlobalPlayerState(storage);
 
@@ -222,8 +229,14 @@ export class WorldMapScene extends Phaser.Scene {
       startAfterOpen();
     }
 
-    this.events.once('shutdown', () => this.destroyOverlayHud());
-    this.events.once('destroy', () => this.destroyOverlayHud());
+    const stopMapAndCleanup = () => {
+      if (this.audio && this.audio.currentTrackId === 'mapa') {
+        this.audio.stopMusic({ fadeOutMs: 250 });
+      }
+      this.destroyOverlayHud();
+    };
+    this.events.once('shutdown', stopMapAndCleanup);
+    this.events.once('destroy', stopMapAndCleanup);
   }
 
   setupKeyboard() {
@@ -322,6 +335,10 @@ export class WorldMapScene extends Phaser.Scene {
       },
       onChangeVolumes: (partial) => {
         this.prefs = savePrefs(storage, partial).prefs;
+        this.audio?.setVolumes({
+          musicVolume: this.prefs.volumeMusica,
+          sfxVolume: this.prefs.volumeEfeitos
+        });
         this.syncPauseMenuUi();
       },
       onOpenMap: () => this.closePauseMenu(),

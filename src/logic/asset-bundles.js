@@ -118,7 +118,7 @@ export const ASSET_BUNDLES = Object.freeze({
       { type: 'audio', key: 'bgm-abertura', path: 'assets/audio/abertura.mp3' },
       { type: 'audio', key: 'sfx-guanabara-queda', path: 'assets/audio/guanabara-queda.mp3' }
     ]),
-    cacheOnlyUrls: Object.freeze(['assets/favicon.png'])
+    cacheOnlyUrls: Object.freeze(['assets/favicon.png', 'assets/audio/mapa.mp3'])
   }),
 
   'room-zero': Object.freeze({
@@ -179,7 +179,10 @@ export const ASSET_BUNDLES = Object.freeze({
       { type: 'json', key: 'fase-teste-raw', path: 'assets/maps/fase-teste.json' },
       { type: 'tilemapTiledJSON', key: 'fase-teste', path: 'assets/maps/fase-teste.json' }
     ]),
-    cacheOnlyUrls: Object.freeze([])
+    cacheOnlyUrls: Object.freeze([
+      'assets/audio/fase1-1.mp3',
+      'assets/audio/fase1-2.mp3'
+    ])
   }),
 
   'world-2': Object.freeze({
