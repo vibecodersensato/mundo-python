@@ -17,6 +17,10 @@ import {
   playIrisClose,
   playIrisOpen
 } from '../ui/iris-transition.js';
+import {
+  detectTouchCapability,
+  isPortraitHandheldViewport
+} from '../ui/viewport-layout.js';
 
 const CANVAS_WIDTH = 320;
 const CANVAS_HEIGHT = 180;
@@ -43,7 +47,10 @@ export class StartScreenScene extends Phaser.Scene {
     this.promptEl = null;
     this.keydownHandler = null;
     this.pointerHandler = null;
+    this.resizeHandler = null;
     this.prevPadConfirm = false;
+    this.stageWidth = CANVAS_WIDTH;
+    this.actorScale = 1;
   }
 
   create() {
@@ -66,17 +73,23 @@ export class StartScreenScene extends Phaser.Scene {
     });
 
     this.cameras.main.setBackgroundColor('#000000');
-    this.cameras.main.setBounds(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     this.cameras.main.setScroll(0, 0);
     if (typeof document !== 'undefined') {
       document.documentElement.classList.add('mp-start-screen-active');
       document.body.classList.add('mp-start-screen-active');
     }
 
-    this.chaseState = createChaseSequenceState({ width: CANVAS_WIDTH });
+    this.syncStageDimensions();
+    this.chaseState = createChaseSequenceState({ width: this.stageWidth });
     this.createRunners();
     this.createOverlay();
     this.bindInputs();
+
+    if (typeof window !== 'undefined') {
+      this.resizeHandler = () => this.syncStageDimensions();
+      window.addEventListener('resize', this.resizeHandler);
+      window.addEventListener('orientationchange', this.resizeHandler);
+    }
 
     this.events.once('shutdown', () => this.cleanup());
     this.events.once('destroy', () => this.cleanup());
@@ -117,10 +130,43 @@ export class StartScreenScene extends Phaser.Scene {
     }
   }
 
+  syncStageDimensions() {
+    if (typeof window === 'undefined') {
+      this.stageWidth = CANVAS_WIDTH;
+      this.actorScale = 1;
+      return;
+    }
+    const vw = Math.max(1, Number(window.innerWidth || CANVAS_WIDTH));
+    const vh = Math.max(1, Number(window.innerHeight || CANVAS_HEIGHT));
+    const isPortrait = isPortraitHandheldViewport({
+      width: vw,
+      height: vh,
+      isTouch: detectTouchCapability()
+    });
+    this.actorScale = isPortrait ? 1.55 : 1;
+    this.stageWidth = isPortrait
+      ? CANVAS_WIDTH
+      : Math.max(CANVAS_WIDTH, Math.min(560, Math.round(CANVAS_HEIGHT * (vw / vh))));
+
+    if (this.scale && (this.scale.width !== this.stageWidth || this.scale.height !== CANVAS_HEIGHT)) {
+      this.scale.resize(this.stageWidth, CANVAS_HEIGHT);
+    }
+    if (this.cameras?.main) {
+      this.cameras.main.setBounds(0, 0, this.stageWidth, CANVAS_HEIGHT);
+    }
+    if (this.professorSprite && this.professorSprite.active) {
+      this.professorSprite.setScale(this.actorScale);
+    }
+    if (this.characterSprite && this.characterSprite.active) {
+      this.characterSprite.setScale(this.actorScale);
+    }
+  }
+
   createRunners() {
     this.professorSprite = this.add
       .sprite(this.chaseState.professorX, RUN_FLOOR_Y, 'professor', 6)
       .setOrigin(0.5, 1)
+      .setScale(this.actorScale)
       .setDepth(20);
 
     if (this.anims.exists('professor-run')) {
@@ -135,6 +181,7 @@ export class StartScreenScene extends Phaser.Scene {
         6
       )
       .setOrigin(0.5, 1)
+      .setScale(this.actorScale)
       .setDepth(24);
 
     this.applyRoundVisuals();
@@ -372,7 +419,7 @@ export class StartScreenScene extends Phaser.Scene {
     const plan = resolveTripStartPlan(
       this.chaseState.professorX,
       this.chaseState.direction,
-      { width: CANVAS_WIDTH }
+      { width: this.stageWidth }
     );
 
     const runFaceplant = () => {
@@ -388,7 +435,7 @@ export class StartScreenScene extends Phaser.Scene {
 
       const slideTargetX = Math.max(
         24,
-        Math.min(CANVAS_WIDTH - 24, this.professorSprite.x + plan.direction * 30)
+        Math.min(this.stageWidth - 24, this.professorSprite.x + plan.direction * 30)
       );
       this.tweens.add({
         targets: this.professorSprite,
@@ -508,8 +555,8 @@ export class StartScreenScene extends Phaser.Scene {
               // Pequeno amassadinho cômico no professor
               this.tweens.add({
                 targets: this.professorSprite,
-                scaleX: 1.14,
-                scaleY: 0.82,
+                scaleX: this.actorScale * 1.14,
+                scaleY: this.actorScale * 0.82,
                 duration: 75,
                 yoyo: true,
                 ease: 'Quad.easeOut'
@@ -549,7 +596,7 @@ export class StartScreenScene extends Phaser.Scene {
 
     if (!this.isTripping) {
       const stepResult = stepChaseActors(this.chaseState, dtSec, {
-        width: CANVAS_WIDTH,
+        width: this.stageWidth,
         comfortMode: Boolean(this.prefs?.confortoVisual)
       });
       this.chaseState = stepResult.state;
@@ -570,7 +617,7 @@ export class StartScreenScene extends Phaser.Scene {
         this.dustSpawnTimer = 0;
         if (
           this.chaseState.professorX > -8 &&
-          this.chaseState.professorX < CANVAS_WIDTH + 8
+          this.chaseState.professorX < this.stageWidth + 8
         ) {
           this.spawnDustPuff(
             this.chaseState.professorX,
@@ -580,7 +627,7 @@ export class StartScreenScene extends Phaser.Scene {
         }
         if (
           this.chaseState.characterX > -8 &&
-          this.chaseState.characterX < CANVAS_WIDTH + 8
+          this.chaseState.characterX < this.stageWidth + 8
         ) {
           this.spawnDustPuff(
             this.chaseState.characterX,
@@ -629,6 +676,14 @@ export class StartScreenScene extends Phaser.Scene {
     if (this.pointerHandler && typeof window !== 'undefined') {
       window.removeEventListener('pointerdown', this.pointerHandler);
       this.pointerHandler = null;
+    }
+    if (this.resizeHandler && typeof window !== 'undefined') {
+      window.removeEventListener('resize', this.resizeHandler);
+      window.removeEventListener('orientationchange', this.resizeHandler);
+      this.resizeHandler = null;
+    }
+    if (this.scale && (this.scale.width !== CANVAS_WIDTH || this.scale.height !== CANVAS_HEIGHT)) {
+      this.scale.resize(CANVAS_WIDTH, CANVAS_HEIGHT);
     }
     if (this.overlayEl && this.overlayEl.parentNode) {
       this.overlayEl.parentNode.removeChild(this.overlayEl);
