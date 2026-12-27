@@ -1,7 +1,6 @@
 export const PAUSE_REASONS = Object.freeze([
   'manual',
   'blur',
-  'portrait',
   'gamepad-disconnect'
 ]);
 
@@ -50,10 +49,7 @@ export function toggleManualPause(state) {
 }
 
 export function canResumeFromButton(state) {
-  if (!state) {
-    return false;
-  }
-  return !state.reasons.includes('portrait');
+  return Boolean(state);
 }
 
 export function resumeFromUser(state) {
@@ -62,7 +58,7 @@ export function resumeFromUser(state) {
   }
   return {
     ...state,
-    reasons: state.reasons.filter((item) => item === 'portrait'),
+    reasons: [],
     mutedByFocus: false
   };
 }
@@ -70,9 +66,6 @@ export function resumeFromUser(state) {
 export function getPrimaryPauseReason(state) {
   if (!isPaused(state)) {
     return null;
-  }
-  if (state.reasons.includes('portrait')) {
-    return 'portrait';
   }
   if (state.reasons.includes('gamepad-disconnect')) {
     return 'gamepad-disconnect';

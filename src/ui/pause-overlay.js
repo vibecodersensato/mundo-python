@@ -23,10 +23,6 @@ const REASON_COPY = Object.freeze({
   'gamepad-disconnect': {
     title: 'Joystick desconectado',
     message: 'Reconecte o controle ou retome usando teclado ou toque.'
-  },
-  portrait: {
-    title: 'Vire para a horizontal',
-    message: 'Gire o celular para o modo paisagem para continuar a partida.'
   }
 });
 

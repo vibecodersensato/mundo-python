@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './ui/tokens.css';
 import { FIXED_STEP_HZ, GRAVITY } from './logic/physics.js';
 import { registerServiceWorker } from './logic/pwa-register.js';
+import { ViewportLayoutController } from './ui/viewport-layout.js';
 import { BootScene } from './scenes/boot-scene.js';
 import { GameOverScene } from './scenes/game-over-scene.js';
 import { PreloadScene } from './scenes/preload-scene.js';
@@ -60,5 +61,12 @@ const config = {
 export const game = new Phaser.Game(config);
 
 if (typeof window !== 'undefined') {
+  new ViewportLayoutController({
+    refreshScale: () => {
+      if (game?.scale && typeof game.scale.refresh === 'function') {
+        game.scale.refresh();
+      }
+    }
+  });
   registerServiceWorker();
 }

@@ -10,14 +10,14 @@ const APP_ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(APP_ROOT, 'public');
 
 describe('pwa-manifest e service worker', () => {
-  it('manifesto PWA e service worker cobrem instalacao em paisagem e cache offline de ativos', () => {
+  it('manifesto PWA e service worker cobrem instalacao em qualquer orientacao e cache offline de ativos', () => {
     const manifestPath = path.join(PUBLIC_DIR, 'manifest.webmanifest');
     expect(fs.existsSync(manifestPath)).toBe(true);
 
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     expect(manifest.short_name).toBe('Mundo Python');
     expect(manifest.display).toBe('standalone');
-    expect(manifest.orientation).toBe('landscape');
+    expect(manifest.orientation).toBe('any');
     expect(manifest.start_url).toBe('./');
     expect(manifest.scope).toBe('./');
     expect(Array.isArray(manifest.icons) && manifest.icons.length).toBeGreaterThanOrEqual(2);

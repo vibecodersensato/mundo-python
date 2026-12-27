@@ -540,6 +540,63 @@ html.mp-black-stage-active {
   font-size: 24px;
 }
 
+/* Modo portátil em retrato no celular: palco 16:9 no topo, controles na área escura de baixo */
+html.mp-portrait-handheld #app {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  background-color: #000000;
+}
+
+html.mp-portrait-handheld #game-container {
+  width: 100%;
+  height: min(56.25vw, 56vh);
+  flex: 0 0 auto;
+  align-items: flex-start;
+  justify-content: center;
+  background-color: #000000;
+}
+
+html.mp-portrait-handheld .touch-controls {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+  background: linear-gradient(180deg, #090b12 0%, #141724 100%);
+  border-top: 2px solid var(--color-outline-variant);
+}
+
+html.mp-portrait-handheld .touch-controls .touch-controls__cluster {
+  position: static;
+  bottom: auto;
+  left: auto;
+  right: auto;
+}
+
+html.mp-portrait-handheld .touch-controls--baixa {
+  align-items: flex-end;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+html.mp-portrait-handheld .touch-controls--media {
+  align-items: center;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+html.mp-portrait-handheld .touch-controls--alta {
+  align-items: flex-start;
+  padding-top: 18px;
+}
+
+html.mp-portrait-handheld .touch-controls--gigante .button-touch-arcade {
+  width: clamp(74px, 20vw, 88px);
+  height: clamp(74px, 20vw, 88px);
+}
+
 .touch-controls__pause {
   position: fixed;
   top: max(var(--space-sm), env(safe-area-inset-top));
