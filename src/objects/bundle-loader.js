@@ -57,6 +57,11 @@ export function enqueueBundleAssets(scene, bundleId) {
         scene.load.tilemapTiledJSON(item.key, item.path);
         queued += 1;
       }
+    } else if (item.type === 'audio') {
+      if (!scene.cache.audio.exists(item.key)) {
+        scene.load.audio(item.key, item.path);
+        queued += 1;
+      }
     }
   }
   return queued;

@@ -33,6 +33,12 @@ export class StartScreenScene extends Phaser.Scene {
     super('StartScreenScene');
     this.prefs = null;
     this.audio = null;
+    this.openingMusic = null;
+    this.prestartedOpeningMusic = null;
+    this.fallAudio = null;
+    this.visibilityHandler = null;
+    this.blurHandler = null;
+    this.focusHandler = null;
     this.chaseState = null;
     this.professorSprite = null;
     this.characterSprite = null;
@@ -53,6 +59,10 @@ export class StartScreenScene extends Phaser.Scene {
     this.actorScale = 1;
   }
 
+  init(data = {}) {
+    this.prestartedOpeningMusic = data?.openingMusic || null;
+  }
+
   create() {
     this.elapsedSec = 0;
     this.dustSpawnTimer = 0;
@@ -68,9 +78,10 @@ export class StartScreenScene extends Phaser.Scene {
     getBundleManager(this.game)?.startBackground();
 
     this.audio = new RetroAudio({
-      musicVolume: this.prefs.musicVolume,
-      sfxVolume: this.prefs.sfxVolume
+      musicVolume: this.prefs.volumeMusica,
+      sfxVolume: this.prefs.volumeEfeitos
     });
+    this.setupOpeningMusic();
 
     this.cameras.main.setBackgroundColor('rgba(0, 0, 0, 0)');
     this.cameras.main.setBounds(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -411,6 +422,127 @@ export class StartScreenScene extends Phaser.Scene {
     this.prevPadConfirm = confirmPressed;
   }
 
+  setupOpeningMusic() {
+    if (typeof Audio !== 'function') {
+      return;
+    }
+
+    const sfxVol = this.prefs?.volumeEfeitos ?? 0;
+    this.fallAudio = new Audio('assets/audio/guanabara-queda.mp3');
+    this.fallAudio.preload = 'auto';
+    this.fallAudio.volume = Math.min(1, Math.max(0, sfxVol));
+
+    const musicVol = this.prefs?.volumeMusica ?? 0;
+    if (musicVol <= 0) {
+      if (this.prestartedOpeningMusic) {
+        try {
+          this.prestartedOpeningMusic.pause();
+        } catch {
+          // Ignora erro de pausa
+        }
+        this.prestartedOpeningMusic = null;
+      }
+      return;
+    }
+
+    if (this.prestartedOpeningMusic) {
+      this.openingMusic = this.prestartedOpeningMusic;
+      this.prestartedOpeningMusic = null;
+      this.openingMusic.loop = true;
+      this.openingMusic.volume = Math.min(1, Math.max(0, musicVol));
+    } else {
+      const music = new Audio('assets/audio/abertura.mp3');
+      music.loop = true;
+      music.preload = 'auto';
+      music.volume = Math.min(1, Math.max(0, musicVol));
+      this.openingMusic = music;
+    }
+
+    const tryPlayOpening = () => {
+      if (
+        this.isTransitioning ||
+        !this.openingMusic ||
+        (typeof document !== 'undefined' && document.hidden)
+      ) {
+        return;
+      }
+      if (!this.openingMusic.paused) {
+        return;
+      }
+      const playPromise = this.openingMusic.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {});
+      }
+    };
+
+    tryPlayOpening();
+
+    if (typeof document !== 'undefined') {
+      this.visibilityHandler = () => {
+        if (!this.openingMusic) {
+          return;
+        }
+        if (document.hidden) {
+          if (!this.openingMusic.paused) {
+            this.openingMusic.pause();
+          }
+        } else if (!this.isTransitioning && this.openingMusic.paused) {
+          tryPlayOpening();
+        }
+      };
+      document.addEventListener('visibilitychange', this.visibilityHandler);
+    }
+
+    if (typeof window !== 'undefined') {
+      this.blurHandler = () => {
+        if (this.openingMusic && !this.openingMusic.paused) {
+          this.openingMusic.pause();
+        }
+      };
+      this.focusHandler = () => {
+        if (
+          this.openingMusic &&
+          !this.isTransitioning &&
+          !(typeof document !== 'undefined' && document.hidden) &&
+          this.openingMusic.paused
+        ) {
+          tryPlayOpening();
+        }
+      };
+      window.addEventListener('blur', this.blurHandler);
+      window.addEventListener('focus', this.focusHandler);
+    }
+  }
+
+  stopOpeningMusic() {
+    if (this.openingMusic) {
+      try {
+        this.openingMusic.pause();
+        this.openingMusic.currentTime = 0;
+      } catch {
+        // Ignora se o áudio já foi encerrado
+      }
+      this.openingMusic = null;
+    }
+  }
+
+  playFallSfx() {
+    const sfxVol = this.prefs?.volumeEfeitos ?? 0;
+    if (sfxVol <= 0 || !this.fallAudio) {
+      return;
+    }
+    try {
+      this.fallAudio.volume = Math.min(1, Math.max(0, sfxVol));
+      this.fallAudio.currentTime = 0;
+      const p = this.fallAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+    } catch {
+      // Ignora erro de reprodução em ambientes sem áudio
+    }
+  }
+
   startGame() {
     if (this.isTransitioning) {
       return;
@@ -418,7 +550,7 @@ export class StartScreenScene extends Phaser.Scene {
     this.isTransitioning = true;
     this.isTripping = true;
     this.audio.unlock();
-    this.audio.playSfx('collect');
+    this.stopOpeningMusic();
 
     if (this.promptEl) {
       this.promptEl.style.opacity = '1';
@@ -435,6 +567,8 @@ export class StartScreenScene extends Phaser.Scene {
         this.enterRoomZero();
         return;
       }
+
+      this.playFallSfx();
 
       this.professorSprite.setFlipX(plan.direction < 0);
       if (this.anims.exists('professor-trip')) {
@@ -460,7 +594,6 @@ export class StartScreenScene extends Phaser.Scene {
           }
         },
         onComplete: () => {
-          this.audio.playSfx('block');
           this.spawnDustPuff(
             this.professorSprite.x + plan.direction * 10,
             RUN_FLOOR_Y,
@@ -673,6 +806,24 @@ export class StartScreenScene extends Phaser.Scene {
   }
 
   cleanup() {
+    this.stopOpeningMusic();
+    this.fallAudio = null;
+    if (this.visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
+    if (this.blurHandler && typeof window !== 'undefined') {
+      window.removeEventListener('blur', this.blurHandler);
+      this.blurHandler = null;
+    }
+    if (this.focusHandler && typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.focusHandler);
+      this.focusHandler = null;
+    }
+    if (this.audio && typeof this.audio.destroy === 'function') {
+      this.audio.destroy();
+      this.audio = null;
+    }
     if (typeof document !== 'undefined') {
       document.documentElement.classList.remove('mp-start-screen-active');
       document.body.classList.remove('mp-start-screen-active');
