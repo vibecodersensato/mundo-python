@@ -45,6 +45,28 @@ function clampUnit(value, fallback = 0) {
   return Math.min(1, Math.max(0, value));
 }
 
+const DIALOGUE_SKIP_RE = /^[\s.,!?;:…'"()\-—]$/;
+const DIALOGUE_PENTATONIC_HZ = Object.freeze([312, 348, 370, 415, 440]);
+
+export function computeDialogueBlipTone(char, stepIndex = 0) {
+  if (typeof char !== 'string' || char.length === 0 || DIALOGUE_SKIP_RE.test(char)) {
+    return null;
+  }
+  // Cadência clássica NES (~52 ms entre blips quando cada letra entra a 26 ms)
+  if (Number.isInteger(stepIndex) && stepIndex % 2 !== 0) {
+    return null;
+  }
+  const code = char.charCodeAt(0);
+  const baseFreq = DIALOGUE_PENTATONIC_HZ[(code + Math.max(0, stepIndex)) % DIALOGUE_PENTATONIC_HZ.length];
+  return {
+    freqStart: baseFreq,
+    freqEnd: Math.round(baseFreq * 0.92),
+    duration: 0.038,
+    type: 'square',
+    gainScale: 0.085
+  };
+}
+
 export class SoundEngine {
   constructor({
     musicVolume = 0.5,
@@ -427,7 +449,13 @@ export class SoundEngine {
     return promise;
   }
 
-  playTone({ freqStart = 440, freqEnd = 440, duration = 0.1, type = 'square' }) {
+  playTone({
+    freqStart = 440,
+    freqEnd = 440,
+    duration = 0.1,
+    type = 'square',
+    gainScale = 0.14
+  }) {
     if (this.muted || this.sfxVolume <= 0 || !this.ctx || this.ctx.state !== 'running') {
       return false;
     }
@@ -438,7 +466,7 @@ export class SoundEngine {
     osc.frequency.setValueAtTime(freqStart, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
 
-    gain.gain.setValueAtTime(this.sfxVolume * 0.14, now);
+    gain.gain.setValueAtTime(this.sfxVolume * gainScale, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     osc.connect(gain);
@@ -446,6 +474,17 @@ export class SoundEngine {
     osc.start(now);
     osc.stop(now + duration);
     return true;
+  }
+
+  playDialogueBlip(char, stepIndex = 0) {
+    if (this.destroyed || this.muted || this.sfxVolume <= 0) {
+      return false;
+    }
+    const tone = computeDialogueBlipTone(char, stepIndex);
+    if (!tone) {
+      return false;
+    }
+    return this.playTone(tone);
   }
 
   playSfx(kind, { volumeScale = 1, cooldownMs = DEFAULT_SFX_COOLDOWN_MS } = {}) {

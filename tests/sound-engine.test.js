@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RetroAudio } from '../src/audio/retro-audio.js';
 import {
+  computeDialogueBlipTone,
   getSoundEngine,
   getTrackIdForStage,
   resetSoundEngine,
@@ -263,5 +264,30 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(ASSET_BUNDLES.critical.cacheOnlyUrls).toContain('assets/audio/mapa.mp3');
     expect(ASSET_BUNDLES['world-1'].cacheOnlyUrls).toContain('assets/audio/fase1-1.mp3');
     expect(ASSET_BUNDLES['world-1'].cacheOnlyUrls).toContain('assets/audio/fase1-2.mp3');
+  });
+
+  it('sintetiza blips 8-bits em onda quadrada para letras de diálogo pulando espaços e pontuação', () => {
+    expect(computeDialogueBlipTone(' ', 2)).toBeNull();
+    expect(computeDialogueBlipTone('!', 2)).toBeNull();
+    expect(computeDialogueBlipTone('a', 1)).toBeNull();
+
+    const tone = computeDialogueBlipTone('A', 2);
+    expect(tone).not.toBeNull();
+    expect(tone.type).toBe('square');
+    expect(tone.duration).toBeGreaterThan(0);
+    expect(tone.freqStart).toBeGreaterThanOrEqual(300);
+
+    const { win, doc, nav, createdOscillators } = createFakeEnv();
+    const engine = new SoundEngine({ win, doc, nav, sfxVolume: 0.8 });
+    engine.unlock();
+    expect(engine.playDialogueBlip('P', 2)).toBe(true);
+    expect(createdOscillators).toHaveLength(1);
+    expect(createdOscillators[0].type).toBe('square');
+
+    // Quando efeitos estão no mudo, não dispara blip
+    engine.setVolumes({ sfxVolume: 0 });
+    expect(engine.playDialogueBlip('y', 4)).toBe(false);
+    expect(createdOscillators).toHaveLength(1);
+    engine.destroy();
   });
 });

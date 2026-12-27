@@ -1,3 +1,5 @@
+import { getSoundEngine } from '../audio/sound-engine.js';
+
 const STYLE_ELEMENT_ID = 'mundo-python-speech-bubble-styles';
 const TYPEWRITER_CHAR_MS = 26;
 
@@ -392,7 +394,9 @@ export class SpeechBubble {
         return;
       }
       this.visibleChars += 1;
+      const nextChar = this.fullText.charAt(this.visibleChars - 1);
       this.textEl.textContent = this.fullText.slice(0, this.visibleChars);
+      getSoundEngine().playDialogueBlip(nextChar, this.visibleChars);
       if (
         !this.el.classList.contains('mp-speech-bubble--bottom') &&
         Number.isFinite(this.lastAnchorX) &&
