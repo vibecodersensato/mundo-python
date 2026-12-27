@@ -128,7 +128,6 @@ import {
 import { showLoadError } from '../ui/error-overlay.js';
 import { HealthHud } from '../ui/health-hud.js';
 import { NoticeBanner } from '../ui/notice-banner.js';
-import { OrientationWatcher } from '../ui/orientation-watcher.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { SpeechBubble } from '../ui/speech-bubble.js';
 import { StageSummaryOverlay } from '../ui/stage-summary-overlay.js';
@@ -394,13 +393,6 @@ export class TestStageScene extends Phaser.Scene {
     this.worldMapOverlay = new WorldMapOverlay({
       onSelectStage: () => this.restartStage(),
       onClose: () => this.closeWorldMap()
-    });
-    this.orientationWatcher = new OrientationWatcher((isPortrait) => {
-      if (isPortrait) {
-        this.applyPauseReason('portrait');
-      } else {
-        this.clearPauseReason('portrait');
-      }
     });
 
     this.onVisibilityChange = () => {
@@ -3602,9 +3594,6 @@ export class TestStageScene extends Phaser.Scene {
       window.removeEventListener('blur', this.onWindowBlur);
     }
     this.clearBossLockVisuals();
-    if (this.orientationWatcher) {
-      this.orientationWatcher.destroy();
-    }
     if (this.sound) {
       this.sound.mute = false;
     }

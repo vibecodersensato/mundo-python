@@ -22,6 +22,7 @@ import {
   playIrisOpen
 } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
+import { PauseButton } from '../ui/pause-button.js';
 import { SpeechBubble } from '../ui/speech-bubble.js';
 import { TamagotchiOverlay } from '../ui/tamagotchi-overlay.js';
 
@@ -64,7 +65,7 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.scoreboardEl = null;
     this.scoreCurrentEl = null;
     this.scoreBestEl = null;
-    this.pauseBtnEl = null;
+    this.pauseButton = null;
     this.runnerState = null;
     this.runnerAccumulator = 0;
     this.runnerElapsedSec = 0;
@@ -226,7 +227,10 @@ export class UnderConstructionScene extends Phaser.Scene {
 
   createInputAndOverlays() {
     this.inputManager = new InputManager(this, {
-      touchLayout: this.prefs?.touchLayout,
+      touchLayout: {
+        tamanho: this.prefs.toqueTamanho,
+        posicao: this.prefs.toquePosicao
+      },
       onGamepadDisconnect: () => this.openPause('gamepad-disconnect'),
       onTouchPause: () => this.openPause('manual')
     });
@@ -282,24 +286,29 @@ export class UnderConstructionScene extends Phaser.Scene {
       onToggleComfort: () => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
         this.prefs = savePrefs(storage, {
-          ...this.prefs,
           confortoVisual: !this.prefs?.confortoVisual
-        });
+        }).prefs;
         if (this.paused && this.mode === 'construction') {
           this.syncPauseUi();
         }
       },
       onChangeTouchLayout: (touchPatch) => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
-        this.prefs = savePrefs(storage, { ...this.prefs, ...touchPatch });
-        this.inputManager?.applyTouchLayout?.(this.prefs);
+        this.prefs = savePrefs(storage, touchPatch).prefs;
+        this.inputManager?.applyTouchLayout?.({
+          tamanho: this.prefs.toqueTamanho,
+          posicao: this.prefs.toquePosicao
+        });
         if (this.paused && this.mode === 'construction') {
           this.syncPauseUi();
         }
       },
       onChangeVolumes: (volumes) => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
-        this.prefs = savePrefs(storage, { ...this.prefs, ...volumes });
+        this.prefs = savePrefs(storage, volumes).prefs;
+        if (this.paused && this.mode === 'construction') {
+          this.syncPauseUi();
+        }
       },
       onOpenCredits: () => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
@@ -351,16 +360,12 @@ export class UnderConstructionScene extends Phaser.Scene {
     document.getElementById('under-construction-banner')?.remove();
     document.getElementById('under-construction-scoreboard')?.remove();
     document.getElementById('under-construction-back-btn')?.remove();
-    document.getElementById('under-construction-pause-btn')?.remove();
+    this.pauseButton?.destroy();
+    this.pauseButton = null;
 
     const banner = document.createElement('div');
     banner.id = 'under-construction-banner';
-    banner.style.position = 'fixed';
-    banner.style.top = '8px';
-    banner.style.left = '50%';
-    banner.style.transform = 'translateX(-50%)';
-    banner.style.zIndex = '20';
-    banner.style.width = 'min(640px, calc(100vw - 120px))';
+    banner.className = 'under-construction-banner';
     banner.style.padding = '8px 16px';
     banner.style.background = 'rgba(18, 24, 38, 0.92)';
     banner.style.border = '2px solid #f6b94e';
@@ -408,11 +413,7 @@ export class UnderConstructionScene extends Phaser.Scene {
     // Painel de placar com identidade de obra + visor LCD do Tamagotchi, centralizado abaixo da luz da luminária
     const scoreboard = document.createElement('div');
     scoreboard.id = 'under-construction-scoreboard';
-    scoreboard.style.position = 'fixed';
-    scoreboard.style.bottom = 'clamp(8px, 1.8vh, 16px)';
-    scoreboard.style.left = '50%';
-    scoreboard.style.transform = 'translateX(-50%)';
-    scoreboard.style.zIndex = '20';
+    scoreboard.className = 'under-construction-scoreboard';
     scoreboard.style.display = 'flex';
     scoreboard.style.flexDirection = 'column';
     scoreboard.style.alignItems = 'center';
@@ -478,41 +479,24 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.scoreBestEl = bestBox.lcd;
     this.updateConstructionScoreboard();
 
-    const pauseBtn = document.createElement('button');
-    pauseBtn.type = 'button';
-    pauseBtn.id = 'under-construction-pause-btn';
-    pauseBtn.textContent = '⏸';
-    pauseBtn.setAttribute('aria-label', 'Pausar');
-    pauseBtn.style.position = 'fixed';
-    pauseBtn.style.top = '10px';
-    pauseBtn.style.right = '12px';
-    pauseBtn.style.zIndex = '28';
-    pauseBtn.style.minWidth = '40px';
-    pauseBtn.style.minHeight = '40px';
-    pauseBtn.style.border = '2px solid #f6b94e';
-    pauseBtn.style.borderRadius = '8px';
-    pauseBtn.style.background = 'rgba(24, 27, 39, 0.88)';
-    pauseBtn.style.color = '#ffffff';
-    pauseBtn.style.fontSize = '15px';
-    pauseBtn.style.cursor = 'pointer';
-    pauseBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (this.mode === 'runner') {
-        this.closeTamagotchi();
-        return;
-      }
-      if (this.paused) {
-        this.closePause();
-      } else {
-        this.openPause('manual');
+    this.pauseButton = new PauseButton({
+      ariaLabel: 'Pausar',
+      onClick: () => {
+        if (this.mode === 'runner') {
+          this.closeTamagotchi();
+          return;
+        }
+        if (this.paused) {
+          this.closePause();
+        } else {
+          this.openPause('manual');
+        }
       }
     });
 
     const root = document.getElementById('app') || document.body;
-    root.append(banner, scoreboard, pauseBtn);
+    root.append(banner, scoreboard);
     this.bannerEl = banner;
-    this.pauseBtnEl = pauseBtn;
   }
 
   getSpeechBubbleAnchor() {
@@ -596,9 +580,8 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.runnerTouchTap = false;
     this.runnerTouchHeld = false;
 
-    if (this.pauseBtnEl) {
-      this.pauseBtnEl.textContent = '✕';
-      this.pauseBtnEl.setAttribute('aria-label', 'Fechar Tamagotchi');
+    if (this.pauseButton) {
+      this.pauseButton.setMode('close', 'Fechar Tamagotchi');
     }
 
     if (!this.tamagotchiOverlay?.visible) {
@@ -622,9 +605,8 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.runnerTouchTap = false;
     this.runnerTouchHeld = false;
     this.tamagotchiOverlay?.hide({ comfortMode: Boolean(this.prefs?.confortoVisual) });
-    if (this.pauseBtnEl) {
-      this.pauseBtnEl.textContent = '⏸';
-      this.pauseBtnEl.setAttribute('aria-label', 'Pausar');
+    if (this.pauseButton) {
+      this.pauseButton.setMode('pause', 'Pausar');
     }
     this.updateConstructionScoreboard();
 
@@ -865,8 +847,8 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.scoreboardEl = null;
     this.scoreCurrentEl = null;
     this.scoreBestEl = null;
-    this.pauseBtnEl?.remove();
-    this.pauseBtnEl = null;
+    this.pauseButton?.destroy();
+    this.pauseButton = null;
     this.tamagotchiOverlay?.destroy?.();
     this.tamagotchiOverlay = null;
     this.speechBubble?.destroy?.();

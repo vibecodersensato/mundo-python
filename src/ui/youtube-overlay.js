@@ -81,7 +81,7 @@ export class YoutubeOverlay {
     root.style.cssText = [
       'position:fixed',
       'inset:0',
-      'z-index:90',
+      'z-index:14',
       'display:none',
       'align-items:center',
       'justify-content:center',
@@ -93,6 +93,7 @@ export class YoutubeOverlay {
     ].join(';');
 
     const stage = document.createElement('div');
+    stage.className = 'mp-youtube-overlay__stage';
     stage.style.cssText = [
       'position:relative',
       'aspect-ratio:4 / 3',

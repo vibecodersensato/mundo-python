@@ -534,19 +534,480 @@ html.mp-black-stage-active {
   font-size: 20px;
 }
 
-.touch-controls__pause {
+.touch-controls--gigante .button-touch-arcade {
+  width: clamp(78px, 21vw, 88px);
+  height: clamp(78px, 21vw, 88px);
+  font-size: 24px;
+}
+
+/* Modo portátil em retrato no celular: palco 16:9 no topo, controles na área escura de baixo */
+html.mp-portrait-handheld #app {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  background-color: #000000;
+}
+
+html.mp-portrait-handheld #game-container {
+  width: 100%;
+  height: min(56.25vw, 56vh);
+  flex: 0 0 auto;
+  align-items: flex-start;
+  justify-content: center;
+  background-color: #000000;
+}
+
+html.mp-portrait-handheld .touch-controls {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+  background: linear-gradient(180deg, #090b12 0%, #141724 100%);
+  border-top: 2px solid var(--color-outline-variant);
+}
+
+html.mp-portrait-handheld .touch-controls .touch-controls__cluster {
+  position: static;
+  bottom: auto;
+  left: auto;
+  right: auto;
+}
+
+html.mp-portrait-handheld .touch-controls--baixa {
+  align-items: flex-end;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+html.mp-portrait-handheld .touch-controls--media {
+  align-items: center;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+html.mp-portrait-handheld .touch-controls--alta {
+  align-items: flex-start;
+  padding-top: 18px;
+}
+
+html.mp-portrait-handheld .touch-controls--gigante .button-touch-arcade {
+  width: clamp(74px, 20vw, 88px);
+  height: clamp(74px, 20vw, 88px);
+}
+
+/* Canteiro de Obras: banner do repositório e placar adaptados ao retrato conforme posição dos controles */
+.under-construction-banner {
   position: fixed;
-  top: max(var(--space-sm), env(safe-area-inset-top));
-  right: max(var(--space-md), env(safe-area-inset-right));
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(640px, calc(100vw - 120px));
+}
+
+.under-construction-scoreboard {
+  position: fixed;
+  bottom: clamp(8px, 1.8vh, 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+}
+
+html.mp-portrait-handheld .under-construction-banner {
+  width: calc(100vw - 24px);
+  max-width: 460px;
+  top: auto;
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+html.mp-portrait-handheld[data-touch-pos='baixa'] .under-construction-banner {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 12px);
+  bottom: auto;
+}
+
+html.mp-portrait-handheld .under-construction-scoreboard {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 10px);
+  bottom: auto;
+}
+
+html.mp-portrait-handheld[data-touch-pos='alta'] .under-construction-scoreboard {
+  top: auto;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 126px);
+}
+
+html.mp-portrait-handheld[data-touch-pos='baixa'] .under-construction-scoreboard {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 132px);
+  bottom: auto;
+}
+
+/* Mapa dos mundos e zoom no computador (Fase 0) alinhados ao topo no modo retrato */
+html.mp-portrait-handheld #world-map-hud {
+  align-items: flex-start !important;
+  padding-top: env(safe-area-inset-top);
+}
+
+html.mp-portrait-handheld #world-map-stage {
+  width: 100% !important;
+  height: min(56.25vw, 56vh) !important;
+}
+
+html.mp-portrait-handheld .world-map-legacy-arrow {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html.mp-portrait-handheld .mp-youtube-overlay {
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: auto !important;
+  height: calc(env(safe-area-inset-top) + min(56.25vw, 56vh)) !important;
+  z-index: 14 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: env(safe-area-inset-top) 0 0 !important;
+  background: #000000 !important;
+}
+
+html.mp-portrait-handheld .mp-youtube-overlay__stage {
+  width: auto !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border-radius: 0 !important;
+}
+
+html.mp-portrait-handheld .mp-speech-bubble--bottom {
+  bottom: calc(100vh - env(safe-area-inset-top) - min(56.25vw, 56vh) + 6px) !important;
+  width: min(94vw, 420px) !important;
+  max-width: min(94vw, 420px) !important;
+  padding: 8px 12px 10px !important;
+  font-size: clamp(8px, 2.3vw, 10px) !important;
+  line-height: 1.5 !important;
+}
+
+/* Botão de pausa único e padronizado em 8 bits (canto superior direito) */
+.mp-pause-button {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 28;
   width: 44px;
   height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: auto;
-  touch-action: none;
-  border-radius: var(--radius-sm);
-  border: 2px solid var(--color-outline);
-  background-color: rgba(32, 35, 49, 0.85);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background-color: rgba(24, 27, 39, 0.92);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.65);
+  transition: transform var(--motion-arcade-press), background-color var(--motion-arcade-press);
+}
+
+.mp-pause-button:hover,
+.mp-pause-button:focus-visible {
+  background-color: var(--color-surface-container);
+  outline: 2px solid var(--color-on-surface);
+  outline-offset: 2px;
+}
+
+.mp-pause-button:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.65);
+}
+
+.mp-pause-button--inline {
+  position: static;
+  top: auto;
+  right: auto;
+  flex: 0 0 auto;
+  width: clamp(34px, 5.8vh, 42px);
+  height: clamp(34px, 5.8vh, 42px);
+}
+
+.mp-pause-button[hidden] {
+  display: none;
+}
+
+/* HUD unificada 8 bits (topo em paisagem/desktop; reposicionada abaixo da tela/controles em retrato) */
+.mp-unified-hud {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 28;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 8px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mp-hud__left {
+  justify-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mp-hud__vitals {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mp-hud__portrait {
+  width: clamp(32px, 5.8vh, 44px);
+  height: clamp(32px, 5.8vh, 44px);
+  border: 2px solid var(--color-primary);
+  background-color: var(--color-surface-container-low);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.mp-hud__portrait img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.mp-hud__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mp-hud__hp-track {
+  width: clamp(92px, 16vw, 144px);
+  height: clamp(11px, 2vh, 16px);
+  border: 2px solid var(--color-primary);
+  background-color: #000000;
+  box-shadow: 0 0 0 2px var(--color-surface);
+  overflow: hidden;
+}
+
+.mp-hud__hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(to bottom, #ff5449 0 40%, #d9261c 40% 100%);
+}
+
+.mp-hud__code-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mp-hud__code-track {
+  width: clamp(64px, 11vw, 102px);
+  height: clamp(7px, 1.2vh, 10px);
+  border: 1px solid var(--color-outline-variant);
+  background-color: var(--color-surface-container-low);
+  box-shadow: 0 0 0 1px var(--color-surface);
+  overflow: hidden;
+}
+
+.mp-hud__code-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(to bottom, #5e8bff 0 40%, #2a5be0 40% 100%);
+}
+
+.mp-hud__lives {
+  font-family: var(--font-arcade);
+  font-size: clamp(9px, 1.7vh, 13px);
+  color: var(--color-primary);
+  background-color: var(--color-surface);
+  padding: 2px 5px;
+  line-height: 1;
+}
+
+.mp-hud__extras {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+}
+
+.mp-hud__ammo,
+.mp-hud__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  background-color: rgba(24, 27, 39, 0.9);
+  border: 1px solid var(--color-outline-variant);
+  font-family: var(--font-arcade);
+  font-size: clamp(8px, 1.4vh, 10px);
   color: var(--color-on-surface);
-  font-size: 16px;
+  line-height: 1;
+}
+
+.mp-hud__status {
+  color: var(--color-primary);
+}
+
+.mp-hud__ammo-icon {
+  width: 14px;
+  height: 14px;
+  background-size: 800% 100%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  display: inline-block;
+}
+
+.mp-hud__center {
+  justify-self: center;
+  padding-top: 2px;
+}
+
+.mp-hud__timer {
+  font-family: var(--font-arcade);
+  font-size: clamp(12px, 2.5vh, 18px);
+  color: var(--color-primary);
+  text-shadow:
+    -2px 0 var(--color-surface),
+    2px 0 var(--color-surface),
+    0 -2px var(--color-surface),
+    0 2px var(--color-surface);
+}
+
+.mp-hud__timer.is-warning {
+  color: var(--color-error);
+}
+
+.mp-hud__right-group {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mp-hud__right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.mp-hud__points {
+  font-family: var(--font-arcade);
+  font-size: clamp(10px, 2vh, 15px);
+  color: var(--color-on-surface);
+  text-shadow:
+    -2px 0 var(--color-surface),
+    2px 0 var(--color-surface),
+    0 -2px var(--color-surface),
+    0 2px var(--color-surface);
+}
+
+.mp-hud__pendrives {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-arcade);
+  font-size: clamp(9px, 1.7vh, 13px);
+  color: var(--color-primary);
+  text-shadow:
+    -2px 0 var(--color-surface),
+    2px 0 var(--color-surface),
+    0 -2px var(--color-surface),
+    0 2px var(--color-surface);
+}
+
+.mp-hud__pendrive-icon {
+  width: 16px;
+  height: 16px;
+  background-size: 800% 100%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  display: inline-block;
+}
+
+/* No modo retrato mobile: HUD sai de cima da fase e vai para a área escura abaixo da tela (ou abaixo dos controles em altura Alta) */
+html.mp-portrait-handheld .mp-unified-hud {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 8px);
+  bottom: auto;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--color-outline-variant);
+  background-color: rgba(24, 27, 39, 0.92);
+  align-items: center;
+}
+
+html.mp-portrait-handheld[data-touch-size='pequeno'] {
+  --mp-touch-btn-h: 48px;
+}
+
+html.mp-portrait-handheld[data-touch-size='medio'] {
+  --mp-touch-btn-h: 60px;
+}
+
+html.mp-portrait-handheld[data-touch-size='grande'] {
+  --mp-touch-btn-h: 74px;
+}
+
+html.mp-portrait-handheld[data-touch-size='gigante'] {
+  --mp-touch-btn-h: clamp(74px, 20vw, 88px);
+}
+
+html.mp-portrait-handheld[data-touch-pos='alta'] .mp-unified-hud {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 32px + var(--mp-touch-btn-h, 74px));
+  bottom: auto;
+}
+
+html.mp-portrait-handheld:not(.mp-touch-controls-visible) .mp-unified-hud {
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 8px);
+  bottom: auto;
+}
+
+html.mp-portrait-handheld .mp-hud__portrait {
+  width: 34px;
+  height: 34px;
+}
+
+html.mp-portrait-handheld .mp-hud__hp-track {
+  width: clamp(78px, 24vw, 114px);
+  height: 12px;
+}
+
+html.mp-portrait-handheld .mp-hud__code-track {
+  width: clamp(54px, 16vw, 80px);
+  height: 7px;
+}
+
+html.mp-portrait-handheld .mp-hud__timer {
+  font-size: 13px;
+}
+
+html.mp-portrait-handheld .mp-hud__points {
+  font-size: 11px;
+}
+
+html.mp-portrait-handheld .mp-hud__pendrives {
+  font-size: 10px;
+}
+
+html.mp-portrait-handheld .mp-pause-button--inline {
+  width: 36px;
+  height: 36px;
 }
 
 
@@ -727,8 +1188,11 @@ html.mp-black-stage-active {
 }
 
 .world-map-node-arrow {
-  width: clamp(18px, 2.8vw, 28px);
-  height: clamp(18px, 2.8vw, 28px);
+  position: absolute;
+  top: 52%;
+  transform: translateY(-50%);
+  width: 42%;
+  height: 42%;
   padding: 0;
   border: 0;
   background: transparent;
@@ -740,14 +1204,22 @@ html.mp-black-stage-active {
 }
 
 .world-map-node-arrow--left {
-  animation: mpMapArrowBobLeft 900ms ease-in-out infinite;
+  right: 108%;
 }
 
 .world-map-node-arrow--right {
+  left: 108%;
+}
+
+.world-map-node-arrow--left svg {
+  animation: mpMapArrowBobLeft 900ms ease-in-out infinite;
+}
+
+.world-map-node-arrow--right svg {
   animation: mpMapArrowBobRight 900ms ease-in-out infinite;
 }
 
-.world-map-node-arrows--comfort .world-map-node-arrow {
+.world-map-node-arrows--comfort .world-map-node-arrow svg {
   animation: none;
 }
 
@@ -781,9 +1253,10 @@ html.mp-black-stage-active {
 
 @media (max-height: 480px) {
   .pause-dialog {
-    width: min(520px, calc(100vw - 20px));
+    width: min(400px, calc(100vw - 24px));
     padding: 10px 14px;
-    gap: 6px;
+    gap: 5px;
+    overflow-y: auto;
   }
 
   .pause-dialog__subtitle {
@@ -791,27 +1264,131 @@ html.mp-black-stage-active {
   }
 
   .pause-menu__list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .pause-menu__btn--primary {
-    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
   }
 
   .pause-menu__btn {
-    min-height: 34px;
-    padding: 6px 10px;
+    min-height: 30px;
+    padding: 5px 10px;
     font-size: 9px;
   }
 
   .pause-submenu__panel {
-    gap: 6px;
+    gap: 5px;
   }
 
   .pause-submenu__group {
     padding: 6px 8px;
     gap: 4px;
   }
+}
+
+/* Tela de Créditos e Licenças compacta e responsiva para telas menores */
+.credits-dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100vh - 20px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6vh, 12px);
+  padding: clamp(12px, 2.2vh, 18px);
+  overflow: hidden;
+}
+
+.credits-dialog__title {
+  margin: 0;
+  font-size: clamp(11px, 2.2vh, 15px);
+  text-align: center;
+  flex: 0 0 auto;
+}
+
+.credits-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.credits-dialog__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.credits-dialog__item {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-outline-variant);
+  background-color: rgba(24, 27, 39, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.credits-dialog__item-title {
+  font-size: clamp(11px, 1.8vh, 13px);
+  line-height: 1.3;
+  color: var(--color-primary);
+}
+
+.credits-dialog__item-meta {
+  font-size: clamp(11px, 1.7vh, 12px);
+  line-height: 1.35;
+  color: var(--color-on-surface-variant);
+}
+
+.credits-dialog__disclaimer {
+  margin: 2px 0 0;
+  padding-top: 8px;
+  border-top: 2px solid var(--color-outline-variant);
+  font-size: clamp(11px, 1.7vh, 12px);
+  line-height: 1.4;
+  color: var(--color-on-surface-variant);
+}
+
+.credits-dialog__footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 2px solid var(--color-outline-variant);
+}
+
+.credits-dialog__close {
+  flex: 1 1 auto;
+  min-height: clamp(34px, 6vh, 42px);
+}
+
+.credits-dialog__lock-btn {
+  position: static;
+  flex: 0 0 auto;
+}
+
+body.mp-start-screen-active #app {
+  padding: 0;
+}
+
+/* Tela de Start no modo retrato: logo no topo, corrida logo abaixo e rodapé embaixo */
+html.mp-portrait-handheld.mp-start-screen-active #game-container {
+  margin-top: clamp(160px, 34vh, 270px);
+  height: min(56.25vw, 34vh);
+}
+
+html.mp-portrait-handheld.mp-start-screen-active .start-screen-overlay__logo {
+  width: min(84vw, 360px) !important;
+  max-height: 30vh !important;
+}
+
+html.mp-portrait-handheld.mp-start-screen-active .start-screen-overlay__logo img {
+  max-height: 28vh !important;
 }

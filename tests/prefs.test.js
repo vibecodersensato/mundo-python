@@ -56,40 +56,56 @@ describe('preferences storage logic', () => {
     expect(savePrefs(brokenStorage, { confortoVisual: true }).ok).toBe(false);
   });
 
-  it('salva e valida tamanho e posição dos controles de toque', () => {
+  it('retorna padrões Grande e Média quando não há preferências salvas', () => {
+    const storage = createMemoryStorage();
+    const loaded = loadPrefs(storage);
+    expect(loaded.toqueTamanho).toBe('grande');
+    expect(loaded.toquePosicao).toBe('media');
+  });
+
+  it('aceita e persiste o tamanho gigante dos botões de toque', () => {
+    const storage = createMemoryStorage();
+    const saved = savePrefs(storage, { toqueTamanho: 'gigante' });
+    expect(saved.ok).toBe(true);
+    expect(saved.prefs.toqueTamanho).toBe('gigante');
+    expect(saved.prefs.toquePosicao).toBe('media');
+    expect(loadPrefs(storage).toqueTamanho).toBe('gigante');
+  });
+
+  it('preserva preferências válidas salvas e faz fallback seguro para grande e media', () => {
     const storage = createMemoryStorage();
 
     const saved = savePrefs(storage, {
-      toqueTamanho: 'grande',
-      toquePosicao: 'alta'
+      toqueTamanho: 'medio',
+      toquePosicao: 'baixa'
     });
     expect(saved.ok).toBe(true);
-    expect(saved.prefs.toqueTamanho).toBe('grande');
-    expect(saved.prefs.toquePosicao).toBe('alta');
+    expect(saved.prefs.toqueTamanho).toBe('medio');
+    expect(saved.prefs.toquePosicao).toBe('baixa');
 
     const loaded = loadPrefs(storage);
-    expect(loaded.toqueTamanho).toBe('grande');
-    expect(loaded.toquePosicao).toBe('alta');
+    expect(loaded.toqueTamanho).toBe('medio');
+    expect(loaded.toquePosicao).toBe('baixa');
 
     // Atualização parcial preserva valores existentes
     const partial = savePrefs(storage, { toqueTamanho: 'pequeno' });
     expect(partial.prefs.toqueTamanho).toBe('pequeno');
-    expect(partial.prefs.toquePosicao).toBe('alta');
+    expect(partial.prefs.toquePosicao).toBe('baixa');
 
-    // Valores inválidos caem no padrão sem apagar outros campos
+    // Valores inválidos caem no padrão (grande/alta) sem apagar outros campos
     storage.setItem(
       PREFS_STORAGE_KEY,
       JSON.stringify({
         versaoEsquema: 1,
         confortoVisual: true,
-        toqueTamanho: 'gigante',
+        toqueTamanho: 'enorme',
         toquePosicao: 'topo'
       })
     );
     expect(loadPrefs(storage)).toEqual({
       versaoEsquema: PREFS_SCHEMA_VERSION,
       confortoVisual: true,
-      toqueTamanho: 'medio',
+      toqueTamanho: 'grande',
       toquePosicao: 'media',
       volumeMusica: DEFAULT_PREFS.volumeMusica,
       volumeEfeitos: DEFAULT_PREFS.volumeEfeitos

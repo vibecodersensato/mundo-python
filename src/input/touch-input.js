@@ -1,19 +1,12 @@
 import { EMPTY_INPUT_SAMPLE } from '../logic/input-state.js';
+import { detectTouchCapability } from '../ui/viewport-layout.js';
 
 function isTouchCapableDevice() {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-  const hasCoarsePointer =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches;
-  const hasTouchPoints =
-    typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;
-  return Boolean(hasCoarsePointer || hasTouchPoints);
+  return detectTouchCapability();
 }
 
 export class TouchInput {
-  constructor({ tamanho = 'medio', posicao = 'media', onPause } = {}) {
+  constructor({ tamanho = 'grande', posicao = 'media', onPause } = {}) {
     const existing = document.getElementById('touch-controls');
     if (existing) {
       existing.remove();
@@ -44,29 +37,25 @@ export class TouchInput {
 
     this.runBtn = this.createButton('run', '⚡', 'Correr ou lançar tecla');
     this.jumpBtn = this.createButton('jump', '▲', 'Pular');
-    this.pauseBtn = document.createElement('button');
-    this.pauseBtn.type = 'button';
-    this.pauseBtn.className = 'touch-controls__pause';
-    this.pauseBtn.textContent = '⏸';
-    this.pauseBtn.setAttribute('aria-label', 'Pausar jogo');
-    this.pauseBtn.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      this.queuedPausePress = true;
-      if (typeof this.onPause === 'function') {
-        this.onPause();
-      }
-    });
 
     actions.append(this.runBtn, this.jumpBtn);
 
-    this.el.append(dpad, actions, this.pauseBtn);
+    this.el.append(dpad, actions);
     const root = document.getElementById('app') || document.body;
     root.appendChild(this.el);
 
     this.applyLayout({ tamanho, posicao });
+    this.syncDocumentVisibilityClass();
 
     this.onWindowBlur = () => this.releaseAll();
+    this.onViewportSync = () => {
+      if (isTouchCapableDevice() && !this.visible) {
+        this.setVisible(true);
+      }
+    };
     window.addEventListener('blur', this.onWindowBlur);
+    window.addEventListener('resize', this.onViewportSync);
+    window.addEventListener('orientationchange', this.onViewportSync);
   }
 
   createButton(action, symbol, label) {
@@ -119,11 +108,12 @@ export class TouchInput {
     return false;
   }
 
-  applyLayout({ tamanho = 'medio', posicao = 'media' } = {}) {
+  applyLayout({ tamanho = 'grande', posicao = 'media' } = {}) {
     this.el.classList.remove(
       'touch-controls--pequeno',
       'touch-controls--medio',
       'touch-controls--grande',
+      'touch-controls--gigante',
       'touch-controls--baixa',
       'touch-controls--media',
       'touch-controls--alta'
@@ -132,11 +122,22 @@ export class TouchInput {
       `touch-controls--${tamanho}`,
       `touch-controls--${posicao}`
     );
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.touchPos = posicao;
+      document.documentElement.dataset.touchSize = tamanho;
+    }
+  }
+
+  syncDocumentVisibilityClass() {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.classList.toggle('mp-touch-controls-visible', this.visible);
+    }
   }
 
   setVisible(visible) {
     this.visible = Boolean(visible);
     this.el.hidden = !this.visible;
+    this.syncDocumentVisibilityClass();
   }
 
   releaseAll() {
@@ -187,7 +188,12 @@ export class TouchInput {
 
   destroy() {
     window.removeEventListener('blur', this.onWindowBlur);
+    window.removeEventListener('resize', this.onViewportSync);
+    window.removeEventListener('orientationchange', this.onViewportSync);
     this.releaseAll();
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.classList.remove('mp-touch-controls-visible');
+    }
     if (this.el) {
       this.el.remove();
     }

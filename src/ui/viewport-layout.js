@@ -1,0 +1,124 @@
+export const PORTRAIT_HANDHELD_CLASS = 'mp-portrait-handheld';
+export const PORTRAIT_MAX_WIDTH = 900;
+
+export function detectTouchCapability(
+  win = typeof window !== 'undefined' ? window : null,
+  nav = typeof navigator !== 'undefined' ? navigator : null
+) {
+  if (!win && !nav) {
+    return false;
+  }
+  const hasCoarse =
+    Boolean(win) &&
+    typeof win.matchMedia === 'function' &&
+    Boolean(
+      win.matchMedia('(pointer: coarse)').matches ||
+        win.matchMedia('(any-pointer: coarse)').matches
+    );
+  const hasTouch = Boolean(nav) && Number(nav.maxTouchPoints || 0) > 0;
+  const hasTouchStart = Boolean(win) && 'ontouchstart' in win;
+  return Boolean(hasCoarse || hasTouch || hasTouchStart);
+}
+
+export function isCompactMobileViewport(
+  win = typeof window !== 'undefined' ? window : null,
+  nav = typeof navigator !== 'undefined' ? navigator : null
+) {
+  if (detectTouchCapability(win, nav)) {
+    return true;
+  }
+  if (!win) {
+    return false;
+  }
+  const width = Number(win.innerWidth || 0);
+  return Number.isFinite(width) && width > 0 && width <= PORTRAIT_MAX_WIDTH;
+}
+
+export function isPortraitHandheldViewport({ width, height, isTouch = false } = {}) {
+  if (
+    typeof width !== 'number' ||
+    typeof height !== 'number' ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return false;
+  }
+  if (height <= width) {
+    return false;
+  }
+  return Boolean(isTouch || width <= PORTRAIT_MAX_WIDTH);
+}
+
+export class ViewportLayoutController {
+  constructor({
+    targetEl = typeof document !== 'undefined' ? document.documentElement : null,
+    win = typeof window !== 'undefined' ? window : null,
+    nav = typeof navigator !== 'undefined' ? navigator : null,
+    refreshScale,
+    onChange
+  } = {}) {
+    this.targetEl = targetEl;
+    this.win = win;
+    this.nav = nav;
+    this.refreshScale = refreshScale;
+    this.onChange = onChange;
+    this.isPortraitHandheld = null;
+
+    this.sync = () => {
+      if (!this.win) {
+        return false;
+      }
+      const width = Number(this.win.innerWidth || 0);
+      const height = Number(this.win.innerHeight || 0);
+      const next = isPortraitHandheldViewport({
+        width,
+        height,
+        isTouch: detectTouchCapability(this.win, this.nav)
+      });
+
+      const changed = next !== this.isPortraitHandheld;
+      this.isPortraitHandheld = next;
+
+      if (this.targetEl?.classList) {
+        this.targetEl.classList.toggle(PORTRAIT_HANDHELD_CLASS, next);
+      }
+
+      if (typeof this.refreshScale === 'function') {
+        this.refreshScale(next);
+      }
+
+      if (changed && typeof this.onChange === 'function') {
+        this.onChange(next);
+      }
+
+      return next;
+    };
+
+    if (this.win && typeof this.win.addEventListener === 'function') {
+      this.win.addEventListener('resize', this.sync);
+      this.win.addEventListener('orientationchange', this.sync);
+      if (this.win.visualViewport && typeof this.win.visualViewport.addEventListener === 'function') {
+        this.win.visualViewport.addEventListener('resize', this.sync);
+      }
+      this.sync();
+    }
+  }
+
+  destroy() {
+    if (this.win && typeof this.win.removeEventListener === 'function') {
+      this.win.removeEventListener('resize', this.sync);
+      this.win.removeEventListener('orientationchange', this.sync);
+      if (
+        this.win.visualViewport &&
+        typeof this.win.visualViewport.removeEventListener === 'function'
+      ) {
+        this.win.visualViewport.removeEventListener('resize', this.sync);
+      }
+    }
+    if (this.targetEl?.classList) {
+      this.targetEl.classList.remove(PORTRAIT_HANDHELD_CLASS);
+    }
+  }
+}

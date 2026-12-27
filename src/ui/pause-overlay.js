@@ -10,6 +10,7 @@ import {
   SUBMENU_TITLES
 } from '../logic/pause-menu.js';
 import { getActiveBundleManager } from '../objects/bundle-loader.js';
+import { isCompactMobileViewport } from './viewport-layout.js';
 
 const REASON_COPY = Object.freeze({
   manual: {
@@ -23,17 +24,14 @@ const REASON_COPY = Object.freeze({
   'gamepad-disconnect': {
     title: 'Joystick desconectado',
     message: 'Reconecte o controle ou retome usando teclado ou toque.'
-  },
-  portrait: {
-    title: 'Vire para a horizontal',
-    message: 'Gire o celular para o modo paisagem para continuar a partida.'
   }
 });
 
 const TOUCH_SIZE_OPTIONS = Object.freeze([
   { value: 'pequeno', label: 'Pequeno' },
   { value: 'medio', label: 'Médio' },
-  { value: 'grande', label: 'Grande' }
+  { value: 'grande', label: 'Grande' },
+  { value: 'gigante', label: 'Gigante' }
 ]);
 
 const TOUCH_POS_OPTIONS = Object.freeze([
@@ -824,7 +822,7 @@ export class PauseOverlay {
       ? 'Reduzir efeitos: Ligado'
       : 'Reduzir efeitos: Desligado';
 
-    const isTouch = controlMode === 'touch';
+    const isTouch = controlMode === 'touch' || isCompactMobileViewport();
     this.touchControlsSection.hidden = !isTouch;
     if (this.nonTouchControlsCard) {
       this.nonTouchControlsCard.hidden = isTouch;
@@ -836,7 +834,7 @@ export class PauseOverlay {
       this.helpCards.gamepad.classList.toggle('is-active', controlMode === 'gamepad');
     }
 
-    const tamanho = prefs.toqueTamanho || 'medio';
+    const tamanho = prefs.toqueTamanho || 'grande';
     for (const btn of this.sizeButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.value === tamanho));
     }

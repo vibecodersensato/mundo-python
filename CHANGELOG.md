@@ -4,6 +4,21 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Suporte livre a retrato (em pé) e paisagem (deitado) no celular:** todas as telas, fases, Mapa dos mundos, Fase 0 e Canteiro de Obras agora funcionam nos dois modos sem bloqueio nem pausa por orientação; no modo em pé, o palco 16:9 fica na parte superior e os controles de toque na área escura inferior (estilo portátil), sem cobrir a fase, adaptando-se automaticamente ao girar o aparelho.
+- **Nova opção Gigante para os botões de toque:** o menu **Controle** agora oferece quatro tamanhos (**Pequeno**, **Médio**, **Grande** e **Gigante**).
+
+### Alterado
+
+- **Padrões mais confortáveis nos botões de toque:** o tamanho padrão dos botões virtuais passa a ser **Grande** (com altura padrão **Média**), com aplicação global e imediata em todas as cenas.
+- **Botão de pausa único e padronizado:** desenhado um único botão de pausa retrô em 8 bits (borda dourada e ícone `II` em SVG) fixo no canto superior direito de todas as telas, eliminando botões duplicados no celular e diferenças visuais entre cenas.
+- **Manifesto PWA com orientação livre:** alterado para `"orientation": "any"`, permitindo girar o aplicativo instalado livremente.
+
+### Corrigido
+
+- Corrigida a exibição e a gravação das preferências de tamanho e altura dos botões de toque no menu **Controle** em dispositivos móveis, telas pequenas e emulação mobile do navegador em todas as cenas.
+
 ## [1.6.0] - 2026-12-26
 
 ### Adicionado

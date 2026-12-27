@@ -5,7 +5,6 @@ import {
   createPauseState,
   getPrimaryPauseReason,
   isPaused,
-  removePauseReason,
   resumeFromUser,
   stepStageTimer,
   toggleManualPause
@@ -45,26 +44,16 @@ describe('pause and orientation state logic', () => {
     expect(state.mutedByFocus).toBe(false);
   });
 
-  it('bloqueia retomada em retrato e libera quando volta para paisagem', () => {
+  it('ignora motivo portrait e permite retomar livremente sem bloqueio por orientação', () => {
     let state = createPauseState();
     state = addPauseReason(state, 'portrait');
 
-    expect(isPaused(state)).toBe(true);
-    expect(getPrimaryPauseReason(state)).toBe('portrait');
-    expect(canResumeFromButton(state)).toBe(false);
-
-    // Tentar retomar ainda em pé mantém pausado
-    state = resumeFromUser(state);
-    expect(isPaused(state)).toBe(true);
-
-    // Volta para paisagem e jogador confirma retomada
-    state = removePauseReason(state, 'portrait');
     expect(isPaused(state)).toBe(false);
+    expect(getPrimaryPauseReason(state)).toBe(null);
+    expect(canResumeFromButton(state)).toBe(true);
 
-    // Se havia outro motivo junto (ex.: desconexão), continua pausado até retomar
+    // Desconexão de joystick continua pausando e pode ser retomada normalmente
     state = addPauseReason(state, 'gamepad-disconnect');
-    state = addPauseReason(state, 'portrait');
-    state = removePauseReason(state, 'portrait');
     expect(isPaused(state)).toBe(true);
     expect(getPrimaryPauseReason(state)).toBe('gamepad-disconnect');
     expect(canResumeFromButton(state)).toBe(true);
