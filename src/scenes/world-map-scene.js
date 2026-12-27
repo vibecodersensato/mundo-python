@@ -443,17 +443,15 @@ export class WorldMapScene extends Phaser.Scene {
     this.refreshCompletedChecks();
     stage.appendChild(marker);
 
-    // Setas triangulares aos lados do personagem indicando direções disponíveis na trilha
+    // Setas triangulares ancoradas exatamente sobre a caixa proporcional do personagem
     const nodeArrows = document.createElement('div');
     nodeArrows.id = 'world-map-node-arrows';
     nodeArrows.style.position = 'absolute';
-    nodeArrows.style.transform = 'translate(-50%, -145%)';
-    nodeArrows.style.width = 'clamp(48px, 7.2%, 88px)';
-    nodeArrows.style.display = 'flex';
-    nodeArrows.style.alignItems = 'center';
-    nodeArrows.style.justifyContent = 'space-between';
+    nodeArrows.style.width = 'clamp(28px, 4.2%, 52px)';
+    nodeArrows.style.aspectRatio = '1 / 1';
+    nodeArrows.style.transform = 'translate(-50%, -88%)';
     nodeArrows.style.pointerEvents = 'none';
-    nodeArrows.style.zIndex = '4';
+    nodeArrows.style.zIndex = '6';
 
     const prevArrow = document.createElement('button');
     prevArrow.type = 'button';

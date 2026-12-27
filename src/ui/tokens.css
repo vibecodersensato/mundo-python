@@ -906,8 +906,11 @@ html.mp-portrait-handheld .mp-speech-bubble--bottom {
 }
 
 .world-map-node-arrow {
-  width: clamp(18px, 2.8vw, 28px);
-  height: clamp(18px, 2.8vw, 28px);
+  position: absolute;
+  top: 52%;
+  transform: translateY(-50%);
+  width: 42%;
+  height: 42%;
   padding: 0;
   border: 0;
   background: transparent;
@@ -919,14 +922,22 @@ html.mp-portrait-handheld .mp-speech-bubble--bottom {
 }
 
 .world-map-node-arrow--left {
-  animation: mpMapArrowBobLeft 900ms ease-in-out infinite;
+  right: 108%;
 }
 
 .world-map-node-arrow--right {
+  left: 108%;
+}
+
+.world-map-node-arrow--left svg {
+  animation: mpMapArrowBobLeft 900ms ease-in-out infinite;
+}
+
+.world-map-node-arrow--right svg {
   animation: mpMapArrowBobRight 900ms ease-in-out infinite;
 }
 
-.world-map-node-arrows--comfort .world-map-node-arrow {
+.world-map-node-arrows--comfort .world-map-node-arrow svg {
   animation: none;
 }
 
