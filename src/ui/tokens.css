@@ -534,6 +534,12 @@ html.mp-black-stage-active {
   font-size: 20px;
 }
 
+.touch-controls--gigante .button-touch-arcade {
+  width: clamp(78px, 21vw, 88px);
+  height: clamp(78px, 21vw, 88px);
+  font-size: 24px;
+}
+
 .touch-controls__pause {
   position: fixed;
   top: max(var(--space-sm), env(safe-area-inset-top));

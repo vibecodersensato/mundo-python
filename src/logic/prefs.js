@@ -1,14 +1,14 @@
 export const PREFS_STORAGE_KEY = 'mundo-python:prefs';
 export const PREFS_SCHEMA_VERSION = 1;
 
-export const TOUCH_SIZES = Object.freeze(['pequeno', 'medio', 'grande']);
+export const TOUCH_SIZES = Object.freeze(['pequeno', 'medio', 'grande', 'gigante']);
 export const TOUCH_POSITIONS = Object.freeze(['baixa', 'media', 'alta']);
 
 export const DEFAULT_PREFS = Object.freeze({
   versaoEsquema: PREFS_SCHEMA_VERSION,
   confortoVisual: false,
-  toqueTamanho: 'medio',
-  toquePosicao: 'media',
+  toqueTamanho: 'grande',
+  toquePosicao: 'alta',
   volumeMusica: 0.5,
   volumeEfeitos: 0.7
 });

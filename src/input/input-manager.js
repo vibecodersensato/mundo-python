@@ -11,7 +11,7 @@ export class InputManager {
   constructor(
     scene,
     {
-      touchLayout = { tamanho: 'medio', posicao: 'media' },
+      touchLayout = { tamanho: 'grande', posicao: 'alta' },
       onGamepadDisconnect,
       onGamepadWarningChange,
       onTouchPause

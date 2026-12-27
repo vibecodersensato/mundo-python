@@ -33,7 +33,8 @@ const REASON_COPY = Object.freeze({
 const TOUCH_SIZE_OPTIONS = Object.freeze([
   { value: 'pequeno', label: 'Pequeno' },
   { value: 'medio', label: 'Médio' },
-  { value: 'grande', label: 'Grande' }
+  { value: 'grande', label: 'Grande' },
+  { value: 'gigante', label: 'Gigante' }
 ]);
 
 const TOUCH_POS_OPTIONS = Object.freeze([
@@ -836,12 +837,12 @@ export class PauseOverlay {
       this.helpCards.gamepad.classList.toggle('is-active', controlMode === 'gamepad');
     }
 
-    const tamanho = prefs.toqueTamanho || 'medio';
+    const tamanho = prefs.toqueTamanho || 'grande';
     for (const btn of this.sizeButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.value === tamanho));
     }
 
-    const posicao = prefs.toquePosicao || 'media';
+    const posicao = prefs.toquePosicao || 'alta';
     for (const btn of this.posButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.value === posicao));
     }

@@ -13,7 +13,7 @@ function isTouchCapableDevice() {
 }
 
 export class TouchInput {
-  constructor({ tamanho = 'medio', posicao = 'media', onPause } = {}) {
+  constructor({ tamanho = 'grande', posicao = 'alta', onPause } = {}) {
     const existing = document.getElementById('touch-controls');
     if (existing) {
       existing.remove();
@@ -119,11 +119,12 @@ export class TouchInput {
     return false;
   }
 
-  applyLayout({ tamanho = 'medio', posicao = 'media' } = {}) {
+  applyLayout({ tamanho = 'grande', posicao = 'alta' } = {}) {
     this.el.classList.remove(
       'touch-controls--pequeno',
       'touch-controls--medio',
       'touch-controls--grande',
+      'touch-controls--gigante',
       'touch-controls--baixa',
       'touch-controls--media',
       'touch-controls--alta'
