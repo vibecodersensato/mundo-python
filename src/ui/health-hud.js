@@ -1,4 +1,5 @@
 import { LINES_PER_LIFE } from '../logic/stage-flow.js';
+import { PauseButton } from './pause-button.js';
 
 const HUD_X = 8;
 const HUD_Y = 8;
@@ -15,8 +16,6 @@ const CODE_BAR_H = 5;
 const AMMO_Y = CODE_BAR_Y + CODE_BAR_H + 6;
 const TIMER_X = 160;
 const TIMER_Y = 12;
-const PAUSE_BTN_X = 303;
-const PAUSE_BTN_Y = 13;
 const RIGHT_COL_X = 290;
 
 export class HealthHud {
@@ -201,24 +200,13 @@ export class HealthHud {
       this.elements.push(this.pendriveIcon);
     }
 
-    this.pauseBtn = scene.add
-      .text(PAUSE_BTN_X, PAUSE_BTN_Y, 'II', {
-        fontFamily: '"Press Start 2P", monospace',
-        fontSize: '7px',
-        color: '#f6b94e',
-        backgroundColor: '#181b27',
-        padding: { x: 3, y: 3 }
-      })
-      .setOrigin(0.5, 0.5)
-      .setScrollFactor(0)
-      .setDepth(63)
-      .setInteractive({ useHandCursor: true });
-    this.pauseBtn.on('pointerdown', () => {
-      if (typeof onTogglePause === 'function') {
-        onTogglePause();
+    this.pauseButton = new PauseButton({
+      onClick: () => {
+        if (typeof onTogglePause === 'function') {
+          onTogglePause();
+        }
       }
     });
-    this.elements.push(this.pauseBtn);
 
     this.lastSignature = '';
     this.update({
@@ -322,6 +310,10 @@ export class HealthHud {
   }
 
   destroy() {
+    if (this.pauseButton) {
+      this.pauseButton.destroy();
+      this.pauseButton = null;
+    }
     if (this.timerOverlayEl) {
       this.timerOverlayEl.remove();
       this.timerOverlayEl = null;

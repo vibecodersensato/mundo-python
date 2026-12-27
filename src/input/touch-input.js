@@ -44,22 +44,10 @@ export class TouchInput {
 
     this.runBtn = this.createButton('run', '⚡', 'Correr ou lançar tecla');
     this.jumpBtn = this.createButton('jump', '▲', 'Pular');
-    this.pauseBtn = document.createElement('button');
-    this.pauseBtn.type = 'button';
-    this.pauseBtn.className = 'touch-controls__pause';
-    this.pauseBtn.textContent = '⏸';
-    this.pauseBtn.setAttribute('aria-label', 'Pausar jogo');
-    this.pauseBtn.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      this.queuedPausePress = true;
-      if (typeof this.onPause === 'function') {
-        this.onPause();
-      }
-    });
 
     actions.append(this.runBtn, this.jumpBtn);
 
-    this.el.append(dpad, actions, this.pauseBtn);
+    this.el.append(dpad, actions);
     const root = document.getElementById('app') || document.body;
     root.appendChild(this.el);
 

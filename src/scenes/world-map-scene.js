@@ -27,6 +27,7 @@ import {
   playIrisOpen
 } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
+import { PauseButton } from '../ui/pause-button.js';
 import {
   computePolylineLength,
   getNextUnlockedNodeIndex,
@@ -604,28 +605,18 @@ export class WorldMapScene extends Phaser.Scene {
     badge.style.padding = '8px 14px';
     badge.style.textShadow = '0 1px 0 #000';
 
-    const menuBtn = document.createElement('button');
-    menuBtn.type = 'button';
-    menuBtn.id = 'world-map-menu-btn';
-    menuBtn.textContent = '⏸';
-    menuBtn.setAttribute('aria-label', 'Abrir menu de pausa');
-    menuBtn.style.justifySelf = 'end';
-    menuBtn.style.pointerEvents = 'auto';
-    menuBtn.style.minWidth = '44px';
-    menuBtn.style.minHeight = '44px';
-    menuBtn.style.fontSize = '16px';
-    menuBtn.style.color = '#ffffff';
-    menuBtn.style.backgroundColor = 'rgba(24, 27, 39, 0.82)';
-    menuBtn.style.border = '2px solid #f6b94e';
-    menuBtn.style.borderRadius = '8px';
-    menuBtn.style.cursor = 'pointer';
-    menuBtn.style.touchAction = 'manipulation';
-    menuBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      this.togglePauseMenu();
+    const menuSpacer = document.createElement('div');
+    menuSpacer.style.width = '44px';
+    menuSpacer.style.height = '44px';
+    menuSpacer.style.justifySelf = 'end';
+    menuSpacer.style.pointerEvents = 'none';
+
+    this.pauseButton = new PauseButton({
+      ariaLabel: 'Abrir menu de pausa',
+      onClick: () => this.togglePauseMenu()
     });
 
-    topRow.append(vitalsHud, badge, menuBtn);
+    topRow.append(vitalsHud, badge, menuSpacer);
 
     const bottomRow = document.createElement('div');
     bottomRow.style.display = 'flex';
@@ -924,6 +915,10 @@ export class WorldMapScene extends Phaser.Scene {
   destroyOverlayHud() {
     this.clearTrailDots();
     this.destroyMenuOverlays();
+    if (this.pauseButton) {
+      this.pauseButton.destroy();
+      this.pauseButton = null;
+    }
     if (this.hudEl) {
       this.hudEl.remove();
       this.hudEl = null;

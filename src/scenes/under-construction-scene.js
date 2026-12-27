@@ -22,6 +22,7 @@ import {
   playIrisOpen
 } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
+import { PauseButton } from '../ui/pause-button.js';
 import { SpeechBubble } from '../ui/speech-bubble.js';
 import { TamagotchiOverlay } from '../ui/tamagotchi-overlay.js';
 
@@ -64,7 +65,7 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.scoreboardEl = null;
     this.scoreCurrentEl = null;
     this.scoreBestEl = null;
-    this.pauseBtnEl = null;
+    this.pauseButton = null;
     this.runnerState = null;
     this.runnerAccumulator = 0;
     this.runnerElapsedSec = 0;
@@ -351,7 +352,8 @@ export class UnderConstructionScene extends Phaser.Scene {
     document.getElementById('under-construction-banner')?.remove();
     document.getElementById('under-construction-scoreboard')?.remove();
     document.getElementById('under-construction-back-btn')?.remove();
-    document.getElementById('under-construction-pause-btn')?.remove();
+    this.pauseButton?.destroy();
+    this.pauseButton = null;
 
     const banner = document.createElement('div');
     banner.id = 'under-construction-banner';
@@ -478,41 +480,24 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.scoreBestEl = bestBox.lcd;
     this.updateConstructionScoreboard();
 
-    const pauseBtn = document.createElement('button');
-    pauseBtn.type = 'button';
-    pauseBtn.id = 'under-construction-pause-btn';
-    pauseBtn.textContent = '⏸';
-    pauseBtn.setAttribute('aria-label', 'Pausar');
-    pauseBtn.style.position = 'fixed';
-    pauseBtn.style.top = '10px';
-    pauseBtn.style.right = '12px';
-    pauseBtn.style.zIndex = '28';
-    pauseBtn.style.minWidth = '40px';
-    pauseBtn.style.minHeight = '40px';
-    pauseBtn.style.border = '2px solid #f6b94e';
-    pauseBtn.style.borderRadius = '8px';
-    pauseBtn.style.background = 'rgba(24, 27, 39, 0.88)';
-    pauseBtn.style.color = '#ffffff';
-    pauseBtn.style.fontSize = '15px';
-    pauseBtn.style.cursor = 'pointer';
-    pauseBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (this.mode === 'runner') {
-        this.closeTamagotchi();
-        return;
-      }
-      if (this.paused) {
-        this.closePause();
-      } else {
-        this.openPause('manual');
+    this.pauseButton = new PauseButton({
+      ariaLabel: 'Pausar',
+      onClick: () => {
+        if (this.mode === 'runner') {
+          this.closeTamagotchi();
+          return;
+        }
+        if (this.paused) {
+          this.closePause();
+        } else {
+          this.openPause('manual');
+        }
       }
     });
 
     const root = document.getElementById('app') || document.body;
-    root.append(banner, scoreboard, pauseBtn);
+    root.append(banner, scoreboard);
     this.bannerEl = banner;
-    this.pauseBtnEl = pauseBtn;
   }
 
   getSpeechBubbleAnchor() {
@@ -596,9 +581,8 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.runnerTouchTap = false;
     this.runnerTouchHeld = false;
 
-    if (this.pauseBtnEl) {
-      this.pauseBtnEl.textContent = '✕';
-      this.pauseBtnEl.setAttribute('aria-label', 'Fechar Tamagotchi');
+    if (this.pauseButton) {
+      this.pauseButton.setMode('close', 'Fechar Tamagotchi');
     }
 
     if (!this.tamagotchiOverlay?.visible) {
@@ -622,9 +606,8 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.runnerTouchTap = false;
     this.runnerTouchHeld = false;
     this.tamagotchiOverlay?.hide({ comfortMode: Boolean(this.prefs?.confortoVisual) });
-    if (this.pauseBtnEl) {
-      this.pauseBtnEl.textContent = '⏸';
-      this.pauseBtnEl.setAttribute('aria-label', 'Pausar');
+    if (this.pauseButton) {
+      this.pauseButton.setMode('pause', 'Pausar');
     }
     this.updateConstructionScoreboard();
 
@@ -865,8 +848,8 @@ export class UnderConstructionScene extends Phaser.Scene {
     this.scoreboardEl = null;
     this.scoreCurrentEl = null;
     this.scoreBestEl = null;
-    this.pauseBtnEl?.remove();
-    this.pauseBtnEl = null;
+    this.pauseButton?.destroy();
+    this.pauseButton = null;
     this.tamagotchiOverlay?.destroy?.();
     this.tamagotchiOverlay = null;
     this.speechBubble?.destroy?.();
