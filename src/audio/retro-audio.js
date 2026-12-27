@@ -1,15 +1,30 @@
 import { MobileSilentAudioUnlock } from './silent-mode-audio.js';
+import { getSoundEngine } from './sound-engine.js';
 
 export class RetroAudio {
   constructor({
     musicVolume = 0.5,
     sfxVolume = 0.7,
-    win = typeof window !== 'undefined' ? window : null,
-    doc = typeof document !== 'undefined' ? document : null,
-    nav = typeof navigator !== 'undefined' ? navigator : null,
+    win,
+    doc,
+    nav,
     silentUnlock = null
   } = {}) {
-    this.win = win;
+    const isIsolated =
+      win !== undefined || doc !== undefined || nav !== undefined || silentUnlock !== null;
+    this.sharedEngine = isIsolated ? null : getSoundEngine();
+
+    if (this.sharedEngine) {
+      this.sharedEngine.setVolumes({ musicVolume, sfxVolume });
+      this.unlock = () => this.sharedEngine.unlock();
+      return;
+    }
+
+    const resolvedWin = win !== undefined ? win : typeof window !== 'undefined' ? window : null;
+    const resolvedDoc = doc !== undefined ? doc : typeof document !== 'undefined' ? document : null;
+    const resolvedNav = nav !== undefined ? nav : typeof navigator !== 'undefined' ? navigator : null;
+
+    this.win = resolvedWin;
     this.ctx = null;
     this.musicVolume = musicVolume;
     this.sfxVolume = sfxVolume;
@@ -17,9 +32,9 @@ export class RetroAudio {
     this.silentUnlock =
       silentUnlock ||
       new MobileSilentAudioUnlock({
-        win,
-        doc,
-        nav,
+        win: resolvedWin,
+        doc: resolvedDoc,
+        nav: resolvedNav,
         audible: this.isAudible()
       });
 
@@ -50,10 +65,17 @@ export class RetroAudio {
   }
 
   isAudible() {
+    if (this.sharedEngine) {
+      return this.sharedEngine.isAudible();
+    }
     return !this.muted && (this.musicVolume > 0 || this.sfxVolume > 0);
   }
 
   setVolumes({ musicVolume, sfxVolume }) {
+    if (this.sharedEngine) {
+      this.sharedEngine.setVolumes({ musicVolume, sfxVolume });
+      return;
+    }
     if (typeof musicVolume === 'number') {
       this.musicVolume = Math.min(1, Math.max(0, musicVolume));
     }
@@ -66,6 +88,10 @@ export class RetroAudio {
   }
 
   setMuted(muted) {
+    if (this.sharedEngine) {
+      this.sharedEngine.setMuted(muted);
+      return;
+    }
     this.muted = Boolean(muted);
     if (this.silentUnlock) {
       this.silentUnlock.setAudible(this.isAudible());
@@ -73,6 +99,10 @@ export class RetroAudio {
   }
 
   playTone({ freqStart = 440, freqEnd = 440, duration = 0.1, type = 'square' }) {
+    if (this.sharedEngine) {
+      this.sharedEngine.playTone({ freqStart, freqEnd, duration, type });
+      return;
+    }
     if (this.muted || this.sfxVolume <= 0 || !this.ctx || this.ctx.state !== 'running') {
       return;
     }
@@ -93,6 +123,10 @@ export class RetroAudio {
   }
 
   playSfx(kind) {
+    if (this.sharedEngine) {
+      this.sharedEngine.playSfx(kind);
+      return;
+    }
     switch (kind) {
       case 'jump':
         this.playTone({ freqStart: 280, freqEnd: 560, duration: 0.11, type: 'square' });
@@ -127,6 +161,9 @@ export class RetroAudio {
   }
 
   destroy() {
+    if (this.sharedEngine) {
+      return;
+    }
     if (this.win && typeof this.win.removeEventListener === 'function') {
       this.win.removeEventListener('pointerdown', this.unlock);
       this.win.removeEventListener('touchstart', this.unlock);

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { applyPlaybackAudioSession } from '../audio/silent-mode-audio.js';
+import { getSoundEngine } from '../audio/sound-engine.js';
 import { loadPrefs } from '../logic/prefs.js';
 import {
   enqueueBundleAssets,
@@ -137,22 +137,17 @@ export class PreloadScene extends Phaser.Scene {
 
       const storage = typeof window !== 'undefined' ? window.localStorage : null;
       const prefs = loadPrefs(storage);
-      let openingMusic = null;
-
-      if ((prefs?.volumeMusica ?? 0) > 0 && typeof Audio === 'function') {
-        applyPlaybackAudioSession();
-        openingMusic = new Audio('assets/audio/abertura.mp3');
-        openingMusic.loop = true;
-        openingMusic.preload = 'auto';
-        openingMusic.volume = Math.min(1, Math.max(0, prefs.volumeMusica));
-        const p = openingMusic.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {});
-        }
-      }
+      const sound = getSoundEngine();
+      sound.setVolumes({
+        musicVolume: prefs.volumeMusica,
+        sfxVolume: prefs.volumeEfeitos
+      });
+      sound.unlock();
+      sound.preloadSfx(['guanabara-queda']);
+      sound.playMusic('abertura', { loop: true });
 
       this.destroyLoadingBar();
-      this.scene.start('StartScreenScene', { openingMusic });
+      this.scene.start('StartScreenScene');
     };
 
     if (typeof document === 'undefined') {
