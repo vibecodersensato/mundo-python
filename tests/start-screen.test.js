@@ -1,4 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { ASSET_BUNDLES } from '../src/logic/asset-bundles.js';
+import { CREDITS_ENTRIES } from '../src/logic/credits-catalog.js';
 import {
   advanceChaseRound,
   CHASE_CAST,
@@ -126,5 +131,59 @@ describe('start-screen logic', () => {
         '2-1': {}
       })
     ).toBe(4);
+  });
+
+  it('configura trilha de abertura em loop com pré-tela JOGAR e pausa por foco na Tela de Start', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const preloadCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/preload-scene.js'),
+      'utf8'
+    );
+    const sceneCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/start-screen-scene.js'),
+      'utf8'
+    );
+    expect(preloadCode).toContain('▶ JOGAR');
+    expect(preloadCode).toContain("new Audio('assets/audio/abertura.mp3')");
+    expect(sceneCode).toContain("new Audio('assets/audio/abertura.mp3')");
+    expect(sceneCode).toContain('this.prefs?.volumeMusica');
+    expect(sceneCode).toContain('music.loop = true');
+    expect(sceneCode).toContain('visibilitychange');
+    expect(sceneCode).toContain('this.openingMusic.pause()');
+  });
+
+  it('corta a trilha de abertura ao iniciar e toca o efeito sonoro de queda do professor', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const sceneCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/start-screen-scene.js'),
+      'utf8'
+    );
+    expect(sceneCode).toContain("new Audio('assets/audio/guanabara-queda.mp3')");
+    const stopIdx = sceneCode.indexOf('this.stopOpeningMusic()');
+    const fallIdx = sceneCode.indexOf('this.playFallSfx()');
+    expect(stopIdx).toBeGreaterThan(-1);
+    expect(fallIdx).toBeGreaterThan(stopIdx);
+    expect(sceneCode).toContain('this.prefs?.volumeEfeitos');
+  });
+
+  it('pré-carrega abertura.mp3 e guanabara-queda.mp3 no pacote critical e credita a trilha sonora', () => {
+    const criticalAudio = ASSET_BUNDLES.critical.assets.filter((a) => a.type === 'audio');
+    expect(criticalAudio).toEqual([
+      { type: 'audio', key: 'bgm-abertura', path: 'assets/audio/abertura.mp3' },
+      { type: 'audio', key: 'sfx-guanabara-queda', path: 'assets/audio/guanabara-queda.mp3' }
+    ]);
+
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const bundleLoaderCode = fs.readFileSync(
+      path.join(appRoot, 'src/objects/bundle-loader.js'),
+      'utf8'
+    );
+    expect(bundleLoaderCode).toContain("item.type === 'audio'");
+    expect(bundleLoaderCode).toContain('scene.load.audio(item.key, item.path)');
+
+    const soundtrackCredit = CREDITS_ENTRIES.find((c) => c.item === 'Trilha sonora 8 bits');
+    expect(soundtrackCredit).toBeDefined();
+    expect(soundtrackCredit.author).toContain('Suno AI');
+    expect(soundtrackCredit.license).toBeTruthy();
   });
 });
