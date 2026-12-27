@@ -1,3 +1,4 @@
+import { formatAppVersion, getAppVersion } from '../logic/app-version.js';
 import {
   closePauseSubmenu,
   createPauseMenuState,
@@ -190,6 +191,13 @@ export class PauseOverlay {
 
     this.resumeBtn = this.mainButtonsById.get('resume') || null;
     this.mapBtn = this.mainButtonsById.get('map') || null;
+
+    const versionEl = document.createElement('p');
+    versionEl.className = 'pause-menu__version';
+    versionEl.textContent = formatAppVersion(getAppVersion());
+    this.versionEl = versionEl;
+    list.appendChild(versionEl);
+
     return list;
   }
 
