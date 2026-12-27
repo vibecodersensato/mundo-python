@@ -2,7 +2,7 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
-## [Não lançado]
+## [1.10.0] - 2026-12-27
 
 ### Adicionado
 
@@ -10,6 +10,13 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 - **Engine sonora unificada híbrida:** centralizado todo o áudio do jogo numa única engine (`SoundEngine`), combinando músicas em streaming leve (com continuidade entre cenas, fade, corte seco e pausa automática por foco) e efeitos sonoros em Web Audio API (`AudioBuffer` pré-decodificado com baixa latência, polifonia real, cooldown anti-estouro e fallback 8-bits), compartilhando um único `AudioContext` e o desbloqueio no modo silencioso em todo o jogo.
 - **Trilha sonora temática da Fase 0 (Casa do Professor):** adicionada a trilha `fase0-casa.mp3` otimizada em loop na Casa do Professor com entrada e saída suaves (`fade-in`/`fade-out`), controle de volume ao vivo no menu de pausa e suporte offline.
 - **Trilhas sonoras do Mapa dos mundos e do Mundo 1 (`1-1` e `1-2`):** adicionadas as trilhas `mapa.mp3`, `fase1-1.mp3` e `fase1-2.mp3` otimizadas em loop via `SoundEngine`, com entrada/saída suaves, ajuste de volume ao vivo no menu de pausa e suporte offline.
+- **Atalhos rápidos de áudio no menu principal de pausa:** adicionados botões de presets em linha única (**Mudo**, **Baixo**, **Médio** e **Alto**) com ícones 8 bits para trilha sonora e efeitos sonoros diretamente na página principal da pausa, sincronizados com o ajuste fino em **Configurações → Áudio e Visual** (padrões calibrados em **Médio** 60% para música e **Alto** 100% para efeitos).
+- **Som 8 bits nos diálogos:** adicionado efeito sonoro retrô em onda quadrada acompanhando o surgimento das letras nos balões de diálogo, respeitando o volume de efeitos sonoros.
+- **Efeitos sonoros globais do Professor Guanabara:** integrados os 7 efeitos sonoros oficiais do personagem — queda na abertura, tropeço no chão durante as fases, dano por inimigo ou projétil, vida cheia ao descansar no sofá (junto com a animação dos corações), morte, pulo e disparo da tecla de teclado.
+
+### Corrigido
+
+- Garantido o aquecimento automático no carregamento offline em segundo plano dos novos efeitos sonoros globais do personagem e da trilha do mapa, com atualização da versão do cache offline (`1.10.0`) para renovação automática em dispositivos que já possuíam versões anteriores em cache.
 
 ## [1.9.0] - 2026-12-27
 
