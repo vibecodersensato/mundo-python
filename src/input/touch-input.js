@@ -123,6 +123,7 @@ export class TouchInput {
     );
     if (typeof document !== 'undefined' && document.documentElement) {
       document.documentElement.dataset.touchPos = posicao;
+      document.documentElement.dataset.touchSize = tamanho;
     }
   }
 

@@ -939,9 +939,25 @@ html.mp-portrait-handheld .mp-unified-hud {
   align-items: center;
 }
 
+html.mp-portrait-handheld[data-touch-size='pequeno'] {
+  --mp-touch-btn-h: 48px;
+}
+
+html.mp-portrait-handheld[data-touch-size='medio'] {
+  --mp-touch-btn-h: 60px;
+}
+
+html.mp-portrait-handheld[data-touch-size='grande'] {
+  --mp-touch-btn-h: 74px;
+}
+
+html.mp-portrait-handheld[data-touch-size='gigante'] {
+  --mp-touch-btn-h: clamp(74px, 20vw, 88px);
+}
+
 html.mp-portrait-handheld[data-touch-pos='alta'] .mp-unified-hud {
-  top: auto;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 32px + var(--mp-touch-btn-h, 74px));
+  bottom: auto;
 }
 
 html.mp-portrait-handheld .mp-hud__portrait {
