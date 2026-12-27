@@ -27,7 +27,7 @@ import {
   playIrisOpen
 } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
-import { PauseButton } from '../ui/pause-button.js';
+import { HealthHud } from '../ui/health-hud.js';
 import { TouchInput } from '../input/touch-input.js';
 import {
   computePolylineLength,
@@ -507,105 +507,13 @@ export class WorldMapScene extends Phaser.Scene {
     controls.style.boxSizing = 'border-box';
 
     const topRow = document.createElement('div');
-    topRow.style.display = 'grid';
-    topRow.style.gridTemplateColumns = '1fr auto 1fr';
-    topRow.style.alignItems = 'center';
+    topRow.style.height = '1px';
 
-    const vitalsHud = document.createElement('div');
-    vitalsHud.id = 'world-map-vitals-hud';
-    vitalsHud.style.justifySelf = 'start';
-    vitalsHud.style.display = 'flex';
-    vitalsHud.style.alignItems = 'center';
-    vitalsHud.style.gap = '4px';
-    vitalsHud.style.pointerEvents = 'none';
-    vitalsHud.style.userSelect = 'none';
-
-    const portraitBox = document.createElement('div');
-    portraitBox.style.width = 'clamp(34px, 6.2vh, 48px)';
-    portraitBox.style.height = 'clamp(34px, 6.2vh, 48px)';
-    portraitBox.style.border = '2px solid #f6b94e';
-    portraitBox.style.backgroundColor = '#202331';
-    portraitBox.style.boxShadow = '0 0 0 2px #181b27';
-    portraitBox.style.boxSizing = 'border-box';
-    portraitBox.style.overflow = 'hidden';
-    const portraitImg = document.createElement('img');
-    portraitImg.src = 'assets/logo.png';
-    portraitImg.alt = 'Professor Guanabara';
-    portraitImg.style.width = '100%';
-    portraitImg.style.height = '100%';
-    portraitImg.style.objectFit = 'cover';
-    portraitImg.style.imageRendering = 'pixelated';
-    portraitBox.appendChild(portraitImg);
-
-    const barsCol = document.createElement('div');
-    barsCol.style.display = 'flex';
-    barsCol.style.flexDirection = 'column';
-    barsCol.style.gap = '4px';
-
-    const hpTrack = document.createElement('div');
-    hpTrack.style.width = 'clamp(96px, 18vh, 148px)';
-    hpTrack.style.height = 'clamp(12px, 2.2vh, 18px)';
-    hpTrack.style.border = '2px solid #f6b94e';
-    hpTrack.style.backgroundColor = '#000000';
-    hpTrack.style.boxShadow = '0 0 0 2px #181b27';
-    hpTrack.style.boxSizing = 'border-box';
-    hpTrack.style.overflow = 'hidden';
-
-    const hpFill = document.createElement('div');
-    hpFill.style.height = '100%';
-    hpFill.style.width = '100%';
-    hpFill.style.background = 'linear-gradient(to bottom, #ff5449 0 40%, #d9261c 40% 100%)';
-    hpTrack.appendChild(hpFill);
-
-    const lowerRow = document.createElement('div');
-    lowerRow.style.display = 'flex';
-    lowerRow.style.alignItems = 'center';
-    lowerRow.style.gap = '6px';
-
-    const codeTrack = document.createElement('div');
-    codeTrack.style.width = 'clamp(68px, 13vh, 106px)';
-    codeTrack.style.height = 'clamp(7px, 1.3vh, 10px)';
-    codeTrack.style.border = '1px solid #434654';
-    codeTrack.style.backgroundColor = '#202331';
-    codeTrack.style.boxShadow = '0 0 0 1px #181b27';
-    codeTrack.style.boxSizing = 'border-box';
-    codeTrack.style.overflow = 'hidden';
-
-    const codeFill = document.createElement('div');
-    codeFill.style.height = '100%';
-    codeFill.style.width = '0%';
-    codeFill.style.background = 'linear-gradient(to bottom, #5e8bff 0 40%, #2a5be0 40% 100%)';
-    codeTrack.appendChild(codeFill);
-
-    const livesLabel = document.createElement('span');
-    livesLabel.style.fontFamily = '"Press Start 2P", monospace';
-    livesLabel.style.fontSize = 'clamp(9px, 1.9vh, 14px)';
-    livesLabel.style.color = '#f6b94e';
-    livesLabel.style.backgroundColor = '#181b27';
-    livesLabel.style.padding = '2px 4px';
-    livesLabel.style.lineHeight = '1';
-    livesLabel.textContent = '×4';
-
-    lowerRow.append(codeTrack, livesLabel);
-    barsCol.append(hpTrack, lowerRow);
-    vitalsHud.append(portraitBox, barsCol);
-
-    this.hpFillEl = hpFill;
-    this.codeFillEl = codeFill;
-    this.livesLabelEl = livesLabel;
-
-    const menuSpacer = document.createElement('div');
-    menuSpacer.style.width = '44px';
-    menuSpacer.style.height = '44px';
-    menuSpacer.style.justifySelf = 'end';
-    menuSpacer.style.pointerEvents = 'none';
-
-    this.pauseButton = new PauseButton({
-      ariaLabel: 'Abrir menu de pausa',
-      onClick: () => this.togglePauseMenu()
+    this.healthHud = new HealthHud(this, {
+      onTogglePause: () => this.togglePauseMenu(),
+      showTimer: false,
+      showStageCounters: false
     });
-
-    topRow.append(vitalsHud, menuSpacer);
 
     const bottomRow = document.createElement('div');
     bottomRow.style.display = 'flex';
@@ -921,9 +829,9 @@ export class WorldMapScene extends Phaser.Scene {
       this.touchInput = null;
     }
     this.touchSample = null;
-    if (this.pauseButton) {
-      this.pauseButton.destroy();
-      this.pauseButton = null;
+    if (this.healthHud) {
+      this.healthHud.destroy();
+      this.healthHud = null;
     }
     if (this.hudEl) {
       this.hudEl.remove();
@@ -931,9 +839,6 @@ export class WorldMapScene extends Phaser.Scene {
       this.stageEl = null;
       this.markerEl = null;
       this.actionBtnEl = null;
-      this.hpFillEl = null;
-      this.codeFillEl = null;
-      this.livesLabelEl = null;
     }
     const stale = document.getElementById('world-map-hud');
     if (stale) {
@@ -942,6 +847,9 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   updateVitalsHud() {
+    if (!this.healthHud) {
+      return;
+    }
     const hp = Math.max(
       0,
       Math.min(MAX_HP, Math.round(this.globalPlayerState?.hp ?? MAX_HP))
@@ -951,15 +859,13 @@ export class WorldMapScene extends Phaser.Scene {
       Math.min(LINES_PER_LIFE, Math.round(this.globalPlayerState?.codeLines ?? 0))
     );
     const lives = this.globalPlayerState?.lives ?? 4;
-    if (this.hpFillEl) {
-      this.hpFillEl.style.width = `${(hp / MAX_HP) * 100}%`;
-    }
-    if (this.codeFillEl) {
-      this.codeFillEl.style.width = `${(codeLines / LINES_PER_LIFE) * 100}%`;
-    }
-    if (this.livesLabelEl) {
-      this.livesLabelEl.textContent = `×${lives}`;
-    }
+    this.healthHud.update({
+      hp,
+      maxHp: MAX_HP,
+      lives,
+      codeLines,
+      keyboardAmmo: this.globalPlayerState?.keyboardAmmo ?? 0
+    });
   }
 
   getPlayableConfigForNode(nodeIndex) {
