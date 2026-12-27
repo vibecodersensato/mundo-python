@@ -1,4 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  extractLatestChangelogVersion,
+  formatAppVersion,
+  getAppVersion
+} from '../src/logic/app-version.js';
 import {
   closePauseSubmenu,
   createPauseMenuState,
@@ -88,5 +96,55 @@ describe('pause-menu', () => {
     const resume = closePauseSubmenu(backToMain.state);
     expect(resume.shouldResume).toBe(true);
     expect(resume.state.view).toBe('main');
+  });
+
+  it('exibe linha discreta da versão atual no rodapé da página principal do menu de pausa', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const pauseOverlayCode = fs.readFileSync(
+      path.join(appRoot, 'src/ui/pause-overlay.js'),
+      'utf8'
+    );
+    const tokensCss = fs.readFileSync(path.join(appRoot, 'src/ui/tokens.css'), 'utf8');
+
+    expect(formatAppVersion('1.8.0')).toBe('Versão v1.8.0');
+    expect(formatAppVersion('v1.9.1')).toBe('Versão v1.9.1');
+    expect(formatAppVersion('')).toMatch(/^Versão v\d+\.\d+\.\d+$/);
+    expect(getAppVersion()).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(pauseOverlayCode).toContain("versionEl.className = 'pause-menu__version'");
+    expect(pauseOverlayCode).toContain('formatAppVersion(getAppVersion())');
+    expect(tokensCss).toContain('.pause-menu__version');
+  });
+
+  it('mantém a linha de versão restrita à página principal sem afetar submenus nem navegação', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const pauseOverlayCode = fs.readFileSync(
+      path.join(appRoot, 'src/ui/pause-overlay.js'),
+      'utf8'
+    );
+
+    const buildMainBlock = pauseOverlayCode.match(
+      /buildMainView\(\)\s*\{[\s\S]*?return list;\s*\}/
+    );
+    expect(buildMainBlock).not.toBeNull();
+    expect(buildMainBlock[0]).toContain("document.createElement('p')");
+    expect(buildMainBlock[0]).toContain('pause-menu__version');
+    // Só existe uma ocorrência da classe no pause-overlay (não entra nos submenus)
+    expect(pauseOverlayCode.match(/pause-menu__version/g)).toHaveLength(1);
+  });
+
+  it('resolve automaticamente a versão atual a partir do CHANGELOG.md no build', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const changelog = fs.readFileSync(path.join(appRoot, 'CHANGELOG.md'), 'utf8');
+    const viteConfig = fs.readFileSync(path.join(appRoot, 'vite.config.js'), 'utf8');
+
+    const latest = extractLatestChangelogVersion(changelog);
+    expect(latest).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(
+      extractLatestChangelogVersion(
+        '# Changelog\n\n## [Não lançado]\n\n## [2.3.4] - 2026-12-30\n\n## [1.8.0] - 2026-12-27\n'
+      )
+    ).toBe('2.3.4');
+    expect(viteConfig).toContain('__APP_VERSION__');
+    expect(viteConfig).toContain('extractLatestChangelogVersion');
   });
 });
