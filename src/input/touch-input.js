@@ -45,6 +45,7 @@ export class TouchInput {
     root.appendChild(this.el);
 
     this.applyLayout({ tamanho, posicao });
+    this.syncDocumentVisibilityClass();
 
     this.onWindowBlur = () => this.releaseAll();
     this.onViewportSync = () => {
@@ -127,9 +128,16 @@ export class TouchInput {
     }
   }
 
+  syncDocumentVisibilityClass() {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.classList.toggle('mp-touch-controls-visible', this.visible);
+    }
+  }
+
   setVisible(visible) {
     this.visible = Boolean(visible);
     this.el.hidden = !this.visible;
+    this.syncDocumentVisibilityClass();
   }
 
   releaseAll() {
@@ -183,6 +191,9 @@ export class TouchInput {
     window.removeEventListener('resize', this.onViewportSync);
     window.removeEventListener('orientationchange', this.onViewportSync);
     this.releaseAll();
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.classList.remove('mp-touch-controls-visible');
+    }
     if (this.el) {
       this.el.remove();
     }
