@@ -203,7 +203,7 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(createdBufferSources).toHaveLength(2);
 
     // Efeito sem MP3 cai automaticamente no sintetizador 8-bits
-    expect(engine.playSfx('jump')).toBe(true);
+    expect(engine.playSfx('collect')).toBe(true);
     expect(createdOscillators).toHaveLength(1);
 
     // Mudo bloqueia qualquer SFX
@@ -289,5 +289,43 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(engine.playDialogueBlip('y', 4)).toBe(false);
     expect(createdOscillators).toHaveLength(1);
     engine.destroy();
+  });
+
+  it('registra todos os 7 efeitos globais do professor Guanabara em SOUND_EFFECTS, disco e cache offline', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const effects = [
+      'guanabara-queda',
+      'guanabara-chao',
+      'guanabara-dano',
+      'guanabara-encher-vida',
+      'guanabara-morrer',
+      'guanabara-pulo',
+      'guanabara-tiro'
+    ];
+
+    for (const id of effects) {
+      const relPath = SOUND_EFFECTS[id];
+      expect(relPath).toBe(`assets/audio/${id}.mp3`);
+      expect(fs.existsSync(path.join(appRoot, 'public', relPath))).toBe(true);
+    }
+
+    expect(SOUND_EFFECTS.jump).toBe('assets/audio/guanabara-pulo.mp3');
+    expect(SOUND_EFFECTS.hurt).toBe('assets/audio/guanabara-dano.mp3');
+
+    const startCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/start-screen-scene.js'),
+      'utf8'
+    );
+    expect(startCode).toContain("playSfx('guanabara-queda')");
+
+    const playerCode = fs.readFileSync(
+      path.join(appRoot, 'src/objects/player.js'),
+      'utf8'
+    );
+    expect(playerCode).toContain("playSfx('guanabara-pulo')");
+    expect(playerCode).toContain("playSfx('guanabara-morrer')");
+    expect(playerCode).toContain("'guanabara-chao'");
+    expect(playerCode).toContain("'guanabara-dano'");
+    expect(playerCode).not.toContain('guanabara-queda');
   });
 });

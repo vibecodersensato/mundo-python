@@ -1639,7 +1639,6 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
         const pit = resolvePitFall(this.combatState, this.itemState);
         this.combatState = pit.combatState;
         this.itemState = pit.itemState;
-        this.audio?.playSfx('hurt');
         this.triggerUnderwaterDeath();
         return;
       }
@@ -1978,7 +1977,6 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
     }
     this.combatState = hit.combatState;
     this.itemState = hit.itemState;
-    this.audio?.playSfx('hurt');
     this.spawnPlayerBubbles(7, 12);
 
     if (!this.prefs?.confortoVisual) {
@@ -1989,6 +1987,8 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
       this.triggerUnderwaterDeath();
       return;
     }
+
+    this.audio?.playSfx('guanabara-dano');
 
     const pushDir = this.player.sprite.x >= sourceX ? 1 : -1;
     this.waterState.velocityX = pushDir * 72;
@@ -2012,7 +2012,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
     if (this.anims.exists('item-tecla-teclado-spin')) {
       sprite.play('item-tecla-teclado-spin');
     }
-    this.audio?.playSfx('block');
+    this.audio?.playSfx('guanabara-tiro');
     this.spawnPlayerBubbles(2, 6);
 
     this.keyProjectiles.push({
@@ -2118,6 +2118,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
       return;
     }
     this.isDying = true;
+    this.audio?.playSfx('guanabara-morrer');
     this.itemState = {
       ...this.itemState,
       keyboardAmmo: 0
@@ -2333,7 +2334,6 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
       const pit = resolvePitFall(this.combatState, this.itemState);
       this.combatState = pit.combatState;
       this.itemState = pit.itemState;
-      this.audio?.playSfx('hurt');
       this.triggerUnderwaterDeath();
       return;
     }

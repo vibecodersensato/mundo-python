@@ -23,7 +23,15 @@ export function getTrackIdForStage(stageId) {
 }
 
 export const SOUND_EFFECTS = Object.freeze({
-  'guanabara-queda': 'assets/audio/guanabara-queda.mp3'
+  'guanabara-queda': 'assets/audio/guanabara-queda.mp3',
+  'guanabara-chao': 'assets/audio/guanabara-chao.mp3',
+  'guanabara-dano': 'assets/audio/guanabara-dano.mp3',
+  'guanabara-encher-vida': 'assets/audio/guanabara-encher-vida.mp3',
+  'guanabara-morrer': 'assets/audio/guanabara-morrer.mp3',
+  'guanabara-pulo': 'assets/audio/guanabara-pulo.mp3',
+  'guanabara-tiro': 'assets/audio/guanabara-tiro.mp3',
+  jump: 'assets/audio/guanabara-pulo.mp3',
+  hurt: 'assets/audio/guanabara-dano.mp3'
 });
 
 const SYNTH_RECIPES = Object.freeze({

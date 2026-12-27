@@ -1661,6 +1661,8 @@ export class TestStageScene extends Phaser.Scene {
       return;
     }
 
+    this.retroAudio?.playSfx('guanabara-tiro');
+
     const dir = this.player.facingRight ? 1 : -1;
     const startX = this.player.sprite.x + dir * 10;
     const startY = this.player.sprite.y - 10;
@@ -2972,6 +2974,7 @@ export class TestStageScene extends Phaser.Scene {
       return;
     }
 
+    this.retroAudio?.playSfx('guanabara-morrer');
     this.stageFlow = respawnAtCheckpoint(this.stageFlow);
     this.respawnMissingEnemies();
     const pos = getActiveRespawnPosition(this.stageFlow);
@@ -3543,6 +3546,7 @@ export class TestStageScene extends Phaser.Scene {
       this.combatState = pitResult.combatState;
       this.itemState = pitResult.itemState;
       this.stageFlow = { ...this.stageFlow, lives: this.combatState.lives };
+      this.retroAudio?.playSfx('guanabara-morrer');
 
       if (this.healthHud) {
         this.healthHud.update({

@@ -1,3 +1,4 @@
+import { getSoundEngine } from '../audio/sound-engine.js';
 import { getBadgeIndicatorPositions } from '../logic/parallax.js';
 import {
   CHARACTER_GROUND_SINK_PX,
@@ -124,6 +125,7 @@ export class Player {
   triggerDie() {
     this.isDying = true;
     this.activeIdleAnim = null;
+    getSoundEngine().playSfx('guanabara-morrer');
     this.body.setVelocityX(0);
     if (this.body.blocked.down || this.body.touching.down) {
       this.body.setVelocityY(0);
@@ -193,9 +195,9 @@ export class Player {
 
     this.actionState = startPlayerAction(this.actionState, impact.action);
     this.body.setVelocity(impact.velocityX, impact.velocityY);
-    this.playExtraAnim(
-      impact.action === PLAYER_ACTION_STATES.TRIP ? 'professor-trip' : 'professor-knockback'
-    );
+    const isTrip = impact.action === PLAYER_ACTION_STATES.TRIP;
+    getSoundEngine().playSfx(isTrip ? 'guanabara-chao' : 'guanabara-dano');
+    this.playExtraAnim(isTrip ? 'professor-trip' : 'professor-knockback');
   }
 
   triggerCelebrate() {
@@ -369,6 +371,9 @@ export class Player {
 
     this.state = jumpResult.state;
     this.body.setVelocityY(clampFallSpeed(jumpResult.velocityY));
+    if (jumpResult.jumped) {
+      getSoundEngine().playSfx('guanabara-pulo');
+    }
 
     this.updateAnimation({ onGround, moveDir, isRunning: input.run });
 

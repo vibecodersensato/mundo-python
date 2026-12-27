@@ -579,6 +579,7 @@ export class RoomZeroScene extends Phaser.Scene {
   }
 
   spawnRecoveryHearts() {
+    getSoundEngine().playSfx('guanabara-encher-vida');
     if (!this.textures?.exists('shield-heart')) {
       return;
     }

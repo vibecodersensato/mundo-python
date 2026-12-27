@@ -118,7 +118,16 @@ export const ASSET_BUNDLES = Object.freeze({
       { type: 'audio', key: 'bgm-abertura', path: 'assets/audio/abertura.mp3' },
       { type: 'audio', key: 'sfx-guanabara-queda', path: 'assets/audio/guanabara-queda.mp3' }
     ]),
-    cacheOnlyUrls: Object.freeze(['assets/favicon.png', 'assets/audio/mapa.mp3'])
+    cacheOnlyUrls: Object.freeze([
+      'assets/favicon.png',
+      'assets/audio/mapa.mp3',
+      'assets/audio/guanabara-chao.mp3',
+      'assets/audio/guanabara-dano.mp3',
+      'assets/audio/guanabara-encher-vida.mp3',
+      'assets/audio/guanabara-morrer.mp3',
+      'assets/audio/guanabara-pulo.mp3',
+      'assets/audio/guanabara-tiro.mp3'
+    ])
   }),
 
   'room-zero': Object.freeze({
