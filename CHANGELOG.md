@@ -4,6 +4,8 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.9.0] - 2026-12-27
+
 ### Adicionado
 
 - **Áudio em modo silencioso em dispositivos móveis:** músicas e efeitos sonoros agora tocam normalmente em celulares e tablets (incluindo Safari e PWA no iPhone/iPad) mesmo com a chave física lateral no modo silencioso, respeitando os volumes configurados no menu do jogo e pausando automaticamente ao trocar de aba ou bloquear a tela.
