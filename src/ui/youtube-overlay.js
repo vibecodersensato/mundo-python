@@ -7,6 +7,33 @@ const MONITOR_SRC = 'assets/images/fase0/youtube/youtube-tela.webp';
 const STUDIO_SRC = 'assets/images/fase0/youtube/youtube-cenario.webp';
 const PROFESSOR_SHEET_SRC = 'assets/images/fase0/youtube/youtube-professor.webp';
 
+export const YOUTUBE_OVERLAY_ASSET_SRCS = Object.freeze([
+  MONITOR_SRC,
+  STUDIO_SRC,
+  PROFESSOR_SHEET_SRC
+]);
+
+let preloadedYoutubeImages = null;
+
+export function preloadYoutubeOverlayAssets({ force = false } = {}) {
+  if (typeof Image !== 'function') {
+    return [];
+  }
+  if (preloadedYoutubeImages && !force) {
+    return preloadedYoutubeImages;
+  }
+  preloadedYoutubeImages = YOUTUBE_OVERLAY_ASSET_SRCS.map((src) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    if (typeof img.decode === 'function') {
+      img.decode().catch(() => {});
+    }
+    return img;
+  });
+  return preloadedYoutubeImages;
+}
+
 // Coordenadas percentuais exatas da janela preta do player dentro de youtube-tela
 const PLAYER_BOX = Object.freeze({
   left: '25.95%',

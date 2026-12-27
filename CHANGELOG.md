@@ -8,6 +8,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 - Corrigido o deslocamento vertical da área sensível dos botões de toque após girar o celular de retrato para paisagem e voltar para retrato, alinhando o painel de controles ao fluxo do layout em `100dvh` e zerando o deslocamento da viewport a cada rotação.
 - Bloqueado o zoom acidental da tela ao jogar com dois dedos simultâneos em dispositivos móveis (incluindo gestos de pinça no Safari do iOS), preservando a rolagem com um dedo na tela de Créditos.
+- Pré-carregadas e decodificadas na abertura do jogo as imagens da interação com o computador na Fase 0 (monitor, estúdio e spritesheet da aula), eliminando atrasos na primeira abertura do PC.
 
 ## [1.8.0] - 2026-12-27
 
