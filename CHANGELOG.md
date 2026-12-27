@@ -4,20 +4,26 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.7.0] - 2026-12-26
+
 ### Adicionado
 
-- **Suporte livre a retrato (em pé) e paisagem (deitado) no celular:** todas as telas, fases, Mapa dos mundos, Fase 0 e Canteiro de Obras agora funcionam nos dois modos sem bloqueio nem pausa por orientação; no modo em pé, o palco 16:9 fica na parte superior e os controles de toque na área escura inferior (estilo portátil), sem cobrir a fase, adaptando-se automaticamente ao girar o aparelho.
+- **Suporte livre a retrato (em pé) e paisagem (deitado) no celular:** todas as telas, fases, Mapa dos mundos, Fase 0 (incluindo o zoom no computador e os diálogos), Tela de Start e Canteiro de Obras agora funcionam nos dois modos sem bloqueio nem pausa por orientação; no modo em pé, o palco 16:9 fica na parte superior e os controles de toque na área escura inferior (estilo portátil), adaptando-se automaticamente ao girar o aparelho.
 - **Nova opção Gigante para os botões de toque:** o menu **Controle** agora oferece quatro tamanhos (**Pequeno**, **Médio**, **Grande** e **Gigante**).
+- **HUD unificada em 8 bits com botão de pausa integrado:** retrato, barras de vida e linhas de código, vidas, munição/café/combo, cronômetro, pontuação, pendrives e o botão de pausa único agora formam uma única barra padronizada em todo o jogo; no modo retrato, a HUD sai de cima da fase e se acomoda abaixo da tela do jogo (ou logo abaixo dos controles quando a altura estiver em **Alta**), deixando 100% da área de jogo livre.
 
 ### Alterado
 
-- **Padrões mais confortáveis nos botões de toque:** o tamanho padrão dos botões virtuais passa a ser **Grande** (com altura padrão **Média**), com aplicação global e imediata em todas as cenas.
-- **Botão de pausa único e padronizado:** desenhado um único botão de pausa retrô em 8 bits (borda dourada e ícone `II` em SVG) fixo no canto superior direito de todas as telas, eliminando botões duplicados no celular e diferenças visuais entre cenas.
+- **Padrões mais confortáveis nos botões de toque:** o tamanho padrão dos botões virtuais passa a ser **Grande** (com altura padrão **Média**), com aplicação global e imediata em todas as cenas (incluindo o Mapa dos mundos).
+- **Botão de pausa único e padronizado:** desenhado um único botão de pausa retrô em 8 bits (borda dourada e ícone `II` em SVG) integrado ao extremo direito da HUD (e no canto superior direito no Canteiro de Obras), eliminando botões duplicados no celular e diferenças visuais entre cenas.
+- **Menus e diálogos refinados para telas pequenas:** menus de pausa sempre empilhados em coluna única mesmo em telas deitadas de baixa altura, tela de **Créditos e Licenças** com cabeçalho e rodapé fixos (Fechar + cadeado) e lista rolável compacta, janela do repositório no Canteiro de Obras posicionada na área inferior livre em retrato, remoção do rótulo duplicado no topo do Mapa dos mundos e setas direcionais do mapa ancoradas proporcionalmente ao personagem.
+- **Tela de Start aprimorada em retrato e paisagem:** animação de corrida sempre posicionada abaixo da logo do título, com personagens ampliados no modo retrato e palco estendido de ponta a ponta sem barras laterais no modo paisagem.
 - **Manifesto PWA com orientação livre:** alterado para `"orientation": "any"`, permitindo girar o aplicativo instalado livremente.
 
 ### Corrigido
 
-- Corrigida a exibição e a gravação das preferências de tamanho e altura dos botões de toque no menu **Controle** em dispositivos móveis, telas pequenas e emulação mobile do navegador em todas as cenas.
+- Corrigida a exibição e a gravação global das preferências de tamanho e altura dos botões de toque no menu **Controle** em dispositivos móveis, telas pequenas e emulação mobile do navegador em todas as cenas.
+- Mantidos os controles de toque sempre visíveis e funcionais durante a interação com o computador (Fase 0), tanto em retrato quanto em paisagem.
 
 ## [1.6.0] - 2026-12-26
 
