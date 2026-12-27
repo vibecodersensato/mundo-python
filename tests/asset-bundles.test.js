@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   APP_CACHE_VERSION,
   ASSET_BUNDLES,
@@ -132,5 +132,56 @@ describe('asset-bundles', () => {
 
     expect(shouldShowOfflineBar(null, APP_CACHE_VERSION)).toBe(true);
     expect(markOfflineCacheReady(null, APP_CACHE_VERSION)).toBe(false);
+  });
+
+  it('pré-carrega e decodifica os 3 assets do PC da Fase 0 na abertura e no bundle-loader', async () => {
+    const youtubeMod = await import('../src/ui/youtube-overlay.js');
+    expect(typeof youtubeMod.preloadYoutubeOverlayAssets).toBe('function');
+    expect(youtubeMod.YOUTUBE_OVERLAY_ASSET_SRCS).toEqual([
+      'assets/images/fase0/youtube/youtube-tela.webp',
+      'assets/images/fase0/youtube/youtube-cenario.webp',
+      'assets/images/fase0/youtube/youtube-professor.webp'
+    ]);
+
+    const created = [];
+    const prevImage = globalThis.Image;
+    globalThis.Image = class FakeImage {
+      constructor() {
+        this.src = '';
+        this.decode = vi.fn(() => Promise.resolve());
+        created.push(this);
+      }
+    };
+    try {
+      const imgs = youtubeMod.preloadYoutubeOverlayAssets({ force: true });
+      expect(imgs).toHaveLength(3);
+      expect(created.map((i) => i.src)).toEqual(youtubeMod.YOUTUBE_OVERLAY_ASSET_SRCS);
+      for (const img of created) {
+        expect(img.decode).toHaveBeenCalledTimes(1);
+      }
+      // Chamada repetida sem force não recria imagens
+      youtubeMod.preloadYoutubeOverlayAssets();
+      expect(created).toHaveLength(3);
+    } finally {
+      globalThis.Image = prevImage;
+    }
+
+    const preloadCode = fs.readFileSync(
+      path.resolve(__dirname, '../src/scenes/preload-scene.js'),
+      'utf8'
+    );
+    expect(preloadCode).toContain('preloadYoutubeOverlayAssets()');
+
+    const roomZeroCode = fs.readFileSync(
+      path.resolve(__dirname, '../src/scenes/room-zero-scene.js'),
+      'utf8'
+    );
+    expect(roomZeroCode).toContain('preloadYoutubeOverlayAssets()');
+
+    const bundleLoaderCode = fs.readFileSync(
+      path.resolve(__dirname, '../src/objects/bundle-loader.js'),
+      'utf8'
+    );
+    expect(bundleLoaderCode).toContain('res.blob');
   });
 });

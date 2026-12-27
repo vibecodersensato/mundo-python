@@ -39,7 +39,10 @@ import {
 } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { SpeechBubble } from '../ui/speech-bubble.js';
-import { YoutubeOverlay } from '../ui/youtube-overlay.js';
+import {
+  preloadYoutubeOverlayAssets,
+  YoutubeOverlay
+} from '../ui/youtube-overlay.js';
 import { preloadWorldMapAssets } from './world-map-scene.js';
 
 const FEEDBACK_DURATION_MS = 2200;
@@ -212,6 +215,7 @@ export class RoomZeroScene extends Phaser.Scene {
     }
     this.showInteractHint(this.getInitialControlSource());
     // Adia o pré-carregamento do mapa para não disputar CPU/GPU nos primeiros segundos
+    preloadYoutubeOverlayAssets();
     this.mapPreloadTimer = setTimeout(() => {
       this.mapPreloadTimer = null;
       if (typeof requestIdleCallback === 'function') {

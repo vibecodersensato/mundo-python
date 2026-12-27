@@ -4,6 +4,7 @@ import {
   registerBundleAnimations
 } from '../objects/bundle-loader.js';
 import { showLoadError } from '../ui/error-overlay.js';
+import { preloadYoutubeOverlayAssets } from '../ui/youtube-overlay.js';
 import { preloadWorldMapAssets } from './world-map-scene.js';
 
 export class PreloadScene extends Phaser.Scene {
@@ -114,6 +115,7 @@ export class PreloadScene extends Phaser.Scene {
     registerBundleAnimations(this.anims, 'critical');
     this.warmPortraitTexture();
     preloadWorldMapAssets();
+    preloadYoutubeOverlayAssets();
 
     const startStage = () => {
       if (this.hasLoadError || !this.scene.isActive('PreloadScene')) {

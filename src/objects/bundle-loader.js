@@ -355,6 +355,8 @@ function createBundleManager(game) {
     return game.scene.getScene('BootScene') || game.scene.getScenes(true)[0] || null;
   }
 
+  const warmedCacheImages = [];
+
   async function warmCacheOnlyUrls(bundleId, onStep) {
     const urls = ASSET_BUNDLES[bundleId]?.cacheOnlyUrls || [];
     if (urls.length === 0 || typeof fetch !== 'function') {
@@ -364,6 +366,21 @@ function createBundleManager(game) {
       const res = await fetch(url);
       if (!res.ok) {
         throw new Error(`Falha ao baixar ${url}`);
+      }
+      if (typeof res.blob === 'function') {
+        await res.blob();
+      }
+      if (
+        typeof Image === 'function' &&
+        /\.(?:webp|png|jpe?g|gif|avif)(?:\?|$)/i.test(url)
+      ) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = url;
+        if (typeof img.decode === 'function') {
+          await img.decode().catch(() => {});
+        }
+        warmedCacheImages.push(img);
       }
       onStep();
       await yieldIdle(20);
