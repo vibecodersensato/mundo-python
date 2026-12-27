@@ -1,15 +1,36 @@
+import { MobileSilentAudioUnlock } from './silent-mode-audio.js';
+
 export class RetroAudio {
-  constructor({ musicVolume = 0.5, sfxVolume = 0.7 } = {}) {
+  constructor({
+    musicVolume = 0.5,
+    sfxVolume = 0.7,
+    win = typeof window !== 'undefined' ? window : null,
+    doc = typeof document !== 'undefined' ? document : null,
+    nav = typeof navigator !== 'undefined' ? navigator : null,
+    silentUnlock = null
+  } = {}) {
+    this.win = win;
     this.ctx = null;
     this.musicVolume = musicVolume;
     this.sfxVolume = sfxVolume;
     this.muted = false;
+    this.silentUnlock =
+      silentUnlock ||
+      new MobileSilentAudioUnlock({
+        win,
+        doc,
+        nav,
+        audible: this.isAudible()
+      });
 
     this.unlock = () => {
-      if (typeof window === 'undefined') {
+      if (!this.win) {
         return;
       }
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (this.isAudible() && this.silentUnlock) {
+        this.silentUnlock.activate();
+      }
+      const AudioCtx = this.win.AudioContext || this.win.webkitAudioContext;
       if (!AudioCtx) {
         return;
       }
@@ -21,10 +42,15 @@ export class RetroAudio {
       }
     };
 
-    if (typeof window !== 'undefined') {
-      window.addEventListener('pointerdown', this.unlock, { once: true });
-      window.addEventListener('keydown', this.unlock, { once: true });
+    if (this.win && typeof this.win.addEventListener === 'function') {
+      this.win.addEventListener('pointerdown', this.unlock);
+      this.win.addEventListener('touchstart', this.unlock);
+      this.win.addEventListener('keydown', this.unlock);
     }
+  }
+
+  isAudible() {
+    return !this.muted && (this.musicVolume > 0 || this.sfxVolume > 0);
   }
 
   setVolumes({ musicVolume, sfxVolume }) {
@@ -34,10 +60,16 @@ export class RetroAudio {
     if (typeof sfxVolume === 'number') {
       this.sfxVolume = Math.min(1, Math.max(0, sfxVolume));
     }
+    if (this.silentUnlock) {
+      this.silentUnlock.setAudible(this.isAudible());
+    }
   }
 
   setMuted(muted) {
     this.muted = Boolean(muted);
+    if (this.silentUnlock) {
+      this.silentUnlock.setAudible(this.isAudible());
+    }
   }
 
   playTone({ freqStart = 440, freqEnd = 440, duration = 0.1, type = 'square' }) {
@@ -95,9 +127,13 @@ export class RetroAudio {
   }
 
   destroy() {
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('pointerdown', this.unlock);
-      window.removeEventListener('keydown', this.unlock);
+    if (this.win && typeof this.win.removeEventListener === 'function') {
+      this.win.removeEventListener('pointerdown', this.unlock);
+      this.win.removeEventListener('touchstart', this.unlock);
+      this.win.removeEventListener('keydown', this.unlock);
+    }
+    if (this.silentUnlock && typeof this.silentUnlock.destroy === 'function') {
+      this.silentUnlock.destroy();
     }
     if (this.ctx && typeof this.ctx.close === 'function') {
       this.ctx.close().catch(() => {});
