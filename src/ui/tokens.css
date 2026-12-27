@@ -974,8 +974,8 @@ html.mp-portrait-handheld[data-touch-pos='alta'] .mp-unified-hud {
 }
 
 html.mp-portrait-handheld:not(.mp-touch-controls-visible) .mp-unified-hud {
-  top: auto;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  top: calc(env(safe-area-inset-top) + min(56.25vw, 56vh) + 8px);
+  bottom: auto;
 }
 
 html.mp-portrait-handheld .mp-hud__portrait {
