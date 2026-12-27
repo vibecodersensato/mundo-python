@@ -81,7 +81,7 @@ export class YoutubeOverlay {
     root.style.cssText = [
       'position:fixed',
       'inset:0',
-      'z-index:90',
+      'z-index:14',
       'display:none',
       'align-items:center',
       'justify-content:center',

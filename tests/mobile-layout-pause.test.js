@@ -172,6 +172,12 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
       'utf8'
     );
     expect(worldMapCode).toContain('new TouchInput(');
+
+    const youtubeCode = fs.readFileSync(
+      path.join(APP_ROOT, 'src/ui/youtube-overlay.js'),
+      'utf8'
+    );
+    expect(youtubeCode).toContain("'z-index:14'");
   });
 
   it('reage à mudança entre retrato e paisagem atualizando classe e chamando scale.refresh sem reiniciar cena', () => {
