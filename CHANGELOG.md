@@ -4,6 +4,10 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Trilha sonora 8-bits na Tela de Start e som de queda de abertura:** adicionada pré-tela rápida de entrada (`▶ JOGAR`) que libera o áudio automaticamente, trilha `abertura.mp3` otimizada em loop na Tela de Start (pausando ao trocar de aba e cortando imediatamente ao iniciar) e efeito sonoro `guanabara-queda.mp3` sincronizado com a queda do professor, com crédito registrado na tela de Créditos.
+
 ## [1.9.0] - 2026-12-27
 
 ### Adicionado
