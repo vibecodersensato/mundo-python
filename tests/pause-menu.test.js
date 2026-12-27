@@ -26,7 +26,12 @@ describe('pause-menu', () => {
       canResetAll: true,
       canOpenCredits: true
     });
-    expect(fullStage.map((i) => i.id)).toEqual(['resume', 'map', 'match', 'settings']);
+    expect(fullStage.map((i) => i.id)).toEqual(['map', 'match', 'settings', 'resume']);
+    expect(fullStage[fullStage.length - 1]).toEqual({
+      id: 'resume',
+      label: 'Retomar',
+      kind: 'primary'
+    });
 
     const minimal = getMainMenuItems({
       canRestart: false,
@@ -34,7 +39,15 @@ describe('pause-menu', () => {
       canResetStage: false,
       canResetAll: false
     });
-    expect(minimal.map((i) => i.id)).toEqual(['resume', 'settings']);
+    expect(minimal.map((i) => i.id)).toEqual(['settings', 'resume']);
+    expect(minimal[minimal.length - 1].kind).toBe('primary');
+
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const pauseOverlayCode = fs.readFileSync(
+      path.join(appRoot, 'src/ui/pause-overlay.js'),
+      'utf8'
+    );
+    expect(pauseOverlayCode).toContain('this.resumeBtn.focus()');
   });
 
   it('agrupa ações da partida e progresso no submenu Partida conforme capacidades da cena', () => {
