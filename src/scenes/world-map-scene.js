@@ -33,7 +33,6 @@ import {
   computePolylineLength,
   getNextUnlockedNodeIndex,
   getStageIdForTrailNode,
-  getTrailNodeLabel,
   getTrailNodePosition,
   getTrailNodeState,
   getTrailSegmentPoints,
@@ -597,18 +596,6 @@ export class WorldMapScene extends Phaser.Scene {
     this.codeFillEl = codeFill;
     this.livesLabelEl = livesLabel;
 
-    const badge = document.createElement('div');
-    badge.id = 'world-map-node-label';
-    badge.setAttribute('aria-live', 'polite');
-    badge.style.fontFamily = '"Press Start 2P", monospace';
-    badge.style.fontSize = '12px';
-    badge.style.color = '#f6b94e';
-    badge.style.backgroundColor = 'rgba(13, 17, 23, 0.85)';
-    badge.style.border = '2px solid #f6b94e';
-    badge.style.borderRadius = '6px';
-    badge.style.padding = '8px 14px';
-    badge.style.textShadow = '0 1px 0 #000';
-
     const menuSpacer = document.createElement('div');
     menuSpacer.style.width = '44px';
     menuSpacer.style.height = '44px';
@@ -620,7 +607,7 @@ export class WorldMapScene extends Phaser.Scene {
       onClick: () => this.togglePauseMenu()
     });
 
-    topRow.append(vitalsHud, badge, menuSpacer);
+    topRow.append(vitalsHud, menuSpacer);
 
     const bottomRow = document.createElement('div');
     bottomRow.style.display = 'flex';
@@ -704,7 +691,6 @@ export class WorldMapScene extends Phaser.Scene {
 
     this.hudEl = hud;
     this.markerEl = marker;
-    this.nodeLabelEl = badge;
     this.actionBtnEl = actionBtn;
     this.touchSample = null;
     this.touchInput = new TouchInput({
@@ -946,7 +932,6 @@ export class WorldMapScene extends Phaser.Scene {
       this.hudEl = null;
       this.stageEl = null;
       this.markerEl = null;
-      this.nodeLabelEl = null;
       this.actionBtnEl = null;
       this.hpFillEl = null;
       this.codeFillEl = null;
@@ -1003,12 +988,6 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   updateNodeLabel() {
-    if (this.nodeLabelEl) {
-      const stageId = getStageIdForTrailNode(this.currentNode);
-      const isDone = Boolean(stageId && this.saveState?.completedStages?.[stageId]);
-      const baseLabel = getTrailNodeLabel(this.currentNode);
-      this.nodeLabelEl.textContent = isDone ? `${baseLabel} ✓` : baseLabel;
-    }
     if (this.actionBtnEl) {
       const playable = !this.isMoving ? this.getPlayableConfigForNode(this.currentNode) : null;
       this.actionBtnEl.hidden = !playable;

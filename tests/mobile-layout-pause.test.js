@@ -175,6 +175,7 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
       'utf8'
     );
     expect(worldMapCode).toContain('new TouchInput(');
+    expect(worldMapCode).not.toContain('world-map-node-label');
 
     const youtubeCode = fs.readFileSync(
       path.join(APP_ROOT, 'src/ui/youtube-overlay.js'),
