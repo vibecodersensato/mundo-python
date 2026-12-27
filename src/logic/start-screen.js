@@ -25,7 +25,7 @@ const COMFORT_SPEED = 84;
 
 export function getStartPromptMessage(controlSource) {
   if (controlSource === 'touch') {
-    return 'Toque aqui para continuar';
+    return 'Toque na tela para continuar';
   }
   if (controlSource === 'gamepad') {
     return 'Pressione A para começar';

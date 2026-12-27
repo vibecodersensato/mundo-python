@@ -18,7 +18,7 @@ describe('start-screen logic', () => {
 
   it('adapta a mensagem de início conforme o controle ativo', () => {
     expect(getStartPromptMessage('keyboard')).toBe('Pressione ESPAÇO para começar');
-    expect(getStartPromptMessage('touch')).toBe('Toque aqui para continuar');
+    expect(getStartPromptMessage('touch')).toBe('Toque na tela para continuar');
     expect(getStartPromptMessage('gamepad')).toBe('Pressione A para começar');
     expect(getStartPromptMessage('desconhecido')).toBe('Pressione ESPAÇO para começar');
   });
