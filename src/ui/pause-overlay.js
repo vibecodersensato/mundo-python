@@ -1,15 +1,16 @@
 import { formatAppVersion, getAppVersion } from '../logic/app-version.js';
 import {
-  AUDIO_VOLUME_PRESETS,
   closePauseSubmenu,
   createPauseMenuState,
   getMainMenuItems,
   getMatchMenuItems,
   getSettingsMenuItems,
+  MUSIC_VOLUME_PRESETS,
   openPauseSubmenu,
   PAUSE_VIEWS,
   resetPauseMenuState,
   resolveAudioPresetId,
+  SFX_VOLUME_PRESETS,
   SUBMENU_TITLES
 } from '../logic/pause-menu.js';
 import { getActiveBundleManager } from '../objects/bundle-loader.js';
@@ -215,7 +216,7 @@ export class PauseOverlay {
     audioShortcuts.className = 'pause-audio-shortcuts';
     audioShortcuts.setAttribute('aria-label', 'Atalhos de áudio');
 
-    const buildPresetRow = ({ iconSvg, title, ariaLabel, targetList, onSelect }) => {
+    const buildPresetRow = ({ presets, iconSvg, title, ariaLabel, targetList, onSelect }) => {
       const row = document.createElement('div');
       row.className = 'pause-audio-row';
       row.setAttribute('role', 'group');
@@ -227,7 +228,7 @@ export class PauseOverlay {
       icon.innerHTML = iconSvg;
       row.appendChild(icon);
 
-      for (const preset of AUDIO_VOLUME_PRESETS) {
+      for (const preset of presets) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'pause-audio-preset';
@@ -243,6 +244,7 @@ export class PauseOverlay {
     };
 
     const musicRow = buildPresetRow({
+      presets: MUSIC_VOLUME_PRESETS,
       iconSvg: MUSIC_ICON_SVG,
       title: 'Trilha sonora',
       ariaLabel: 'Volume da trilha sonora',
@@ -255,6 +257,7 @@ export class PauseOverlay {
     });
 
     const sfxRow = buildPresetRow({
+      presets: SFX_VOLUME_PRESETS,
       iconSvg: SFX_ICON_SVG,
       title: 'Efeitos sonoros',
       ariaLabel: 'Volume dos efeitos sonoros',
@@ -938,12 +941,12 @@ export class PauseOverlay {
       this.sfxValueEl.textContent = `${Math.round(prefs.volumeEfeitos * 100)}%`;
     }
 
-    const musicPresetId = resolveAudioPresetId(prefs.volumeMusica);
+    const musicPresetId = resolveAudioPresetId(prefs.volumeMusica, 'music');
     for (const btn of this.musicPresetButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.presetId === musicPresetId));
     }
 
-    const sfxPresetId = resolveAudioPresetId(prefs.volumeEfeitos);
+    const sfxPresetId = resolveAudioPresetId(prefs.volumeEfeitos, 'sfx');
     for (const btn of this.sfxPresetButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.presetId === sfxPresetId));
     }

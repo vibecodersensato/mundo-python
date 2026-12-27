@@ -82,22 +82,41 @@ export function closePauseSubmenu(state) {
   };
 }
 
-export const AUDIO_VOLUME_PRESETS = Object.freeze([
+export const MUSIC_VOLUME_PRESETS = Object.freeze([
   { id: 'mute', label: 'Mudo', value: 0 },
-  { id: 'low', label: 'Baixo', value: 0.25 },
-  { id: 'medium', label: 'Médio', value: 0.6 },
+  { id: 'low', label: 'Baixo', value: 0.15 },
+  { id: 'medium', label: 'Médio', value: 0.35 },
   { id: 'high', label: 'Alto', value: 1 }
 ]);
 
-export function resolveAudioPresetId(volume) {
-  const safe = typeof volume === 'number' && Number.isFinite(volume) ? volume : 0.5;
+export const SFX_VOLUME_PRESETS = Object.freeze([
+  { id: 'mute', label: 'Mudo', value: 0 },
+  { id: 'low', label: 'Baixo', value: 0.3 },
+  { id: 'medium', label: 'Médio', value: 0.65 },
+  { id: 'high', label: 'Alto', value: 1 }
+]);
+
+export const AUDIO_VOLUME_PRESETS = SFX_VOLUME_PRESETS;
+
+export function resolveAudioPresetId(volume, kind = 'sfx') {
+  const fallback = kind === 'music' ? 0.35 : 1;
+  const safe = typeof volume === 'number' && Number.isFinite(volume) ? volume : fallback;
   if (safe <= 0.001) {
     return 'mute';
   }
-  if (safe <= 0.42) {
+  if (kind === 'music') {
+    if (safe <= 0.25) {
+      return 'low';
+    }
+    if (safe <= 0.65) {
+      return 'medium';
+    }
+    return 'high';
+  }
+  if (safe <= 0.45) {
     return 'low';
   }
-  if (safe <= 0.8) {
+  if (safe <= 0.82) {
     return 'medium';
   }
   return 'high';

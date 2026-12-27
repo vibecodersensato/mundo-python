@@ -9,8 +9,8 @@ export const DEFAULT_PREFS = Object.freeze({
   confortoVisual: false,
   toqueTamanho: 'grande',
   toquePosicao: 'media',
-  volumeMusica: 0.5,
-  volumeEfeitos: 0.7
+  volumeMusica: 0.35,
+  volumeEfeitos: 1
 });
 
 function parseRawPrefs(raw) {

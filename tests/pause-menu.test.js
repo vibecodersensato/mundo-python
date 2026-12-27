@@ -14,9 +14,11 @@ import {
   getMainMenuItems,
   getMatchMenuItems,
   getSettingsMenuItems,
+  MUSIC_VOLUME_PRESETS,
   openPauseSubmenu,
   PAUSE_VIEWS,
-  resolveAudioPresetId
+  resolveAudioPresetId,
+  SFX_VOLUME_PRESETS
 } from '../src/logic/pause-menu.js';
 
 describe('pause-menu', () => {
@@ -95,11 +97,16 @@ describe('pause-menu', () => {
       'Médio',
       'Alto'
     ]);
-    expect(resolveAudioPresetId(0)).toBe('mute');
-    expect(resolveAudioPresetId(0.25)).toBe('low');
-    expect(resolveAudioPresetId(0.5)).toBe('medium');
-    expect(resolveAudioPresetId(0.7)).toBe('medium');
-    expect(resolveAudioPresetId(1)).toBe('high');
+    expect(MUSIC_VOLUME_PRESETS.find((p) => p.id === 'medium')?.value).toBe(0.35);
+    expect(SFX_VOLUME_PRESETS.find((p) => p.id === 'high')?.value).toBe(1);
+    expect(resolveAudioPresetId(0, 'music')).toBe('mute');
+    expect(resolveAudioPresetId(0.15, 'music')).toBe('low');
+    expect(resolveAudioPresetId(0.35, 'music')).toBe('medium');
+    expect(resolveAudioPresetId(1, 'music')).toBe('high');
+    expect(resolveAudioPresetId(0, 'sfx')).toBe('mute');
+    expect(resolveAudioPresetId(0.3, 'sfx')).toBe('low');
+    expect(resolveAudioPresetId(0.65, 'sfx')).toBe('medium');
+    expect(resolveAudioPresetId(1, 'sfx')).toBe('high');
   });
 
   it('navega em dois níveis de submenus e volta exatamente para o menu anterior até retomar', () => {
