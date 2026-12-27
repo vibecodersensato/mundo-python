@@ -88,7 +88,7 @@ export function getMainMenuItems({
   canResetStage = false,
   canResetAll = false
 } = {}) {
-  const items = [{ id: 'resume', label: 'Retomar', kind: 'primary' }];
+  const items = [];
 
   if (canOpenMap) {
     items.push({ id: 'map', label: 'Voltar ao Mapa', kind: 'action' });
@@ -103,6 +103,8 @@ export function getMainMenuItems({
     label: 'Configurações',
     kind: 'submenu'
   });
+
+  items.push({ id: 'resume', label: 'Retomar', kind: 'primary' });
 
   return items;
 }
