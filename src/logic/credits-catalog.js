@@ -23,6 +23,11 @@ export const CREDITS_ENTRIES = Object.freeze([
     license: 'MIT License'
   },
   {
+    item: 'Trilha sonora 8 bits',
+    author: 'Gustavo Guanabara (Suno AI)',
+    license: 'Trilha original do projeto (plano comercial Suno)'
+  },
+  {
     item: 'Efeitos sonoros 8 bits',
     author: 'Sintetizador Web Audio próprio do projeto',
     license: 'Uso livre interno do projeto'

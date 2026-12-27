@@ -114,7 +114,9 @@ export const ASSET_BUNDLES = Object.freeze({
         key,
         path: `assets/images/personagens/${key}.png`,
         frameConfig: { frameWidth: 32, frameHeight: 32 }
-      }))
+      })),
+      { type: 'audio', key: 'bgm-abertura', path: 'assets/audio/abertura.mp3' },
+      { type: 'audio', key: 'sfx-guanabara-queda', path: 'assets/audio/guanabara-queda.mp3' }
     ]),
     cacheOnlyUrls: Object.freeze(['assets/favicon.png'])
   }),
