@@ -4,6 +4,11 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+### Corrigido
+
+- Corrigido o deslocamento vertical da área sensível dos botões de toque após girar o celular de retrato para paisagem e voltar para retrato, alinhando o painel de controles ao fluxo do layout em `100dvh` e zerando o deslocamento da viewport a cada rotação.
+- Bloqueado o zoom acidental da tela ao jogar com dois dedos simultâneos em dispositivos móveis (incluindo gestos de pinça no Safari do iOS), preservando a rolagem com um dedo na tela de Créditos.
+
 ## [1.8.0] - 2026-12-27
 
 ### Adicionado
