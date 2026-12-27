@@ -8,13 +8,15 @@ import {
   getAppVersion
 } from '../src/logic/app-version.js';
 import {
+  AUDIO_VOLUME_PRESETS,
   closePauseSubmenu,
   createPauseMenuState,
   getMainMenuItems,
   getMatchMenuItems,
   getSettingsMenuItems,
   openPauseSubmenu,
-  PAUSE_VIEWS
+  PAUSE_VIEWS,
+  resolveAudioPresetId
 } from '../src/logic/pause-menu.js';
 
 describe('pause-menu', () => {
@@ -84,6 +86,20 @@ describe('pause-menu', () => {
       'loading',
       'help'
     ]);
+  });
+
+  it('mapeia presets de áudio (mudo/baixo/médio/alto) corretamente para o menu principal', () => {
+    expect(AUDIO_VOLUME_PRESETS.map((p) => p.label)).toEqual([
+      'Mudo',
+      'Baixo',
+      'Médio',
+      'Alto'
+    ]);
+    expect(resolveAudioPresetId(0)).toBe('mute');
+    expect(resolveAudioPresetId(0.25)).toBe('low');
+    expect(resolveAudioPresetId(0.5)).toBe('medium');
+    expect(resolveAudioPresetId(0.7)).toBe('medium');
+    expect(resolveAudioPresetId(1)).toBe('high');
   });
 
   it('navega em dois níveis de submenus e volta exatamente para o menu anterior até retomar', () => {

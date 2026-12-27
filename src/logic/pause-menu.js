@@ -82,6 +82,27 @@ export function closePauseSubmenu(state) {
   };
 }
 
+export const AUDIO_VOLUME_PRESETS = Object.freeze([
+  { id: 'mute', label: 'Mudo', value: 0 },
+  { id: 'low', label: 'Baixo', value: 0.25 },
+  { id: 'medium', label: 'Médio', value: 0.6 },
+  { id: 'high', label: 'Alto', value: 1 }
+]);
+
+export function resolveAudioPresetId(volume) {
+  const safe = typeof volume === 'number' && Number.isFinite(volume) ? volume : 0.5;
+  if (safe <= 0.001) {
+    return 'mute';
+  }
+  if (safe <= 0.42) {
+    return 'low';
+  }
+  if (safe <= 0.8) {
+    return 'medium';
+  }
+  return 'high';
+}
+
 export function getMainMenuItems({
   canRestart = false,
   canOpenMap = false,

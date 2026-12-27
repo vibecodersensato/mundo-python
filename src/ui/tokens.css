@@ -1149,6 +1149,63 @@ html.mp-portrait-handheld .mp-pause-button--inline {
   flex-shrink: 0;
 }
 
+/* Atalhos rápidos de áudio por presets no menu principal da pausa */
+.pause-audio-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-outline-variant);
+  background-color: rgba(24, 27, 39, 0.72);
+}
+
+.pause-audio-row {
+  display: grid;
+  grid-template-columns: 22px repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+}
+
+.pause-audio-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+}
+
+.pause-audio-preset {
+  min-height: 26px;
+  padding: 4px 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-outline-variant);
+  background-color: var(--color-surface-container);
+  color: var(--color-on-surface-variant);
+  font-family: var(--font-body);
+  font-size: clamp(10px, 2.6vw, 12px);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color var(--motion-arcade-press), border-color var(--motion-arcade-press);
+}
+
+.pause-audio-preset:hover,
+.pause-audio-preset:focus-visible {
+  border-color: var(--color-primary);
+  color: var(--color-on-surface);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.pause-audio-preset[aria-pressed='true'] {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
 .pause-menu__version {
   margin: 4px 0 0;
   text-align: center;

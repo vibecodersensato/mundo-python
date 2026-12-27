@@ -1,5 +1,6 @@
 import { formatAppVersion, getAppVersion } from '../logic/app-version.js';
 import {
+  AUDIO_VOLUME_PRESETS,
   closePauseSubmenu,
   createPauseMenuState,
   getMainMenuItems,
@@ -8,6 +9,7 @@ import {
   openPauseSubmenu,
   PAUSE_VIEWS,
   resetPauseMenuState,
+  resolveAudioPresetId,
   SUBMENU_TITLES
 } from '../logic/pause-menu.js';
 import { getActiveBundleManager } from '../objects/bundle-loader.js';
@@ -40,6 +42,21 @@ const TOUCH_POS_OPTIONS = Object.freeze([
   { value: 'media', label: 'Média' },
   { value: 'alta', label: 'Alta' }
 ]);
+
+const MUSIC_ICON_SVG =
+  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" shape-rendering="crispEdges">' +
+  '<path d="M6 2H14V5H8V11H6V2Z" fill="#f6b94e"/>' +
+  '<rect x="12" y="4" width="2" height="6" fill="#f6b94e"/>' +
+  '<rect x="3" y="10" width="4" height="4" rx="1" fill="#f6b94e"/>' +
+  '<rect x="10" y="9" width="4" height="4" rx="1" fill="#f6b94e"/>' +
+  '</svg>';
+
+const SFX_ICON_SVG =
+  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" shape-rendering="crispEdges">' +
+  '<path d="M2 6H5L9 2V14L5 10H2V6Z" fill="#f6b94e"/>' +
+  '<rect x="11" y="5" width="1.5" height="6" fill="#f6b94e"/>' +
+  '<rect x="13.5" y="3" width="1.5" height="10" fill="#f6b94e"/>' +
+  '</svg>';
 
 export class PauseOverlay {
   constructor({
@@ -84,6 +101,8 @@ export class PauseOverlay {
     this.currentReason = 'manual';
     this.sizeButtons = [];
     this.posButtons = [];
+    this.musicPresetButtons = [];
+    this.sfxPresetButtons = [];
     this.mainButtonsById = new Map();
     this.pendingConfirm = null;
     this.isMenuVisible = false;
@@ -191,6 +210,64 @@ export class PauseOverlay {
 
     this.resumeBtn = this.mainButtonsById.get('resume') || null;
     this.mapBtn = this.mainButtonsById.get('map') || null;
+
+    const audioShortcuts = document.createElement('div');
+    audioShortcuts.className = 'pause-audio-shortcuts';
+    audioShortcuts.setAttribute('aria-label', 'Atalhos de áudio');
+
+    const buildPresetRow = ({ iconSvg, title, ariaLabel, targetList, onSelect }) => {
+      const row = document.createElement('div');
+      row.className = 'pause-audio-row';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', ariaLabel);
+
+      const icon = document.createElement('span');
+      icon.className = 'pause-audio-icon';
+      icon.title = title;
+      icon.innerHTML = iconSvg;
+      row.appendChild(icon);
+
+      for (const preset of AUDIO_VOLUME_PRESETS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pause-audio-preset';
+        btn.dataset.presetId = preset.id;
+        btn.textContent = preset.label;
+        btn.setAttribute('aria-label', `${title}: ${preset.label}`);
+        btn.setAttribute('aria-pressed', 'false');
+        btn.addEventListener('click', () => onSelect(preset.value));
+        targetList.push(btn);
+        row.appendChild(btn);
+      }
+      return row;
+    };
+
+    const musicRow = buildPresetRow({
+      iconSvg: MUSIC_ICON_SVG,
+      title: 'Trilha sonora',
+      ariaLabel: 'Volume da trilha sonora',
+      targetList: this.musicPresetButtons,
+      onSelect: (value) => {
+        if (typeof this.onChangeVolumes === 'function') {
+          this.onChangeVolumes({ volumeMusica: value });
+        }
+      }
+    });
+
+    const sfxRow = buildPresetRow({
+      iconSvg: SFX_ICON_SVG,
+      title: 'Efeitos sonoros',
+      ariaLabel: 'Volume dos efeitos sonoros',
+      targetList: this.sfxPresetButtons,
+      onSelect: (value) => {
+        if (typeof this.onChangeVolumes === 'function') {
+          this.onChangeVolumes({ volumeEfeitos: value });
+        }
+      }
+    });
+
+    audioShortcuts.append(musicRow, sfxRow);
+    list.appendChild(audioShortcuts);
 
     const versionEl = document.createElement('p');
     versionEl.className = 'pause-menu__version';
@@ -859,6 +936,16 @@ export class PauseOverlay {
     if (this.sfxSlider && typeof prefs.volumeEfeitos === 'number') {
       this.sfxSlider.value = String(prefs.volumeEfeitos);
       this.sfxValueEl.textContent = `${Math.round(prefs.volumeEfeitos * 100)}%`;
+    }
+
+    const musicPresetId = resolveAudioPresetId(prefs.volumeMusica);
+    for (const btn of this.musicPresetButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.presetId === musicPresetId));
+    }
+
+    const sfxPresetId = resolveAudioPresetId(prefs.volumeEfeitos);
+    for (const btn of this.sfxPresetButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.presetId === sfxPresetId));
     }
 
     this.syncActiveView();
