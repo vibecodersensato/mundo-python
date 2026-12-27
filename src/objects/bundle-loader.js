@@ -345,6 +345,7 @@ function createBundleManager(game) {
   const showBar = shouldShowOfflineBar(storage, APP_CACHE_VERSION);
 
   let state = createPreloadQueueState(['critical']);
+  let criticalCacheWarmed = false;
   let isDraining = false;
   let activeLoadPromise = null;
 
@@ -548,6 +549,22 @@ function createBundleManager(game) {
     }
     isDraining = true;
     try {
+      if (!criticalCacheWarmed) {
+        try {
+          await warmCacheOnlyUrls('critical', () => {});
+          criticalCacheWarmed = true;
+        } catch {
+          const isOffline =
+            typeof navigator !== 'undefined' && navigator.onLine === false;
+          if (isOffline) {
+            state = setOfflinePaused(state, true);
+            if (showBar) {
+              bar.setPausedOffline();
+            }
+            return;
+          }
+        }
+      }
       while (!isAllBundlesReady(state)) {
         const nextId = getNextPendingBundle(state);
         if (!nextId) {
@@ -719,6 +736,7 @@ function createBundleManager(game) {
         }
 
         markOfflineCacheReady(storage, APP_CACHE_VERSION);
+        criticalCacheWarmed = true;
         overrideStatus = null;
         bar.updateProgress(100);
         bar.markComplete();

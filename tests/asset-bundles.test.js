@@ -183,5 +183,30 @@ describe('asset-bundles', () => {
       'utf8'
     );
     expect(bundleLoaderCode).toContain('res.blob');
+    expect(bundleLoaderCode).toContain("warmCacheOnlyUrls('critical'");
+  });
+
+  it('inclui os áudios globais do Guanabara no bundle critical e mantém versão sincronizada com sw.js', () => {
+    const criticalAllPaths = [
+      ...ASSET_BUNDLES.critical.assets.map((a) => a.path),
+      ...(ASSET_BUNDLES.critical.cacheOnlyUrls || [])
+    ];
+    for (const audioPath of [
+      'assets/audio/abertura.mp3',
+      'assets/audio/mapa.mp3',
+      'assets/audio/guanabara-queda.mp3',
+      'assets/audio/guanabara-chao.mp3',
+      'assets/audio/guanabara-dano.mp3',
+      'assets/audio/guanabara-encher-vida.mp3',
+      'assets/audio/guanabara-morrer.mp3',
+      'assets/audio/guanabara-pulo.mp3',
+      'assets/audio/guanabara-tiro.mp3'
+    ]) {
+      expect(criticalAllPaths).toContain(audioPath);
+    }
+
+    const swCode = fs.readFileSync(path.resolve(__dirname, '../public/sw.js'), 'utf8');
+    const swMatch = swCode.match(/const CACHE_VERSION = '([^']+)';/);
+    expect(swMatch?.[1]).toBe(APP_CACHE_VERSION);
   });
 });
