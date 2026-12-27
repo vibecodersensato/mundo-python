@@ -5,6 +5,19 @@ function isTouchCapableDevice() {
   return detectTouchCapability();
 }
 
+export function resolveDpadSlideAction({ clientX, leftRect, rightRect } = {}) {
+  if (
+    typeof clientX !== 'number' ||
+    !Number.isFinite(clientX) ||
+    !leftRect ||
+    !rightRect
+  ) {
+    return null;
+  }
+  const midX = (leftRect.right + rightRect.left) / 2;
+  return clientX <= midX ? 'left' : 'right';
+}
+
 export class TouchInput {
   constructor({ tamanho = 'grande', posicao = 'media', onPause } = {}) {
     const existing = document.getElementById('touch-controls');
@@ -77,7 +90,7 @@ export class TouchInput {
         }
       }
       this.activePointers.set(event.pointerId, action);
-      btn.classList.add('is-pressed');
+      this.syncPressedClasses();
       if (action === 'jump') {
         this.queuedJumpPress = true;
       } else if (action === 'run') {
@@ -85,11 +98,28 @@ export class TouchInput {
       }
     });
 
+    if (action === 'left' || action === 'right') {
+      btn.addEventListener('pointermove', (event) => {
+        const current = this.activePointers.get(event.pointerId);
+        if (current !== 'left' && current !== 'right') {
+          return;
+        }
+        event.preventDefault();
+        const nextAction = resolveDpadSlideAction({
+          clientX: event.clientX,
+          leftRect: this.leftBtn?.getBoundingClientRect?.(),
+          rightRect: this.rightBtn?.getBoundingClientRect?.()
+        });
+        if (nextAction && nextAction !== current) {
+          this.activePointers.set(event.pointerId, nextAction);
+          this.syncPressedClasses();
+        }
+      });
+    }
+
     const release = (event) => {
       this.activePointers.delete(event.pointerId);
-      if (!this.isActionHeld(action)) {
-        btn.classList.remove('is-pressed');
-      }
+      this.syncPressedClasses();
     };
 
     btn.addEventListener('pointerup', release);
@@ -97,6 +127,13 @@ export class TouchInput {
     btn.addEventListener('contextmenu', (event) => event.preventDefault());
 
     return btn;
+  }
+
+  syncPressedClasses() {
+    this.leftBtn?.classList.toggle('is-pressed', this.isActionHeld('left'));
+    this.rightBtn?.classList.toggle('is-pressed', this.isActionHeld('right'));
+    this.runBtn?.classList.toggle('is-pressed', this.isActionHeld('run'));
+    this.jumpBtn?.classList.toggle('is-pressed', this.isActionHeld('jump'));
   }
 
   isActionHeld(action) {

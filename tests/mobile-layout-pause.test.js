@@ -14,6 +14,7 @@ import {
   PAUSE_BUTTON_ID,
   PauseButton
 } from '../src/ui/pause-button.js';
+import { resolveDpadSlideAction } from '../src/input/touch-input.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname, '..');
@@ -283,5 +284,17 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
     } finally {
       globalThis.document = prevDoc;
     }
+  });
+
+  it('resolveDpadSlideAction alterna direção ao arrastar o dedo entre as setas esquerda e direita', () => {
+    const leftRect = { left: 16, right: 90 };
+    const rightRect = { left: 98, right: 172 };
+
+    // Midpoint = 94
+    expect(resolveDpadSlideAction({ clientX: 50, leftRect, rightRect })).toBe('left');
+    expect(resolveDpadSlideAction({ clientX: 94, leftRect, rightRect })).toBe('left');
+    expect(resolveDpadSlideAction({ clientX: 95, leftRect, rightRect })).toBe('right');
+    expect(resolveDpadSlideAction({ clientX: 150, leftRect, rightRect })).toBe('right');
+    expect(resolveDpadSlideAction({ clientX: Number.NaN, leftRect, rightRect })).toBe(null);
   });
 });
