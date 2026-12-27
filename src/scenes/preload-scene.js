@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { applyPlaybackAudioSession } from '../audio/silent-mode-audio.js';
+import { loadPrefs } from '../logic/prefs.js';
 import {
   enqueueBundleAssets,
   registerBundleAnimations
@@ -11,6 +13,9 @@ export class PreloadScene extends Phaser.Scene {
   constructor() {
     super('PreloadScene');
     this.hasLoadError = false;
+    this.enterOverlayEl = null;
+    this.enterKeyHandler = null;
+    this.hasEntered = false;
   }
 
   preload() {
@@ -102,6 +107,120 @@ export class PreloadScene extends Phaser.Scene {
     if (this.loadFill) this.loadFill.destroy();
   }
 
+  cleanupEnterPrompt() {
+    if (this.enterKeyHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.enterKeyHandler);
+      this.enterKeyHandler = null;
+    }
+    if (this.enterOverlayEl && this.enterOverlayEl.parentNode) {
+      this.enterOverlayEl.parentNode.removeChild(this.enterOverlayEl);
+    }
+    this.enterOverlayEl = null;
+  }
+
+  showEnterPrompt() {
+    if (this.hasLoadError || !this.scene.isActive('PreloadScene') || this.enterOverlayEl) {
+      return;
+    }
+    if (this.loadLabel) {
+      this.loadLabel.setText('Pronto para começar!');
+    }
+    if (this.loadTrack) this.loadTrack.setVisible(false);
+    if (this.loadFill) this.loadFill.setVisible(false);
+
+    const enterGame = () => {
+      if (this.hasEntered || this.hasLoadError || !this.scene.isActive('PreloadScene')) {
+        return;
+      }
+      this.hasEntered = true;
+      this.cleanupEnterPrompt();
+
+      const storage = typeof window !== 'undefined' ? window.localStorage : null;
+      const prefs = loadPrefs(storage);
+      let openingMusic = null;
+
+      if ((prefs?.volumeMusica ?? 0) > 0 && typeof Audio === 'function') {
+        applyPlaybackAudioSession();
+        openingMusic = new Audio('assets/audio/abertura.mp3');
+        openingMusic.loop = true;
+        openingMusic.preload = 'auto';
+        openingMusic.volume = Math.min(1, Math.max(0, prefs.volumeMusica));
+        const p = openingMusic.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {});
+        }
+      }
+
+      this.destroyLoadingBar();
+      this.scene.start('StartScreenScene', { openingMusic });
+    };
+
+    if (typeof document === 'undefined') {
+      enterGame();
+      return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'preload-enter-overlay';
+    overlay.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'z-index:70',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding-top:72px',
+      'pointer-events:auto'
+    ].join(';');
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preload-enter-btn';
+    btn.textContent = '▶ JOGAR';
+    btn.setAttribute('aria-label', 'Entrar no jogo com som');
+    btn.style.cssText = [
+      'padding:14px 28px',
+      'border:3px solid #f6b94e',
+      'border-radius:8px',
+      'background:#f6b94e',
+      'color:#281900',
+      "font-family:'Press Start 2P', monospace",
+      'font-size:14px',
+      'letter-spacing:0.06em',
+      'box-shadow:0 5px 0 #604100',
+      'cursor:pointer',
+      'touch-action:manipulation'
+    ].join(';');
+
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      enterGame();
+    });
+
+    overlay.appendChild(btn);
+    const root = document.getElementById('app') || document.body;
+    root.appendChild(overlay);
+    this.enterOverlayEl = overlay;
+
+    if (typeof btn.focus === 'function') {
+      btn.focus();
+    }
+
+    if (typeof window !== 'undefined') {
+      this.enterKeyHandler = (event) => {
+        if (event.code === 'Space' || event.code === 'Enter') {
+          event.preventDefault();
+          enterGame();
+        }
+      };
+      window.addEventListener('keydown', this.enterKeyHandler);
+    }
+
+    this.events.once('shutdown', () => this.cleanupEnterPrompt());
+    this.events.once('destroy', () => this.cleanupEnterPrompt());
+  }
+
   create() {
     if (this.hasLoadError) {
       return;
@@ -117,14 +236,6 @@ export class PreloadScene extends Phaser.Scene {
     preloadWorldMapAssets();
     preloadYoutubeOverlayAssets();
 
-    const startStage = () => {
-      if (this.hasLoadError || !this.scene.isActive('PreloadScene')) {
-        return;
-      }
-      this.destroyLoadingBar();
-      this.scene.start('StartScreenScene');
-    };
-
     const fontsPromise =
       typeof document !== 'undefined' && document.fonts?.ready
         ? Promise.race([
@@ -134,7 +245,7 @@ export class PreloadScene extends Phaser.Scene {
         : Promise.resolve();
 
     fontsPromise.then(() => {
-      this.time.delayedCall(120, startStage);
+      this.time.delayedCall(120, () => this.showEnterPrompt());
     });
   }
 }
