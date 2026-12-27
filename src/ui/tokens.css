@@ -1080,3 +1080,18 @@ html.mp-portrait-handheld .mp-speech-bubble--bottom {
   position: static;
   flex: 0 0 auto;
 }
+
+/* Tela de Start no modo retrato: logo no topo, corrida logo abaixo e rodapé embaixo */
+html.mp-portrait-handheld.mp-start-screen-active #game-container {
+  margin-top: clamp(160px, 34vh, 270px);
+  height: min(56.25vw, 34vh);
+}
+
+html.mp-portrait-handheld.mp-start-screen-active .start-screen-overlay__logo {
+  width: min(84vw, 360px) !important;
+  max-height: 30vh !important;
+}
+
+html.mp-portrait-handheld.mp-start-screen-active .start-screen-overlay__logo img {
+  max-height: 28vh !important;
+}

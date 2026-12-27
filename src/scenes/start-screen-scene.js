@@ -20,7 +20,7 @@ import {
 
 const CANVAS_WIDTH = 320;
 const CANVAS_HEIGHT = 180;
-const RUN_FLOOR_Y = 132;
+const RUN_FLOOR_Y = 144;
 const INPUT_GUARD_MS = 250;
 const TITLE_LOGO_SRC = 'assets/images/titulo-mundo-python.png';
 
@@ -215,12 +215,13 @@ export class StartScreenScene extends Phaser.Scene {
     ].join(';');
 
     const logoWrap = document.createElement('div');
+    logoWrap.className = 'start-screen-overlay__logo';
     logoWrap.style.cssText = [
       'display:flex',
       'align-items:center',
       'justify-content:center',
-      'width:min(76vw, 520px)',
-      'max-height:52vh',
+      'width:min(66vw, 460px)',
+      'max-height:44vh',
       'user-select:none'
     ].join(';');
 
@@ -231,7 +232,7 @@ export class StartScreenScene extends Phaser.Scene {
     logoImg.style.cssText = [
       'width:100%',
       'height:auto',
-      'max-height:50vh',
+      'max-height:42vh',
       'object-fit:contain',
       'display:block',
       'filter:drop-shadow(0 6px 18px rgba(0, 0, 0, 0.85))'

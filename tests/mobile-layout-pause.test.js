@@ -169,6 +169,7 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
     expect(tokensCss).not.toContain('grid-template-columns: repeat(2');
     expect(tokensCss).toContain('.credits-dialog__body');
     expect(tokensCss).toContain('.credits-dialog__footer');
+    expect(tokensCss).toContain('html.mp-portrait-handheld.mp-start-screen-active #game-container');
 
     const worldMapCode = fs.readFileSync(
       path.join(APP_ROOT, 'src/scenes/world-map-scene.js'),
