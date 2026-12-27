@@ -139,6 +139,8 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
       const code = fs.readFileSync(path.join(scenesDir, file), 'utf8');
       expect(code).not.toContain("applyPauseReason('portrait')");
       expect(code).not.toContain('OrientationWatcher');
+      expect(code).not.toContain('touchTamanho');
+      expect(code).not.toContain('touchPosicao');
     }
 
     const manifest = JSON.parse(

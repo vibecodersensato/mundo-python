@@ -365,8 +365,8 @@ export class RoomZeroScene extends Phaser.Scene {
   createControls() {
     this.inputManager = new InputManager(this, {
       touchLayout: {
-        tamanho: this.prefs.touchTamanho,
-        posicao: this.prefs.touchPosicao
+        tamanho: this.prefs.toqueTamanho,
+        posicao: this.prefs.toquePosicao
       },
       onGamepadDisconnect: () => this.openPause('gamepad'),
       onTouchPause: () => this.togglePause()
@@ -407,23 +407,22 @@ export class RoomZeroScene extends Phaser.Scene {
       },
       onToggleComfort: () => {
         this.prefs = savePrefs(storage, {
-          ...this.prefs,
           confortoVisual: !this.prefs.confortoVisual
-        });
+        }).prefs;
         this.syncPauseUi();
       },
       onChangeTouchLayout: (partial) => {
-        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        this.prefs = savePrefs(storage, partial).prefs;
         if (this.inputManager) {
           this.inputManager.applyTouchLayout({
-            tamanho: this.prefs.touchTamanho,
-            posicao: this.prefs.touchPosicao
+            tamanho: this.prefs.toqueTamanho,
+            posicao: this.prefs.toquePosicao
           });
         }
         this.syncPauseUi();
       },
       onChangeVolumes: (partial) => {
-        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        this.prefs = savePrefs(storage, partial).prefs;
         this.syncPauseUi();
       },
       onOpenMap: () => this.returnToMap(),

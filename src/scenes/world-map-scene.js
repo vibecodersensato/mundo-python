@@ -308,17 +308,16 @@ export class WorldMapScene extends Phaser.Scene {
       },
       onToggleComfort: () => {
         this.prefs = savePrefs(storage, {
-          ...this.prefs,
           confortoVisual: !this.prefs.confortoVisual
-        });
+        }).prefs;
         this.syncPauseMenuUi();
       },
       onChangeTouchLayout: (partial) => {
-        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        this.prefs = savePrefs(storage, partial).prefs;
         this.syncPauseMenuUi();
       },
       onChangeVolumes: (partial) => {
-        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        this.prefs = savePrefs(storage, partial).prefs;
         this.syncPauseMenuUi();
       },
       onOpenMap: () => this.closePauseMenu(),

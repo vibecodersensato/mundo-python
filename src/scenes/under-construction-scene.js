@@ -227,7 +227,10 @@ export class UnderConstructionScene extends Phaser.Scene {
 
   createInputAndOverlays() {
     this.inputManager = new InputManager(this, {
-      touchLayout: this.prefs?.touchLayout,
+      touchLayout: {
+        tamanho: this.prefs.toqueTamanho,
+        posicao: this.prefs.toquePosicao
+      },
       onGamepadDisconnect: () => this.openPause('gamepad-disconnect'),
       onTouchPause: () => this.openPause('manual')
     });
@@ -283,24 +286,29 @@ export class UnderConstructionScene extends Phaser.Scene {
       onToggleComfort: () => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
         this.prefs = savePrefs(storage, {
-          ...this.prefs,
           confortoVisual: !this.prefs?.confortoVisual
-        });
+        }).prefs;
         if (this.paused && this.mode === 'construction') {
           this.syncPauseUi();
         }
       },
       onChangeTouchLayout: (touchPatch) => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
-        this.prefs = savePrefs(storage, { ...this.prefs, ...touchPatch });
-        this.inputManager?.applyTouchLayout?.(this.prefs);
+        this.prefs = savePrefs(storage, touchPatch).prefs;
+        this.inputManager?.applyTouchLayout?.({
+          tamanho: this.prefs.toqueTamanho,
+          posicao: this.prefs.toquePosicao
+        });
         if (this.paused && this.mode === 'construction') {
           this.syncPauseUi();
         }
       },
       onChangeVolumes: (volumes) => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;
-        this.prefs = savePrefs(storage, { ...this.prefs, ...volumes });
+        this.prefs = savePrefs(storage, volumes).prefs;
+        if (this.paused && this.mode === 'construction') {
+          this.syncPauseUi();
+        }
       },
       onOpenCredits: () => {
         const storage = typeof window !== 'undefined' ? window.localStorage : null;

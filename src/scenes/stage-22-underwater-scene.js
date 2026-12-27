@@ -237,8 +237,8 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
 
     this.inputManager = new InputManager(this, {
       touchLayout: {
-        tamanho: this.prefs.touchTamanho,
-        posicao: this.prefs.touchPosicao
+        tamanho: this.prefs.toqueTamanho,
+        posicao: this.prefs.toquePosicao
       },
       onGamepadDisconnect: () => this.openPause('gamepad-disconnect'),
       onTouchPause: () => this.togglePause()
@@ -506,26 +506,25 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
       },
       onToggleComfort: () => {
         this.prefs = savePrefs(storage, {
-          ...this.prefs,
           confortoVisual: !this.prefs.confortoVisual
-        });
+        }).prefs;
         this.syncPauseUi();
       },
       onChangeTouchLayout: (partial) => {
-        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        this.prefs = savePrefs(storage, partial).prefs;
         if (this.inputManager) {
           this.inputManager.applyTouchLayout({
-            tamanho: this.prefs.touchTamanho,
-            posicao: this.prefs.touchPosicao
+            tamanho: this.prefs.toqueTamanho,
+            posicao: this.prefs.toquePosicao
           });
         }
         this.syncPauseUi();
       },
       onChangeVolumes: (partial) => {
-        this.prefs = savePrefs(storage, { ...this.prefs, ...partial });
+        this.prefs = savePrefs(storage, partial).prefs;
         this.audio?.setVolumes({
-          musicVolume: this.prefs.musicVolume,
-          sfxVolume: this.prefs.sfxVolume
+          musicVolume: this.prefs.volumeMusica,
+          sfxVolume: this.prefs.volumeEfeitos
         });
         this.syncPauseUi();
       },
