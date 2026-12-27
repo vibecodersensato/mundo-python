@@ -312,4 +312,128 @@ describe('experiência mobile global, retrato/paisagem e botão de pausa único'
     expect(resolveActionSlideState({ current: 'run+jump', clientX: 240, runRect, jumpRect })).toBe('run');
     expect(resolveActionSlideState({ current: 'jump', clientX: 240, runRect, jumpRect })).toBe('jump');
   });
+
+  it('mantém alinhamento entre desenho e área sensível após retrato → paisagem → retrato sem translateZ(0) e resetando scroll', () => {
+    const tokensCss = fs.readFileSync(path.join(APP_ROOT, 'src/ui/tokens.css'), 'utf8');
+    expect(tokensCss).not.toContain('transform: translateZ(0)');
+    expect(tokensCss).not.toContain('-webkit-transform: translateZ(0)');
+    expect(tokensCss).toContain('height: 100dvh;');
+    expect(tokensCss).toContain('overscroll-behavior: none;');
+
+    // No modo portátil em retrato, .touch-controls participa do fluxo flex de #app (position: relative; flex: 1 1 auto)
+    const portraitTouchRule = tokensCss.match(
+      /html\.mp-portrait-handheld\s+\.touch-controls\s*\{[\s\S]*?\}/
+    );
+    expect(portraitTouchRule).not.toBeNull();
+    expect(portraitTouchRule[0]).toContain('position: relative;');
+    expect(portraitTouchRule[0]).toContain('flex: 1 1 auto;');
+
+    const winListeners = new Map();
+    const vvListeners = new Map();
+    const scrollTo = vi.fn();
+    const fakeWin = {
+      innerWidth: 390,
+      innerHeight: 844,
+      scrollTo,
+      visualViewport: {
+        width: 390,
+        height: 844,
+        offsetTop: 0,
+        addEventListener: (ev, fn) => vvListeners.set(ev, fn),
+        removeEventListener: (ev) => vvListeners.delete(ev)
+      },
+      matchMedia: () => ({ matches: true }),
+      addEventListener: (ev, fn) => winListeners.set(ev, fn),
+      removeEventListener: (ev) => winListeners.delete(ev)
+    };
+    const fakeTarget = { classList: createFakeClassList() };
+
+    const controller = new ViewportLayoutController({
+      targetEl: fakeTarget,
+      win: fakeWin,
+      nav: { maxTouchPoints: 5 },
+      refreshScale: vi.fn()
+    });
+
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(vvListeners.has('scroll')).toBe(true);
+
+    // Retrato → Paisagem → Retrato
+    fakeWin.innerWidth = 844;
+    fakeWin.innerHeight = 390;
+    fakeWin.visualViewport.width = 844;
+    fakeWin.visualViewport.height = 390;
+    winListeners.get('orientationchange')();
+    expect(fakeTarget.classList.contains(PORTRAIT_HANDHELD_CLASS)).toBe(false);
+
+    fakeWin.innerWidth = 390;
+    fakeWin.innerHeight = 844;
+    fakeWin.visualViewport.width = 390;
+    fakeWin.visualViewport.height = 844;
+    winListeners.get('orientationchange')();
+    expect(fakeTarget.classList.contains(PORTRAIT_HANDHELD_CLASS)).toBe(true);
+    expect(scrollTo.mock.calls.length).toBeGreaterThanOrEqual(3);
+
+    controller.destroy();
+    expect(vvListeners.size).toBe(0);
+  });
+
+  it('bloqueia zoom acidental com dois dedos e gestos pinch sem interferir em toques simples', () => {
+    const indexHtml = fs.readFileSync(path.join(APP_ROOT, 'index.html'), 'utf8');
+    expect(indexHtml).toContain('maximum-scale=1.0');
+    expect(indexHtml).toContain('user-scalable=no');
+
+    const tokensCss = fs.readFileSync(path.join(APP_ROOT, 'src/ui/tokens.css'), 'utf8');
+    expect(tokensCss).toContain('touch-action: none;');
+    expect(tokensCss).toContain('touch-action: pan-y;');
+
+    const docListeners = new Map();
+    const fakeDoc = {
+      addEventListener: (ev, fn, opts) => docListeners.set(ev, { fn, opts }),
+      removeEventListener: (ev) => docListeners.delete(ev)
+    };
+    const fakeWin = {
+      innerWidth: 390,
+      innerHeight: 844,
+      scrollTo: vi.fn(),
+      matchMedia: () => ({ matches: true }),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn()
+    };
+
+    const controller = new ViewportLayoutController({
+      targetEl: { classList: createFakeClassList() },
+      win: fakeWin,
+      doc: fakeDoc,
+      nav: { maxTouchPoints: 5 }
+    });
+
+    // Gestos nativos do iOS Safari são sempre bloqueados com passive: false
+    for (const evName of ['gesturestart', 'gesturechange', 'gestureend']) {
+      const entry = docListeners.get(evName);
+      expect(entry).toBeDefined();
+      expect(entry.opts).toEqual({ passive: false });
+      const preventDefault = vi.fn();
+      entry.fn({ preventDefault });
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+    }
+
+    // Dois dedos em touchstart / touchmove são bloqueados; um dedo permanece livre
+    for (const evName of ['touchstart', 'touchmove']) {
+      const entry = docListeners.get(evName);
+      expect(entry).toBeDefined();
+      expect(entry.opts).toEqual({ passive: false });
+
+      const singlePrevent = vi.fn();
+      entry.fn({ touches: [{ identifier: 1 }], preventDefault: singlePrevent });
+      expect(singlePrevent).not.toHaveBeenCalled();
+
+      const multiPrevent = vi.fn();
+      entry.fn({ touches: [{ identifier: 1 }, { identifier: 2 }], preventDefault: multiPrevent });
+      expect(multiPrevent).toHaveBeenCalledTimes(1);
+    }
+
+    controller.destroy();
+    expect(docListeners.size).toBe(0);
+  });
 });

@@ -55,21 +55,42 @@ export class ViewportLayoutController {
   constructor({
     targetEl = typeof document !== 'undefined' ? document.documentElement : null,
     win = typeof window !== 'undefined' ? window : null,
+    doc = typeof document !== 'undefined' ? document : null,
     nav = typeof navigator !== 'undefined' ? navigator : null,
     refreshScale,
     onChange
   } = {}) {
     this.targetEl = targetEl;
     this.win = win;
+    this.doc = doc;
     this.nav = nav;
     this.refreshScale = refreshScale;
     this.onChange = onChange;
     this.isPortraitHandheld = null;
     this.delayedTimers = [];
 
+    this.preventGestureZoom = (event) => {
+      if (event && typeof event.preventDefault === 'function') {
+        event.preventDefault();
+      }
+    };
+
+    this.preventMultiTouchZoom = (event) => {
+      if (
+        event?.touches &&
+        event.touches.length > 1 &&
+        typeof event.preventDefault === 'function'
+      ) {
+        event.preventDefault();
+      }
+    };
+
     this.sync = () => {
       if (!this.win) {
         return false;
+      }
+      if (typeof this.win.scrollTo === 'function') {
+        this.win.scrollTo(0, 0);
       }
       const vvWidth = Number(this.win.visualViewport?.width || 0);
       const vvHeight = Number(this.win.visualViewport?.height || 0);
@@ -109,11 +130,20 @@ export class ViewportLayoutController {
       }
     };
 
+    if (this.doc && typeof this.doc.addEventListener === 'function') {
+      this.doc.addEventListener('gesturestart', this.preventGestureZoom, { passive: false });
+      this.doc.addEventListener('gesturechange', this.preventGestureZoom, { passive: false });
+      this.doc.addEventListener('gestureend', this.preventGestureZoom, { passive: false });
+      this.doc.addEventListener('touchstart', this.preventMultiTouchZoom, { passive: false });
+      this.doc.addEventListener('touchmove', this.preventMultiTouchZoom, { passive: false });
+    }
+
     if (this.win && typeof this.win.addEventListener === 'function') {
       this.win.addEventListener('resize', this.sync);
       this.win.addEventListener('orientationchange', this.scheduleSync);
       if (this.win.visualViewport && typeof this.win.visualViewport.addEventListener === 'function') {
         this.win.visualViewport.addEventListener('resize', this.sync);
+        this.win.visualViewport.addEventListener('scroll', this.sync);
       }
       this.sync();
     }
@@ -128,6 +158,13 @@ export class ViewportLayoutController {
 
   destroy() {
     this.clearDelayedTimers();
+    if (this.doc && typeof this.doc.removeEventListener === 'function') {
+      this.doc.removeEventListener('gesturestart', this.preventGestureZoom);
+      this.doc.removeEventListener('gesturechange', this.preventGestureZoom);
+      this.doc.removeEventListener('gestureend', this.preventGestureZoom);
+      this.doc.removeEventListener('touchstart', this.preventMultiTouchZoom);
+      this.doc.removeEventListener('touchmove', this.preventMultiTouchZoom);
+    }
     if (this.win && typeof this.win.removeEventListener === 'function') {
       this.win.removeEventListener('resize', this.sync);
       this.win.removeEventListener('orientationchange', this.scheduleSync);
@@ -136,6 +173,7 @@ export class ViewportLayoutController {
         typeof this.win.visualViewport.removeEventListener === 'function'
       ) {
         this.win.visualViewport.removeEventListener('resize', this.sync);
+        this.win.visualViewport.removeEventListener('scroll', this.sync);
       }
     }
     if (this.targetEl?.classList) {
