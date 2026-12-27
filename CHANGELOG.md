@@ -4,6 +4,10 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Áudio em modo silencioso em dispositivos móveis:** músicas e efeitos sonoros agora tocam normalmente em celulares e tablets (incluindo Safari e PWA no iPhone/iPad) mesmo com a chave física lateral no modo silencioso, respeitando os volumes configurados no menu do jogo e pausando automaticamente ao trocar de aba ou bloquear a tela.
+
 ### Corrigido
 
 - Corrigido o deslocamento vertical da área sensível dos botões de toque após girar o celular de retrato para paisagem e voltar para retrato, alinhando o painel de controles ao fluxo do layout em `100dvh` e zerando o deslocamento da viewport a cada rotação.
