@@ -22,7 +22,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.11.0** (2026-12-28) — Suíte completa de efeitos sonoros (surpresa do professor, coleta de `</>`/café/crachá/teclado, impactos em blocos comuns e quebráveis, acerto em inimigos, surgimento sincronizado da estrela com fade-out da música e música de vitória `chorus-fim-fase`), nivelamento automático de volume por RMS ativo para todos os efeitos sonoros, controles de teclado atualizados para `Z`/`X` (removendo `Shift` para evitar Teclas de aderência no Windows) e cache offline atualizado para `1.11.0`.
+**v1.12.0** (2026-12-28) — Tela de entrada com logo animada do Urdume (**FEITO COM / URDUME**) integrada à barra de carregamento e ao botão **▶ JOGAR**, novos efeitos sonoros nivelados de bandeira de checkpoint (`item-bandeira-fase`) e pendrive/framboesa (`item-pendrive`), enquadramento cinematográfico da estrela final em fases sem chefão, padrão global de balões de diálogo dinâmicos, acúmulo de até 30 teclas de teclado, correções no sofá e zoom-out do computador da Fase 0 e cache offline atualizado para `1.12.0`.
 
 ## O que já funciona
 

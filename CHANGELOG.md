@@ -4,10 +4,24 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.12.0] - 2026-12-28
+
 ### Adicionado
 
+- **Tela inicial com logo animada do Urdume:** a tela de carregamento agora exibe a logo 3D do Urdume girando suavemente (24 fps) com a assinatura centralizada **FEITO COM / URDUME**, mantendo a barra de progresso na parte inferior e substituindo-a pelo botão **▶ JOGAR** ao concluir.
+- **Novos efeitos sonoros de checkpoint e itens especiais:** adicionados `item-bandeira-fase.mp3` (ativação da bandeira de meio de fase) e `item-pendrive.mp3` (coleta dos pendrives em todas as fases e da framboesa surpresa na `1-1`), nivelados automaticamente e incluídos no cache offline.
+- **Enquadramento da estrela final em fases sem chefão:** ao se aproximar do fim de uma fase sem chefão, o movimento horizontal do professor pausa (deixando-o pousar verticalmente caso esteja saltando), a câmera centraliza enquadrando o professor e a estrela enquanto ela surge e, em seguida, devolve o controle para coletá-la.
+- **Diálogo inicial no Mapa dos mundos:** adicionada fala única ao sair da Casa do Professor pela primeira vez no mapa.
 - **Padrão global dos balões de diálogo:** todo balão de fala agora cresce dinamicamente em largura e altura conforme as letras surgem com o som 8-bits, mantém a pontinha apontando para a cabeça do personagem falante em cenas em 3ª pessoa, aparece sem pontinha no quarto inferior da tela do jogo em cenas em 1ª pessoa (como o zoom do computador na Fase 0) e avança com qualquer tecla ou botão do jogo — incluindo direcionais, botão de ação, botão secundário, clique ou toque (exceto pausa).
 - **Acúmulo de até 30 teclas de teclado:** cada teclado capturado agora soma `+10` teclas à munição atual (acumulando até o máximo de `30` teclas entre fases, continuando a ser zerado ao perder vida).
+
+### Alterado
+
+- **Cache offline `1.12.0`:** atualizada a versão do cache PWA (`1.12.0`) para incluir a logo animada e os novos efeitos sonoros no modo offline.
+
+### Corrigido
+
+- **Fase 0 — sofá e zoom-out do computador:** ao levantar do sofá, o professor agora emite o som de pulo padrão e já aparece em pé no chão sem animação de pulo extra; ao encerrar o diálogo no computador ou logo após o zoom-out com o botão de ação, a entrada é limpa com guarda de interação para impedir reentrada automática na cena do computador.
 
 ## [1.11.0] - 2026-12-28
 
