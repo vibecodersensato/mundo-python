@@ -28,6 +28,8 @@ export class GamepadInput {
       window.addEventListener('gamepadconnected', this.handleConnected);
       window.addEventListener('gamepaddisconnected', this.handleDisconnected);
     }
+
+    this.clearQueued();
   }
 
   getActiveStandardGamepad() {
@@ -47,9 +49,16 @@ export class GamepadInput {
   }
 
   clearQueued() {
-    this.prevJump = false;
-    this.prevRun = false;
-    this.prevPause = false;
+    const pad = this.getActiveStandardGamepad();
+    if (!pad) {
+      this.prevJump = false;
+      this.prevRun = false;
+      this.prevPause = false;
+      return;
+    }
+    this.prevJump = Boolean(pad.buttons?.[0]?.pressed);
+    this.prevRun = Boolean(pad.buttons?.[2]?.pressed || pad.buttons?.[1]?.pressed);
+    this.prevPause = Boolean(pad.buttons?.[9]?.pressed);
   }
 
   sample() {

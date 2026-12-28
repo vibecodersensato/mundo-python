@@ -30,6 +30,7 @@ import {
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { HealthHud } from '../ui/health-hud.js';
 import { SpeechBubble } from '../ui/speech-bubble.js';
+import { GamepadInput } from '../input/gamepad-input.js';
 import { TouchInput } from '../input/touch-input.js';
 import {
   createDialogueInputTracker,
@@ -53,7 +54,6 @@ import {
 
 const TRAIL_SPEED_NORM_PER_SEC = 0.38;
 const MIN_TRAVEL_SEC = 0.22;
-const STICK_DEADZONE = 0.5;
 const MAP_IMAGE_SRC = 'assets/images/mapa/mapa-mundo.webp';
 const PLAYER_SPRITE_SRC = 'assets/images/mapa/professor-pequeno.png';
 const MAP_ICONS_SRC = 'assets/images/mapa/mapa-icones.png';
@@ -131,8 +131,8 @@ export class WorldMapScene extends Phaser.Scene {
     this.activeSegment = [];
     this.touchDir = 0;
     this.touchActionPressed = false;
-    this.prevPadAction = false;
-    this.prevPadPause = false;
+    this.gamepadInput = null;
+    this.gamepadSample = null;
     this.initialNode = 0;
     this.shouldOpenIris = false;
     this.fromRoomZero = false;
@@ -165,8 +165,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.isMoving = false;
     this.touchDir = 0;
     this.touchActionPressed = false;
-    this.prevPadAction = false;
-    this.prevPadPause = false;
+    this.gamepadSample = null;
     this.isTransitioning = false;
     this.menuOpen = false;
     this.animElapsed = 0;
@@ -435,12 +434,14 @@ export class WorldMapScene extends Phaser.Scene {
     }
     this.menuOpen = true;
     this.touchDir = 0;
+    this.gamepadInput?.clearQueued();
     this.speechBubble?.setPaused(true);
     this.syncPauseMenuUi();
   }
 
   closePauseMenu() {
     this.menuOpen = false;
+    this.gamepadInput?.clearQueued();
     this.speechBubble?.setPaused(false);
     if (this.creditsOverlay) {
       this.creditsOverlay.hide();
@@ -732,6 +733,8 @@ export class WorldMapScene extends Phaser.Scene {
     this.markerEl = marker;
     this.actionBtnEl = actionBtn;
     this.touchSample = null;
+    this.gamepadSample = null;
+    this.gamepadInput = new GamepadInput();
     this.touchInput = new TouchInput({
       tamanho: this.prefs?.toqueTamanho || 'grande',
       posicao: this.prefs?.toquePosicao || 'media'
@@ -963,6 +966,11 @@ export class WorldMapScene extends Phaser.Scene {
     }
     this.dialogueState = null;
     this.dialogueOnComplete = null;
+    if (this.gamepadInput) {
+      this.gamepadInput.destroy();
+      this.gamepadInput = null;
+    }
+    this.gamepadSample = null;
     if (this.touchInput) {
       this.touchInput.destroy();
       this.touchInput = null;
@@ -1123,13 +1131,10 @@ export class WorldMapScene extends Phaser.Scene {
     if (rightKey && !leftKey) return 1;
     if (leftKey && !rightKey) return -1;
 
-    // 3. Joystick padrão (D-pad ou analógico esquerdo)
-    const pads = this.input?.gamepad?.gamepads || [];
-    for (const pad of pads) {
-      if (!pad || !pad.connected) continue;
-      const axisX = pad.leftStick?.x ?? 0;
-      if (pad.right || axisX > STICK_DEADZONE) return 1;
-      if (pad.left || axisX < -STICK_DEADZONE) return -1;
+    // 3. Joystick padrão via Web Gamepad API (D-pad ou analógico esquerdo)
+    if (this.gamepadSample) {
+      if (this.gamepadSample.right && !this.gamepadSample.left) return 1;
+      if (this.gamepadSample.left && !this.gamepadSample.right) return -1;
     }
 
     return 0;
@@ -1139,18 +1144,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (this.keyEsc && Phaser.Input.Keyboard.JustDown(this.keyEsc)) {
       return true;
     }
-    let padPauseNow = false;
-    const pads = this.input?.gamepad?.gamepads || [];
-    for (const pad of pads) {
-      if (!pad || !pad.connected) continue;
-      if (pad.buttons?.[9]?.pressed) {
-        padPauseNow = true;
-        break;
-      }
-    }
-    const padJustPressed = padPauseNow && !this.prevPadPause;
-    this.prevPadPause = padPauseNow;
-    return padJustPressed;
+    return Boolean(this.gamepadSample?.pauseJustPressed);
   }
 
   readActionJustPressed() {
@@ -1161,23 +1155,15 @@ export class WorldMapScene extends Phaser.Scene {
     if (this.touchSample?.jumpJustPressed || this.touchSample?.fireJustPressed) {
       return true;
     }
+    if (this.gamepadSample?.jumpJustPressed || this.gamepadSample?.fireJustPressed) {
+      return true;
+    }
 
     if (this.actionKeys?.some((key) => Phaser.Input.Keyboard.JustDown(key))) {
       return true;
     }
 
-    let padActionNow = false;
-    const pads = this.input?.gamepad?.gamepads || [];
-    for (const pad of pads) {
-      if (!pad || !pad.connected) continue;
-      if (pad.buttons?.[0]?.pressed || pad.buttons?.[1]?.pressed) {
-        padActionNow = true;
-        break;
-      }
-    }
-    const padJustPressed = padActionNow && !this.prevPadAction;
-    this.prevPadAction = padActionNow;
-    return padJustPressed;
+    return false;
   }
 
   reverseCurrentMove() {
@@ -1254,6 +1240,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   update(_time, delta) {
     this.touchSample = this.touchInput ? this.touchInput.sample() : null;
+    this.gamepadSample = this.gamepadInput ? this.gamepadInput.sample() : null;
     if (this.isTransitioning) {
       this.readActionJustPressed();
       this.readPauseJustPressed();
