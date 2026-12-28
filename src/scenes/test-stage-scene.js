@@ -3507,6 +3507,10 @@ export class TestStageScene extends Phaser.Scene {
       kind
     );
 
+    if (kind === 'cafe' || kind === 'cracha' || kind === 'teclado') {
+      this.retroAudio?.playSfx(`item-${kind}`);
+    }
+
     this.itemState = collected.itemState;
     this.player.setMovementState(collected.movementState);
     this.points += collected.bonusPoints;

@@ -302,9 +302,12 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
       'guanabara-pulo',
       'guanabara-surpresa',
       'guanabara-tiro',
+      'item-cafe',
       'item-codigo',
+      'item-cracha',
       'item-impacto-bloco1',
       'item-impacto-bloco2',
+      'item-teclado',
       'inimigo-morte'
     ];
 
