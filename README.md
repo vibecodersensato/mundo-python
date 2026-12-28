@@ -22,7 +22,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.12.1** (2026-12-28) — Compatibilidade ponta a ponta com joystick desde a pré-tela **▶ JOGAR**, Tela de Start, Mapa dos mundos e janela de **Créditos e Licenças** (com rolagem e fechamento), além da correção do abre-e-fecha duplo ao pressionar **Start** no controle para abrir o menu de pausa.
+**v1.12.2** (2026-12-28) — Ajuste na primeira entrada da fase 1-1: a fase agora começa sem música durante a entrada do personagem e o diálogo inicial, iniciando a trilha de fundo 500 ms após a queda da framboesa (sem fade-in).
 
 ## O que já funciona
 

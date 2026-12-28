@@ -4,6 +4,12 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.12.2] - 2026-12-28
+
+### Alterado
+
+- **Início da fase 1-1 na primeira entrada:** a fase agora começa em silêncio durante a entrada do professor e todo o diálogo inicial; a música de fundo da fase inicia automaticamente 500 ms após a queda da framboesa surpresa, entrando direto sem fade-in. Nas entradas seguintes, a trilha continua começando normalmente.
+
 ## [1.12.1] - 2026-12-28
 
 ### Corrigido
