@@ -4,6 +4,8 @@ import {
   INTRO_SALUTE_DURATION_S,
   INTRO_WALK_SPEED,
   isStageIntroActive,
+  shouldDeferStage11IntroMusic,
+  STAGE_11_FRAMBOESA_MUSIC_DELAY_MS,
   STAGE_11_INTRO_DIALOGUE_KEY,
   STAGE_11_INTRO_DIALOGUE_LINES,
   STAGE_INTRO_PHASES,
@@ -69,5 +71,37 @@ describe('stage-intro — entrada e cumprimento vulcano no início da fase', () 
       'Estou me sentindo dentro da aula de Python',
       'Só falta cair uma framboesa dessa árvore...'
     ]);
+  });
+
+  it('adia a música da fase 1-1 somente na primeira entrada, com atraso de 500 ms após a framboesa cair', () => {
+    expect(STAGE_11_FRAMBOESA_MUSIC_DELAY_MS).toBe(500);
+    expect(
+      shouldDeferStage11IntroMusic({
+        stageId: '1-1',
+        hasIntroDialogueSeen: false,
+        hasFramboesaCollected: false
+      })
+    ).toBe(true);
+    expect(
+      shouldDeferStage11IntroMusic({
+        stageId: '1-1',
+        hasIntroDialogueSeen: true,
+        hasFramboesaCollected: false
+      })
+    ).toBe(false);
+    expect(
+      shouldDeferStage11IntroMusic({
+        stageId: '1-1',
+        hasIntroDialogueSeen: false,
+        hasFramboesaCollected: true
+      })
+    ).toBe(false);
+    expect(
+      shouldDeferStage11IntroMusic({
+        stageId: '1-2',
+        hasIntroDialogueSeen: false,
+        hasFramboesaCollected: false
+      })
+    ).toBe(false);
   });
 });

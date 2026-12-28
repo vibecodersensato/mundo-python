@@ -94,6 +94,8 @@ import {
 import {
   createStageIntroState,
   isStageIntroActive,
+  shouldDeferStage11IntroMusic,
+  STAGE_11_FRAMBOESA_MUSIC_DELAY_MS,
   STAGE_11_INTRO_DIALOGUE_KEY,
   STAGE_11_INTRO_DIALOGUE_LINES,
   STAGE_INTRO_PHASES,
@@ -204,6 +206,9 @@ export class TestStageScene extends Phaser.Scene {
     this.framboesaExclamation = null;
     this.framboesaBerry = null;
     this.framboesaFreezeTimer = 0;
+    this.stage11MusicPendingAfterFramboesa = false;
+    this.stage11FramboesaLanded = false;
+    this.stage11MusicTimer = null;
     this.endStarCutscene = null;
     this.stageIntroDialogue = null;
     this.stageDialogueGuardUntilMs = 0;
@@ -357,8 +362,21 @@ export class TestStageScene extends Phaser.Scene {
       sfxVolume: this.prefs.volumeEfeitos
     });
     this.stageMusicTrackId = getTrackIdForStage(this.stageId);
+    const deferStage11Music = shouldDeferStage11IntroMusic({
+      stageId: this.stageId,
+      hasIntroDialogueSeen: !skipSaluteForFirst11,
+      hasFramboesaCollected: hasCollectedSpecialItem(
+        this.globalPlayerState,
+        `${this.stageId}:framboesa`
+      )
+    });
     if (this.stageMusicTrackId) {
-      getSoundEngine().playMusic(this.stageMusicTrackId, { loop: true, fadeInMs: 350 });
+      if (deferStage11Music) {
+        this.stage11MusicPendingAfterFramboesa = true;
+        getSoundEngine().stopMusic();
+      } else {
+        getSoundEngine().playMusic(this.stageMusicTrackId, { loop: true, fadeInMs: 350 });
+      }
     }
     this.creditsOverlay = new CreditsOverlay({
       onClose: () => this.syncPauseUi(),
@@ -619,6 +637,8 @@ export class TestStageScene extends Phaser.Scene {
         });
         return;
       }
+
+      this.checkStage11FramboesaMusicTrigger();
 
       // Enquanto a exclamação da framboesa estiver na cabeça, o professor fica parado de frente para ela
       if (this.framboesaFreezeTimer > 0) {
@@ -3477,6 +3497,11 @@ export class TestStageScene extends Phaser.Scene {
       this.framboesaBerry = berry;
     }
 
+    if (this.stage11MusicPendingAfterFramboesa && !this.framboesaBerry) {
+      this.stage11FramboesaLanded = true;
+      this.scheduleStage11MusicAfterFramboesa();
+    }
+
     this.framboesaFreezeTimer = 2.0;
 
     // Exclamação de surpresa acima da cabeça do professor, sumindo em 2 segundos
@@ -3501,6 +3526,49 @@ export class TestStageScene extends Phaser.Scene {
         this.framboesaExclamation = null;
       }
     });
+  }
+
+  checkStage11FramboesaMusicTrigger() {
+    if (
+      !this.stage11MusicPendingAfterFramboesa ||
+      !this.framboesaTriggered ||
+      this.stage11FramboesaLanded
+    ) {
+      return;
+    }
+    const berry = this.framboesaBerry;
+    const landed =
+      !berry?.active ||
+      Boolean(berry.body?.blocked?.down || berry.body?.touching?.down);
+    if (!landed) {
+      return;
+    }
+    this.stage11FramboesaLanded = true;
+    this.scheduleStage11MusicAfterFramboesa();
+  }
+
+  scheduleStage11MusicAfterFramboesa() {
+    if (
+      !this.stage11MusicPendingAfterFramboesa ||
+      this.stage11MusicTimer ||
+      !this.stageMusicTrackId
+    ) {
+      return;
+    }
+    this.stage11MusicTimer = this.time.delayedCall(
+      STAGE_11_FRAMBOESA_MUSIC_DELAY_MS,
+      () => {
+        this.stage11MusicTimer = null;
+        if (!this.stage11MusicPendingAfterFramboesa || !this.stageMusicTrackId) {
+          return;
+        }
+        this.stage11MusicPendingAfterFramboesa = false;
+        getSoundEngine().playMusic(this.stageMusicTrackId, {
+          loop: true,
+          fadeInMs: 0
+        });
+      }
+    );
   }
 
   handleCollectible(_playerSprite, itemSprite) {
@@ -3763,6 +3831,11 @@ export class TestStageScene extends Phaser.Scene {
     }
     if (this.creditsOverlay) {
       this.creditsOverlay.destroy();
+    }
+    this.stage11MusicPendingAfterFramboesa = false;
+    if (this.stage11MusicTimer) {
+      this.stage11MusicTimer.remove(false);
+      this.stage11MusicTimer = null;
     }
     const activeTrack = getSoundEngine().currentTrackId;
     if (
