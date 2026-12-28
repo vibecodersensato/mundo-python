@@ -197,4 +197,24 @@ describe('room-zero', () => {
       'assets/audio/fase0-casa.mp3'
     );
   });
+
+  it('levanta do sofa tocando guanabara-pulo direto em pe no chao e impede reentrada automatica no PC apos zoom-out', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const sceneCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/room-zero-scene.js'),
+      'utf8'
+    );
+    const standUpMatch = sceneCode.match(/standUpFromSofa\(\)\s*\{[\s\S]*?\n {2}\}/);
+    expect(standUpMatch).toBeTruthy();
+    expect(standUpMatch[0]).toContain("getSoundEngine().playSfx('guanabara-pulo')");
+    expect(standUpMatch[0]).toContain('ROOM_ZERO_BOUNDS.floorY');
+    expect(standUpMatch[0]).not.toContain('professor-jump');
+
+    const dialogueAdvanceMatch = sceneCode.match(/handleDialogueAdvance\(\)\s*\{[\s\S]*?\n {2}\}/);
+    expect(dialogueAdvanceMatch).toBeTruthy();
+    expect(dialogueAdvanceMatch[0]).toContain('this.interactionGuardUntilMs = Date.now() + 350');
+    expect(dialogueAdvanceMatch[0]).toContain('this.inputManager?.releaseAll()');
+
+    expect(sceneCode).toContain('Date.now() >= this.interactionGuardUntilMs');
+  });
 });

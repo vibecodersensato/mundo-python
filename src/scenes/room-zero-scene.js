@@ -72,6 +72,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.pendingPostZoomLine = null;
     this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
+    this.interactionGuardUntilMs = 0;
     this.prevDialogueDirHeld = false;
     this.lampOn = false;
     this.backgroundImage = null;
@@ -141,6 +142,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.pendingPostZoomLine = null;
     this.computerZoomTween = null;
     this.dialogueGuardUntilMs = 0;
+    this.interactionGuardUntilMs = 0;
     this.prevDialogueDirHeld = false;
     this.lampOn = false;
     this.idleSinceInteractMs = 0;
@@ -668,6 +670,9 @@ export class RoomZeroScene extends Phaser.Scene {
     this.persistHpIfChanged();
     this.player.cancelIdleAction();
     this.player.body.setAllowGravity(true);
+
+    // Emite o som de pulo padrão e já coloca o professor em pé no chão (sem animação de pulo)
+    getSoundEngine().playSfx('guanabara-pulo');
     this.player.sprite.setPosition(SOFA_REST_POSITION.x, ROOM_ZERO_BOUNDS.floorY);
     this.player.body.setVelocity(0, 0);
 
@@ -731,6 +736,8 @@ export class RoomZeroScene extends Phaser.Scene {
       this.dialogueOnComplete = null;
       this.speechBubble.hide();
       this.idleSinceInteractMs = 0;
+      this.interactionGuardUntilMs = Date.now() + 350;
+      this.inputManager?.releaseAll();
       if (this.dialogueShowHintAfter) {
         this.dialogueShowHintAfter = false;
         this.showInteractHint(this.getInitialControlSource());
@@ -939,6 +946,8 @@ export class RoomZeroScene extends Phaser.Scene {
     this.youtubeOpen = false;
     this.isTransitioning = false;
     this.idleSinceInteractMs = 0;
+    this.interactionGuardUntilMs = Date.now() + 350;
+    this.inputManager?.releaseAll();
     if (this.pendingPostZoomLine) {
       const line = this.pendingPostZoomLine;
       this.pendingPostZoomLine = null;
@@ -947,6 +956,7 @@ export class RoomZeroScene extends Phaser.Scene {
   }
 
   zoomOutFromComputer() {
+    this.inputManager?.releaseAll();
     const comfort = Boolean(this.prefs?.confortoVisual);
     const cam = this.cameras?.main;
 
@@ -1140,7 +1150,7 @@ export class RoomZeroScene extends Phaser.Scene {
     const nearest = findNearestInteractable(this.player.sprite.x);
     this.activeInteractable = nearest;
 
-    if (nearest && input.jumpJustPressed) {
+    if (nearest && input.jumpJustPressed && Date.now() >= this.interactionGuardUntilMs) {
       this.triggerInteraction(nearest);
     }
   }

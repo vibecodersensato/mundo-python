@@ -204,6 +204,7 @@ export class TestStageScene extends Phaser.Scene {
     this.framboesaExclamation = null;
     this.framboesaBerry = null;
     this.framboesaFreezeTimer = 0;
+    this.endStarCutscene = null;
     this.stageIntroDialogue = null;
     this.stageDialogueGuardUntilMs = 0;
     this.prevStageDialogueDirHeld = false;
@@ -633,6 +634,27 @@ export class TestStageScene extends Phaser.Scene {
             this.player.sprite.x,
             this.player.sprite.y - 38
           );
+        }
+        this.parallaxElapsedS += dt;
+        this.particles.step(dt);
+        this.player.setBadgeVisual(this.itemState.hasBadge, {
+          visualComfort: this.prefs.confortoVisual,
+          dt
+        });
+        return;
+      }
+
+      // Cena de aparição da estrela final em fases sem chefão: pausa horizontal, deixa pousar se estiver no ar e enquadra personagem + estrela
+      if (this.endStarCutscene) {
+        this.player.body.setVelocityX(0);
+        const faceRight = this.endStarCutscene.starX >= this.player.sprite.x;
+        this.player.facingRight = faceRight;
+        this.player.sprite.setFlipX(!faceRight);
+        if (this.player.body.blocked.down) {
+          this.player.playBaseAnim('professor-idle');
+          if (this.endStarCutscene.readyToRelease) {
+            this.finishEndStarRevealCutscene();
+          }
         }
         this.parallaxElapsedS += dt;
         this.particles.step(dt);
@@ -2179,13 +2201,20 @@ export class TestStageScene extends Phaser.Scene {
     return Math.min(160, startY + 16);
   }
 
-  spawnVictoryStar(x, y) {
+  spawnVictoryStar(x, y, { onRevealComplete } = {}) {
     this.clearVictoryRays({ immediate: true });
     getSoundEngine().stopMusic({ fadeOutMs: 400 });
     this.retroAudio?.playSfx('item-estrela-surge');
 
+    const notifyComplete = () => {
+      if (typeof onRevealComplete === 'function') {
+        onRevealComplete();
+      }
+    };
+
     const revealStar = () => {
       if (!this.scene?.isActive?.() || this.isTransitioningToMap || !this.collectiblesGroup) {
+        notifyComplete();
         return;
       }
       const groundY = this.findGroundSurfaceY(x, y);
@@ -2294,6 +2323,7 @@ export class TestStageScene extends Phaser.Scene {
           ease: 'Cubic.easeOut',
           onComplete: () => {
             if (!star.active) {
+              notifyComplete();
               return;
             }
             star.setDepth(18);
@@ -2305,10 +2335,16 @@ export class TestStageScene extends Phaser.Scene {
               repeat: -1,
               ease: 'Sine.easeInOut'
             });
+            notifyComplete();
           }
         });
       } else {
         star.setDepth(18);
+        if (this.time?.delayedCall) {
+          this.time.delayedCall(320, notifyComplete);
+        } else {
+          notifyComplete();
+        }
       }
     };
 
@@ -2457,7 +2493,62 @@ export class TestStageScene extends Phaser.Scene {
       : this.player.sprite.x >= this.pendingEndStar.x - 104;
     if (isFramedInView) {
       this.endStarSpawned = true;
-      this.spawnVictoryStar(this.pendingEndStar.x, this.pendingEndStar.y);
+      this.startEndStarRevealCutscene(this.pendingEndStar.x, this.pendingEndStar.y);
+    }
+  }
+
+  startEndStarRevealCutscene(starX, starY) {
+    this.endStarCutscene = {
+      starX,
+      starY,
+      readyToRelease: false
+    };
+
+    if (this.player?.body) {
+      this.player.body.setVelocityX(0);
+    }
+
+    const cam = this.cameras?.main;
+    const comfort = Boolean(this.prefs?.confortoVisual);
+    if (cam && this.player?.sprite) {
+      const worldW = this.parsedMap?.widthPx || cam.getBounds()?.width || cam.width;
+      const maxScrollX = Math.max(0, worldW - cam.width);
+      const midX = (this.player.sprite.x + starX) / 2;
+      const targetScrollX = Math.max(0, Math.min(maxScrollX, midX - cam.width / 2));
+
+      cam.stopFollow();
+      if (!comfort && this.tweens) {
+        this.tweens.add({
+          targets: cam,
+          scrollX: targetScrollX,
+          duration: 450,
+          ease: 'Cubic.easeInOut'
+        });
+      } else {
+        cam.scrollX = targetScrollX;
+      }
+    }
+
+    this.spawnVictoryStar(starX, starY, {
+      onRevealComplete: () => {
+        if (!this.endStarCutscene) {
+          return;
+        }
+        this.endStarCutscene.readyToRelease = true;
+        if (this.player?.body?.blocked?.down) {
+          this.finishEndStarRevealCutscene();
+        }
+      }
+    });
+  }
+
+  finishEndStarRevealCutscene() {
+    if (!this.endStarCutscene) {
+      return;
+    }
+    this.endStarCutscene = null;
+    if (this.cameras?.main && this.player?.sprite) {
+      this.cameras.main.startFollow(this.player.sprite, true, 0.16, 0.16);
     }
   }
 

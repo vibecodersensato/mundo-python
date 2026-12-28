@@ -2,7 +2,7 @@ import { WATERFALL_ASSET_PATHS, WATERFALL_TEXTURE_KEYS } from './waterfall-anim.
 
 export const OFFLINE_CACHE_STORAGE_KEY = 'mundo-python:offline-cache';
 export const OFFLINE_CACHE_SCHEMA_VERSION = 1;
-export const APP_CACHE_VERSION = '1.11.0';
+export const APP_CACHE_VERSION = '1.12.0';
 
 export const BACKGROUND_LAYERS = Object.freeze([
   ['bg-ceu', 'assets/images/fase1/fundo/fundo-0-ceu.png'],
