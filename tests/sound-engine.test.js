@@ -353,6 +353,7 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(testStageCode).toContain("playSfx('inimigo-morte')");
     expect(testStageCode).toContain("playSfx('item-estrela-surge')");
     expect(testStageCode).toContain("playMusic('chorus-fim-fase'");
+    expect(testStageCode).toMatch(/completeStage\(\)\s*\{[\s\S]{0,400}chorus-fim-fase/);
 
     const stage22IntroCode = fs.readFileSync(
       path.join(appRoot, 'src/scenes/stage-22-intro-scene.js'),

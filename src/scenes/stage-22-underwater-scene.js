@@ -1549,7 +1549,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
     }
     this.stageCompleted = true;
     this.clearVictoryRays();
-    getSoundEngine().playMusic('chorus-fim-fase', { loop: false, fadeInMs: 0 });
+    getSoundEngine().playMusic('chorus-fim-fase', { loop: false, restart: true, fadeInMs: 0 });
     const timeBonus = Math.max(0, Math.floor(this.remainingSeconds)) * 10;
     this.points += timeBonus;
 

@@ -2324,7 +2324,7 @@ export class TestStageScene extends Phaser.Scene {
     }
     this.celebrating = true;
 
-    getSoundEngine().playMusic('chorus-fim-fase', { loop: false, fadeInMs: 0 });
+    getSoundEngine().playMusic('chorus-fim-fase', { loop: false, restart: true, fadeInMs: 0 });
     this.particles.emit(
       'item-collect',
       { x, y },
@@ -3133,6 +3133,13 @@ export class TestStageScene extends Phaser.Scene {
     }
     this.stageCompleted = true;
     this.clearVictoryRays();
+    if (getSoundEngine().currentTrackId !== 'chorus-fim-fase') {
+      getSoundEngine().playMusic('chorus-fim-fase', {
+        loop: false,
+        restart: true,
+        fadeInMs: 0
+      });
+    }
     if (this.pauseOverlay) {
       this.pauseOverlay.update({ visible: false });
     }
