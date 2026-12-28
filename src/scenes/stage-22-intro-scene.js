@@ -599,6 +599,7 @@ export class Stage22IntroScene extends Phaser.Scene {
     const side = this.introState?.triggeredBridge || 'left';
     for (const event of events) {
       if (event === 'bridge_creak_start') {
+        this.audio?.playSfx('guanabara-surpresa');
         this.audio?.playSfx('creak');
         this.spawnWoodSplinters(side, 5, false);
       } else if (event === 'bridge_break') {

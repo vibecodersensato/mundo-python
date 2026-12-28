@@ -291,7 +291,7 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     engine.destroy();
   });
 
-  it('registra todos os 7 efeitos globais do professor Guanabara em SOUND_EFFECTS, disco e cache offline', () => {
+  it('registra todos os 8 efeitos globais do professor Guanabara em SOUND_EFFECTS, disco e cache offline', () => {
     const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const effects = [
       'guanabara-queda',
@@ -300,6 +300,7 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
       'guanabara-encher-vida',
       'guanabara-morrer',
       'guanabara-pulo',
+      'guanabara-surpresa',
       'guanabara-tiro'
     ];
 
@@ -327,5 +328,17 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(playerCode).toContain("'guanabara-chao'");
     expect(playerCode).toContain("'guanabara-dano'");
     expect(playerCode).not.toContain('guanabara-queda');
+
+    const testStageCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/test-stage-scene.js'),
+      'utf8'
+    );
+    expect(testStageCode).toContain("playSfx('guanabara-surpresa')");
+
+    const stage22IntroCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/stage-22-intro-scene.js'),
+      'utf8'
+    );
+    expect(stage22IntroCode).toContain("playSfx('guanabara-surpresa')");
   });
 });

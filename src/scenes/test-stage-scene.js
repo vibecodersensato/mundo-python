@@ -3365,6 +3365,7 @@ export class TestStageScene extends Phaser.Scene {
     this.framboesaFreezeTimer = 2.0;
 
     // Exclamação de surpresa acima da cabeça do professor, sumindo em 2 segundos
+    this.retroAudio?.playSfx('guanabara-surpresa');
     const excl = this.add
       .text(this.player.sprite.x, this.player.sprite.y - 38, '!', {
         fontFamily: '"Press Start 2P", monospace',
