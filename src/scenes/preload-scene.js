@@ -143,7 +143,7 @@ export class PreloadScene extends Phaser.Scene {
         sfxVolume: prefs.volumeEfeitos
       });
       sound.unlock();
-      sound.preloadSfx(['guanabara-queda']);
+      sound.preloadSfx();
       sound.playMusic('abertura', { loop: true });
 
       this.destroyLoadingBar();

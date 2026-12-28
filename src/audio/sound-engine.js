@@ -5,6 +5,78 @@ import {
 
 export const DEFAULT_SFX_COOLDOWN_MS = 35;
 
+// Padrão global de nivelamento de volume para todos os efeitos sonoros (RMS ativo ~ -13,1 dBFS, teto -1,0 dBFS)
+export const SFX_TARGET_RMS = 0.22;
+export const SFX_MAX_PEAK = 0.89;
+export const SFX_MIN_NORM_GAIN = 0.25;
+export const SFX_MAX_NORM_GAIN = 3.0;
+
+export function computeSfxNormalizationGain(
+  audioBuffer,
+  {
+    targetRms = SFX_TARGET_RMS,
+    maxPeak = SFX_MAX_PEAK,
+    minGain = SFX_MIN_NORM_GAIN,
+    maxGain = SFX_MAX_NORM_GAIN
+  } = {}
+) {
+  if (
+    !audioBuffer ||
+    typeof audioBuffer.getChannelData !== 'function' ||
+    !Number.isFinite(audioBuffer.numberOfChannels) ||
+    audioBuffer.numberOfChannels <= 0
+  ) {
+    return 1;
+  }
+
+  let peak = 0;
+  const channels = [];
+  for (let ch = 0; ch < audioBuffer.numberOfChannels; ch += 1) {
+    const data = audioBuffer.getChannelData(ch);
+    if (!data || data.length === 0) {
+      continue;
+    }
+    channels.push(data);
+    for (let i = 0; i < data.length; i += 1) {
+      const abs = Math.abs(data[i]);
+      if (abs > peak) {
+        peak = abs;
+      }
+    }
+  }
+
+  if (peak < 1e-4 || channels.length === 0) {
+    return 1;
+  }
+
+  // Gate relativo para ignorar silêncios no início/fim e medir só o corpo audível do efeito
+  const gate = Math.max(0.005, peak * 0.08);
+  let sumSq = 0;
+  let activeCount = 0;
+  for (const data of channels) {
+    for (let i = 0; i < data.length; i += 1) {
+      const s = data[i];
+      if (Math.abs(s) >= gate) {
+        sumSq += s * s;
+        activeCount += 1;
+      }
+    }
+  }
+
+  if (activeCount === 0) {
+    return 1;
+  }
+
+  const activeRms = Math.sqrt(sumSq / activeCount);
+  if (activeRms < 1e-4) {
+    return 1;
+  }
+
+  const desiredGain = targetRms / activeRms;
+  const peakLimitedGain = Math.min(desiredGain, maxPeak / peak);
+  return Math.min(maxGain, Math.max(minGain, peakLimitedGain));
+}
+
 export const SOUND_TRACKS = Object.freeze({
   abertura: 'assets/audio/abertura.mp3',
   'fase0-casa': 'assets/audio/fase0-casa.mp3',
@@ -116,6 +188,7 @@ export class SoundEngine {
 
     this.ctx = null;
     this.sfxBuffers = new Map();
+    this.sfxNormGains = new Map();
     this.sfxLoading = new Map();
     this.sfxFallbackAudio = new Map();
     this.sfxLastPlayedAt = new Map();
@@ -455,6 +528,7 @@ export class SoundEngine {
         }
         const decoded = await this.ctx.decodeAudioData(arrayBuf.slice(0));
         this.sfxBuffers.set(sfxId, decoded);
+        this.sfxNormGains.set(sfxId, computeSfxNormalizationGain(decoded));
         return decoded;
       } catch {
         return null;
@@ -535,7 +609,8 @@ export class SoundEngine {
       source.buffer = buffer;
       if (typeof this.ctx.createGain === 'function') {
         const gain = this.ctx.createGain();
-        gain.gain.value = volume;
+        const normGain = this.sfxNormGains.get(kind) ?? 1;
+        gain.gain.value = volume * normGain;
         source.connect(gain);
         gain.connect(this.ctx.destination);
       } else {
@@ -586,6 +661,7 @@ export class SoundEngine {
     this.destroyed = true;
     this.stopMusic();
     this.sfxBuffers.clear();
+    this.sfxNormGains.clear();
     this.sfxLoading.clear();
     this.sfxFallbackAudio.clear();
     this.sfxLastPlayedAt.clear();

@@ -5,9 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RetroAudio } from '../src/audio/retro-audio.js';
 import {
   computeDialogueBlipTone,
+  computeSfxNormalizationGain,
   getSoundEngine,
   getTrackIdForStage,
   resetSoundEngine,
+  SFX_MAX_PEAK,
+  SFX_TARGET_RMS,
   SOUND_EFFECTS,
   SOUND_TRACKS,
   SoundEngine
@@ -371,5 +374,73 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(stage22UnderwaterCode).toContain("playSfx('inimigo-morte')");
     expect(stage22UnderwaterCode).toContain("playSfx('item-estrela-surge')");
     expect(stage22UnderwaterCode).toContain("playMusic('chorus-fim-fase'");
+  });
+
+  it('nivela automaticamente o volume de efeitos altos e baixos pelo padrão global de RMS ativo com proteção de pico', async () => {
+    const makeBuffer = (amplitude, { activeSamples = 200, silenceTail = 0 } = {}) => {
+      const data = new Float32Array(activeSamples + silenceTail);
+      for (let i = 0; i < activeSamples; i += 1) {
+        data[i] = i % 2 === 0 ? amplitude : -amplitude;
+      }
+      return {
+        numberOfChannels: 1,
+        getChannelData: () => data
+      };
+    };
+
+    const quietBuf = makeBuffer(0.08);
+    const loudBuf = makeBuffer(0.95);
+    const tailBuf = makeBuffer(0.08, { activeSamples: 200, silenceTail: 2000 });
+    const silentBuf = makeBuffer(0);
+
+    const quietGain = computeSfxNormalizationGain(quietBuf);
+    const loudGain = computeSfxNormalizationGain(loudBuf);
+    const tailGain = computeSfxNormalizationGain(tailBuf);
+
+    // Efeito baixo é amplificado e efeito alto é atenuado para ficarem no mesmo nível percebido
+    expect(quietGain).toBeGreaterThan(2.0);
+    expect(loudGain).toBeLessThan(0.35);
+    expect(Math.abs(0.08 * quietGain - SFX_TARGET_RMS)).toBeLessThan(0.01);
+    expect(Math.abs(0.95 * loudGain - SFX_TARGET_RMS)).toBeLessThan(0.03);
+    // Cauda silenciosa não distorce o nivelamento
+    expect(tailGain).toBeCloseTo(quietGain, 3);
+    // Pico nunca ultrapassa o teto anti-clipping
+    expect(0.08 * quietGain).toBeLessThanOrEqual(SFX_MAX_PEAK + 0.001);
+    expect(0.95 * loudGain).toBeLessThanOrEqual(SFX_MAX_PEAK + 0.001);
+    // Buffer silencioso ou mock sem getChannelData retorna ganho neutro 1
+    expect(computeSfxNormalizationGain(silentBuf)).toBe(1);
+    expect(computeSfxNormalizationGain({ decoded: true })).toBe(1);
+
+    // Verifica que SoundEngine aplica o ganho calculado no GainNode ao tocar o SFX
+    const { win, doc, nav } = createFakeEnv();
+    const appliedGains = [];
+    const OrigCtx = win.AudioContext;
+    win.AudioContext = class LevelingAudioContext extends OrigCtx {
+      constructor() {
+        super();
+        this.decodeAudioData = vi.fn(async () => loudBuf);
+        this.createGain = vi.fn(() => {
+          const g = {
+            gain: { value: 1 },
+            connect: vi.fn()
+          };
+          appliedGains.push(g);
+          return g;
+        });
+      }
+    };
+
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(16)
+    }));
+
+    const engine = new SoundEngine({ win, doc, nav, fetchImpl, sfxVolume: 1 });
+    engine.unlock();
+    await engine.preloadSfx(['item-codigo']);
+    expect(engine.playSfx('item-codigo')).toBe(true);
+    expect(appliedGains).toHaveLength(1);
+    expect(appliedGains[0].gain.value).toBeCloseTo(loudGain, 3);
+    engine.destroy();
   });
 });
