@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
 import { getSoundEngine } from '../audio/sound-engine.js';
+import {
+  createDialogueInputTracker,
+  hasDialogueAdvanceInput
+} from '../logic/dialogue-standard.js';
 import { InputManager } from '../input/input-manager.js';
 import {
   loadGlobalPlayerState,
@@ -726,16 +730,12 @@ export class UnderConstructionScene extends Phaser.Scene {
       const anchor = this.getSpeechBubbleAnchor();
       this.speechBubble?.setPosition(anchor.x, anchor.y);
 
-      const dirHeld = Boolean(sample?.left || sample?.right || sample?.up || sample?.down);
-      const dirJustPressed = dirHeld && !this.prevDialogueDirHeld;
-      this.prevDialogueDirHeld = dirHeld;
-
-      if (sample?.jumpJustPressed || sample?.fireJustPressed || dirJustPressed) {
+      if (hasDialogueAdvanceInput(sample, this.dialogueInputTracker)) {
         this.advanceStageDialogue();
       }
       return;
     }
-    this.prevDialogueDirHeld = false;
+    this.dialogueInputTracker = createDialogueInputTracker();
 
     if (this.mode === 'construction') {
       this.updateConstructionRoom(dtSec, sample);

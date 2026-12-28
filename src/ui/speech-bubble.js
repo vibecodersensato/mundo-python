@@ -1,4 +1,8 @@
 import { getSoundEngine } from '../audio/sound-engine.js';
+import {
+  computeFirstPersonBubbleRect,
+  isDialogueAdvanceKeyCode
+} from '../logic/dialogue-standard.js';
 
 const STYLE_ELEMENT_ID = 'mundo-python-speech-bubble-styles';
 const TYPEWRITER_CHAR_MS = 26;
@@ -60,7 +64,8 @@ function ensureSpeechBubbleStyles() {
     .mp-speech-bubble {
       position: fixed;
       z-index: 120;
-      min-width: min(230px, 78vw);
+      width: fit-content;
+      min-width: 72px;
       max-width: min(360px, 86vw);
       padding: 12px 16px 14px;
       background: #181b27;
@@ -98,50 +103,47 @@ function ensureSpeechBubbleStyles() {
     }
 
     .mp-speech-bubble--bottom {
-      left: 50% !important;
-      top: auto !important;
-      bottom: clamp(88px, 19vh, 165px);
-      width: min(560px, 90vw);
-      max-width: min(560px, 90vw);
+      width: fit-content;
+      min-width: 72px;
       transform-origin: bottom center;
-      transform: translateX(-50%);
+      transform: translate(-50%, -100%);
     }
 
     @keyframes mpBubbleBottomIn {
       0% {
         opacity: 0;
-        transform: translateX(-50%) translateY(28px) scale(0.92);
+        transform: translate(-50%, -100%) translateY(18px) scale(0.92);
       }
       70% {
         opacity: 1;
-        transform: translateX(-50%) translateY(-3px) scale(1.02);
+        transform: translate(-50%, -100%) translateY(-2px) scale(1.02);
       }
       100% {
         opacity: 1;
-        transform: translateX(-50%) translateY(0) scale(1);
+        transform: translate(-50%, -100%) translateY(0) scale(1);
       }
     }
 
     @keyframes mpBubbleBottomPulse {
       0% {
-        transform: translateX(-50%) scale(0.96);
+        transform: translate(-50%, -100%) scale(0.96);
       }
       60% {
-        transform: translateX(-50%) scale(1.02);
+        transform: translate(-50%, -100%) scale(1.02);
       }
       100% {
-        transform: translateX(-50%) scale(1);
+        transform: translate(-50%, -100%) scale(1);
       }
     }
 
     @keyframes mpBubbleBottomOut {
       0% {
         opacity: 1;
-        transform: translateX(-50%) translateY(0) scale(1);
+        transform: translate(-50%, -100%) translateY(0) scale(1);
       }
       100% {
         opacity: 0;
-        transform: translateX(-50%) translateY(22px) scale(0.94);
+        transform: translate(-50%, -100%) translateY(14px) scale(0.94);
       }
     }
 
@@ -206,6 +208,7 @@ export class SpeechBubble {
     this.tailEl = null;
     this.lastAnchorX = null;
     this.lastAnchorY = null;
+    this.currentMode = 'anchored';
     this.fullText = '';
     this.visibleChars = 0;
     this.typeTimer = null;
@@ -213,6 +216,89 @@ export class SpeechBubble {
     this.isTyping = false;
     this.isOpen = false;
     this.isPaused = false;
+
+    this.onGlobalKeyDown = (event) => {
+      if (!this.isOpen || this.isPaused || event.repeat) {
+        return;
+      }
+      if (!isDialogueAdvanceKeyCode(event.code)) {
+        return;
+      }
+      if (typeof this.onAdvanceRequest === 'function') {
+        event.preventDefault();
+        this.onAdvanceRequest();
+      }
+    };
+
+    this.onViewportResize = () => {
+      if (!this.isOpen || this.isPaused) {
+        return;
+      }
+      this.syncPosition();
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this.onGlobalKeyDown);
+      window.addEventListener('resize', this.onViewportResize);
+      window.addEventListener('orientationchange', this.onViewportResize);
+    }
+  }
+
+  getGameScreenRect() {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return { left: 0, top: 0, width: 1280, height: 720 };
+    }
+    const candidates = [
+      document.querySelector('.mp-youtube-overlay:not([hidden]) .mp-youtube-overlay__stage'),
+      document.querySelector('#world-map-stage'),
+      document.querySelector('#game-container canvas'),
+      document.getElementById('game-container')
+    ];
+    for (const node of candidates) {
+      if (!node || typeof node.getBoundingClientRect !== 'function') {
+        continue;
+      }
+      const rect = node.getBoundingClientRect();
+      if (rect.width > 40 && rect.height > 40) {
+        return {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height
+        };
+      }
+    }
+    return {
+      left: 0,
+      top: 0,
+      width: window.innerWidth || 1280,
+      height: window.innerHeight || 720
+    };
+  }
+
+  positionInGameLowerQuarter() {
+    if (!this.el) {
+      return;
+    }
+    const gameRect = this.getGameScreenRect();
+    const pos = computeFirstPersonBubbleRect(gameRect);
+    this.el.style.left = `${pos.left}px`;
+    this.el.style.top = `${pos.top}px`;
+    this.el.style.bottom = 'auto';
+    this.el.style.maxWidth = `${pos.maxWidth}px`;
+  }
+
+  syncPosition() {
+    if (!this.el) {
+      return;
+    }
+    if (this.currentMode === 'bottom') {
+      this.positionInGameLowerQuarter();
+      return;
+    }
+    if (Number.isFinite(this.lastAnchorX) && Number.isFinite(this.lastAnchorY)) {
+      this.setPosition(this.lastAnchorX, this.lastAnchorY);
+    }
   }
 
   ensureElements() {
@@ -341,15 +427,19 @@ export class SpeechBubble {
     );
 
     const isBottom = mode === 'bottom';
+    this.currentMode = isBottom ? 'bottom' : 'anchored';
     if (isBottom) {
       this.el.classList.add('mp-speech-bubble--bottom');
-      this.el.style.left = '';
-      this.el.style.top = '';
       if (this.tailEl) {
         this.tailEl.style.display = 'none';
       }
-    } else if (this.tailEl) {
-      this.tailEl.style.display = 'block';
+      this.positionInGameLowerQuarter();
+    } else {
+      this.el.style.bottom = '';
+      this.el.style.maxWidth = '';
+      if (this.tailEl) {
+        this.tailEl.style.display = 'block';
+      }
     }
 
     if (this.comfortMode) {
@@ -365,12 +455,12 @@ export class SpeechBubble {
 
     if (!isBottom && Number.isFinite(x) && Number.isFinite(y)) {
       this.setPosition(x, y);
-      requestAnimationFrame(() => {
-        if (this.isOpen && !this.isPaused && Number.isFinite(this.lastAnchorX)) {
-          this.setPosition(this.lastAnchorX, this.lastAnchorY);
-        }
-      });
     }
+    requestAnimationFrame(() => {
+      if (this.isOpen && !this.isPaused) {
+        this.syncPosition();
+      }
+    });
 
     if (this.comfortMode) {
       this.completeTyping();
@@ -397,13 +487,7 @@ export class SpeechBubble {
       const nextChar = this.fullText.charAt(this.visibleChars - 1);
       this.textEl.textContent = this.fullText.slice(0, this.visibleChars);
       getSoundEngine().playDialogueBlip(nextChar, this.visibleChars);
-      if (
-        !this.el.classList.contains('mp-speech-bubble--bottom') &&
-        Number.isFinite(this.lastAnchorX) &&
-        Number.isFinite(this.lastAnchorY)
-      ) {
-        this.setPosition(this.lastAnchorX, this.lastAnchorY);
-      }
+      this.syncPosition();
       if (this.visibleChars >= this.fullText.length) {
         this.completeTyping();
       }
@@ -450,6 +534,7 @@ export class SpeechBubble {
     if (this.arrowEl) {
       this.arrowEl.style.visibility = 'visible';
     }
+    this.syncPosition();
   }
 
   hide() {
@@ -478,6 +563,11 @@ export class SpeechBubble {
     if (this.hideTimer) {
       clearTimeout(this.hideTimer);
       this.hideTimer = null;
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.onGlobalKeyDown);
+      window.removeEventListener('resize', this.onViewportResize);
+      window.removeEventListener('orientationchange', this.onViewportResize);
     }
     if (this.el && this.el.parentNode) {
       this.el.parentNode.removeChild(this.el);

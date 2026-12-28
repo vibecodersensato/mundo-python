@@ -709,9 +709,6 @@ html.mp-portrait-handheld .mp-youtube-overlay__stage {
 }
 
 html.mp-portrait-handheld .mp-speech-bubble--bottom {
-  bottom: calc(100vh - env(safe-area-inset-top) - min(56.25vw, 56vh) + 6px) !important;
-  width: min(94vw, 420px) !important;
-  max-width: min(94vw, 420px) !important;
   padding: 8px 12px 10px !important;
   font-size: clamp(8px, 2.3vw, 10px) !important;
   line-height: 1.5 !important;
