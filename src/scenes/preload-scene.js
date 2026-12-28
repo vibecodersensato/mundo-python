@@ -15,6 +15,7 @@ export class PreloadScene extends Phaser.Scene {
     this.hasLoadError = false;
     this.enterOverlayEl = null;
     this.enterKeyHandler = null;
+    this.enterGamepadRaf = null;
     this.urdumeLogoSprite = null;
     this.urdumeCaptionTop = null;
     this.urdumeCaptionBottom = null;
@@ -182,6 +183,10 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   cleanupEnterPrompt() {
+    if (this.enterGamepadRaf !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.enterGamepadRaf);
+      this.enterGamepadRaf = null;
+    }
     if (this.enterKeyHandler && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.enterKeyHandler);
       this.enterKeyHandler = null;
@@ -278,12 +283,49 @@ export class PreloadScene extends Phaser.Scene {
 
     if (typeof window !== 'undefined') {
       this.enterKeyHandler = (event) => {
-        if (event.code === 'Space' || event.code === 'Enter') {
+        if (
+          event.code === 'Space' ||
+          event.code === 'Enter' ||
+          event.code === 'KeyZ' ||
+          event.code === 'KeyX'
+        ) {
           event.preventDefault();
           enterGame();
         }
       };
       window.addEventListener('keydown', this.enterKeyHandler);
+
+      // Suporte a joystick já na pré-tela ▶ JOGAR via Web Gamepad API
+      if (
+        typeof requestAnimationFrame === 'function' &&
+        typeof navigator !== 'undefined' &&
+        typeof navigator.getGamepads === 'function'
+      ) {
+        const isAnyPadButtonPressed = () => {
+          const pads = navigator.getGamepads() || [];
+          for (const pad of pads) {
+            if (pad && pad.connected && pad.buttons?.some((b) => b?.pressed)) {
+              return true;
+            }
+          }
+          return false;
+        };
+        let prevPressed = isAnyPadButtonPressed();
+        const pollPreloadGamepad = () => {
+          if (this.hasEntered || !this.enterOverlayEl) {
+            this.enterGamepadRaf = null;
+            return;
+          }
+          const nowPressed = isAnyPadButtonPressed();
+          if (nowPressed && !prevPressed) {
+            enterGame();
+            return;
+          }
+          prevPressed = nowPressed;
+          this.enterGamepadRaf = requestAnimationFrame(pollPreloadGamepad);
+        };
+        this.enterGamepadRaf = requestAnimationFrame(pollPreloadGamepad);
+      }
     }
 
     this.events.once('shutdown', () => this.cleanupEnterPrompt());

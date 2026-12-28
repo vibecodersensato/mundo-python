@@ -21,8 +21,11 @@ export class CreditsOverlay {
       existing.remove();
     }
 
+    this.onClose = typeof onClose === 'function' ? onClose : null;
     this.getDevMode = typeof getDevMode === 'function' ? getDevMode : () => false;
     this.onToggleDevMode = typeof onToggleDevMode === 'function' ? onToggleDevMode : null;
+    this.gamepadRafId = null;
+    this.prevPadClose = true;
 
     this.backdrop = document.createElement('div');
     this.backdrop.id = 'credits-overlay';
@@ -42,6 +45,7 @@ export class CreditsOverlay {
 
     const body = document.createElement('div');
     body.className = 'credits-dialog__body';
+    this.bodyEl = body;
 
     const list = document.createElement('ul');
     list.className = 'credits-dialog__list';
@@ -121,17 +125,79 @@ export class CreditsOverlay {
     this.devModeBtn.classList.toggle('is-unlocked', active);
   }
 
+  startGamepadNav() {
+    if (
+      this.gamepadRafId !== null ||
+      typeof requestAnimationFrame !== 'function' ||
+      typeof navigator === 'undefined' ||
+      typeof navigator.getGamepads !== 'function'
+    ) {
+      return;
+    }
+    const readPadState = () => {
+      const pads = navigator.getGamepads() || [];
+      let scrollDir = 0;
+      let closeHeld = false;
+      for (const pad of pads) {
+        if (!pad || !pad.connected) continue;
+        const ay = typeof pad.axes?.[1] === 'number' ? pad.axes[1] : 0;
+        if (pad.buttons?.[12]?.pressed || ay < -0.5) scrollDir = -1;
+        else if (pad.buttons?.[13]?.pressed || ay > 0.5) scrollDir = 1;
+        if (
+          pad.buttons?.[0]?.pressed ||
+          pad.buttons?.[1]?.pressed ||
+          pad.buttons?.[9]?.pressed
+        ) {
+          closeHeld = true;
+        }
+      }
+      return { scrollDir, closeHeld };
+    };
+
+    this.prevPadClose = readPadState().closeHeld;
+    const poll = () => {
+      if (this.backdrop.hidden) {
+        this.gamepadRafId = null;
+        return;
+      }
+      const { scrollDir, closeHeld } = readPadState();
+      if (scrollDir !== 0 && this.bodyEl) {
+        this.bodyEl.scrollTop += scrollDir * 8;
+      }
+      if (closeHeld && !this.prevPadClose) {
+        this.hide();
+        if (this.onClose) {
+          this.onClose();
+        }
+        return;
+      }
+      this.prevPadClose = closeHeld;
+      this.gamepadRafId = requestAnimationFrame(poll);
+    };
+    this.gamepadRafId = requestAnimationFrame(poll);
+  }
+
+  stopGamepadNav() {
+    if (this.gamepadRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.gamepadRafId);
+      this.gamepadRafId = null;
+    }
+  }
+
   show() {
     this.syncDevMode(Boolean(this.getDevMode()));
     this.backdrop.hidden = false;
     this.closeBtn.focus();
+    this.startGamepadNav();
   }
 
   hide() {
+    this.stopGamepadNav();
     this.backdrop.hidden = true;
   }
 
   destroy() {
+    this.stopGamepadNav();
     if (this.backdrop) {
       this.backdrop.remove();
     }

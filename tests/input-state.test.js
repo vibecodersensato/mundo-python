@@ -149,5 +149,19 @@ describe('unified input state logic', () => {
     );
     expect(mapCode).toContain('new GamepadInput()');
     expect(mapCode).not.toContain('this.input?.gamepad?.gamepads');
+
+    // Auditoria ponta a ponta: todas as telas e overlays interativos leem Web Gamepad API
+    for (const relPath of [
+      'src/scenes/preload-scene.js',
+      'src/scenes/start-screen-scene.js',
+      'src/scenes/game-over-scene.js',
+      'src/ui/credits-overlay.js',
+      'src/ui/pause-overlay.js'
+    ]) {
+      const code = fs.readFileSync(path.join(appRoot, relPath), 'utf8');
+      expect(code, `${relPath} deve suportar joystick via navigator.getGamepads`).toContain(
+        'getGamepads'
+      );
+    }
   });
 });

@@ -400,14 +400,18 @@ export class StartScreenScene extends Phaser.Scene {
       this.setControlSource('gamepad');
     }
 
-    if (this.isTransitioning || this.elapsedSec * 1000 < INPUT_GUARD_MS) {
-      return;
-    }
-
     const confirmPressed =
       Boolean(activePad.buttons?.[0]?.pressed) ||
       Boolean(activePad.buttons?.[1]?.pressed) ||
+      Boolean(activePad.buttons?.[2]?.pressed) ||
+      Boolean(activePad.buttons?.[3]?.pressed) ||
       Boolean(activePad.buttons?.[9]?.pressed);
+
+    if (this.isTransitioning || this.elapsedSec * 1000 < INPUT_GUARD_MS) {
+      this.prevPadConfirm = confirmPressed;
+      return;
+    }
+
     if (confirmPressed && !this.prevPadConfirm) {
       this.startGame();
     }
