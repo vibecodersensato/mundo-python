@@ -130,7 +130,8 @@ export const ASSET_BUNDLES = Object.freeze({
       'assets/audio/guanabara-tiro.mp3',
       'assets/audio/item-codigo.mp3',
       'assets/audio/item-impacto-bloco1.mp3',
-      'assets/audio/item-impacto-bloco2.mp3'
+      'assets/audio/item-impacto-bloco2.mp3',
+      'assets/audio/inimigo-morte.mp3'
     ])
   }),
 

@@ -1427,7 +1427,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
           this.damagePlayer(UNDERWATER_BOSS_DAMAGE, this.bossState.x);
         } else if (res.outcome === 'damaged') {
           this.player.body.setVelocityY(-185);
-          this.audio?.playSfx('stomp');
+          this.audio?.playSfx('inimigo-morte');
           this.spawnBubblePop(this.bossState.x, this.bossState.y, 10);
           this.updateBossHpLabel();
         } else if (res.outcome === 'defeated') {
@@ -1877,13 +1877,13 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
         } else if (stompRes.outcome === 'damaged-enemy') {
           actor.hitFlashTimer = 0.25;
           this.player.body.setVelocityY(-165);
-          this.audio?.playSfx('stomp');
+          this.audio?.playSfx('inimigo-morte');
           this.spawnPlayerBubbles(6, 12);
           this.syncHealthHud();
         } else if (stompRes.outcome === 'defeated') {
           this.points += stompRes.points;
           this.player.body.setVelocityY(-170);
-          this.audio?.playSfx('stomp');
+          this.audio?.playSfx('inimigo-morte');
           this.spawnPlayerBubbles(10, 16);
           actor.sprite.destroy();
           actor.alert.destroy();
@@ -2092,7 +2092,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
             this.audio?.playSfx('block');
           } else if (res.defeated) {
             this.points += res.points;
-            this.audio?.playSfx('stomp');
+            this.audio?.playSfx('inimigo-morte');
             this.spawnBubblePop(actor.state.x, actor.state.y - 12, 7);
             actor.sprite.destroy();
             actor.alert.destroy();
@@ -2101,7 +2101,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
             this.syncHealthHud();
           } else if (res.hit) {
             actor.hitFlashTimer = 0.25;
-            this.audio?.playSfx('stomp');
+            this.audio?.playSfx('inimigo-morte');
             this.spawnBubblePop(actor.state.x, actor.state.y - 12, 4);
           }
           break;

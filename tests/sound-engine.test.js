@@ -304,7 +304,8 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
       'guanabara-tiro',
       'item-codigo',
       'item-impacto-bloco1',
-      'item-impacto-bloco2'
+      'item-impacto-bloco2',
+      'inimigo-morte'
     ];
 
     for (const id of effects) {
@@ -340,6 +341,7 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(testStageCode).toContain("playSfx('item-codigo')");
     expect(testStageCode).toContain("playSfx('item-impacto-bloco1')");
     expect(testStageCode).toContain("playSfx('item-impacto-bloco2')");
+    expect(testStageCode).toContain("playSfx('inimigo-morte')");
 
     const stage22IntroCode = fs.readFileSync(
       path.join(appRoot, 'src/scenes/stage-22-intro-scene.js'),
@@ -354,5 +356,6 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(stage22UnderwaterCode).toContain("'item-codigo'");
     expect(stage22UnderwaterCode).toContain("playSfx('item-impacto-bloco1')");
     expect(stage22UnderwaterCode).toContain("playSfx('item-impacto-bloco2')");
+    expect(stage22UnderwaterCode).toContain("playSfx('inimigo-morte')");
   });
 });

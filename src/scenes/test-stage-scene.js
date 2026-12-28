@@ -1775,6 +1775,7 @@ export class TestStageScene extends Phaser.Scene {
         this.player.applyBounce(STOMP_BOUNCE_VELOCITY);
 
         if (bossRes.outcome === 'hit') {
+          this.retroAudio?.playSfx('inimigo-morte');
           if (this.anims.exists('chefe-erro-sintaxe-atingido')) {
             enemySprite.play('chefe-erro-sintaxe-atingido', true);
           }
@@ -1836,6 +1837,7 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   flashEnemyHit(enemySprite) {
+    this.retroAudio?.playSfx('inimigo-morte');
     enemySprite.setTint(0xffffff);
     this.time.delayedCall(110, () => {
       if (enemySprite.active) {
@@ -1845,6 +1847,7 @@ export class TestStageScene extends Phaser.Scene {
   }
 
   onEnemyDefeated(enemySprite, spawnSmallBugs) {
+    this.retroAudio?.playSfx('inimigo-morte');
     const x = enemySprite.x;
     const y = enemySprite.y - 8;
 

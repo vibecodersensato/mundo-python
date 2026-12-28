@@ -34,6 +34,7 @@ export const SOUND_EFFECTS = Object.freeze({
   'item-codigo': 'assets/audio/item-codigo.mp3',
   'item-impacto-bloco1': 'assets/audio/item-impacto-bloco1.mp3',
   'item-impacto-bloco2': 'assets/audio/item-impacto-bloco2.mp3',
+  'inimigo-morte': 'assets/audio/inimigo-morte.mp3',
   jump: 'assets/audio/guanabara-pulo.mp3',
   hurt: 'assets/audio/guanabara-dano.mp3'
 });
