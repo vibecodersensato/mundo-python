@@ -132,6 +132,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
     this.checkpointReached = false;
     this.checkpointFlag = null;
     this.endStar = null;
+    this.victoryStarSpawning = false;
     this.victoryRays = [];
     this.bossState = null;
     this.bossSprite = null;
@@ -976,6 +977,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
 
     // A estrela final só aparece após derrotar o chefão Laço Infinito!
     this.endStar = null;
+    this.victoryStarSpawning = false;
   }
 
   createBossLacoArena() {
@@ -1180,87 +1182,50 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
   }
 
   spawnVictoryStar(x) {
-    if (this.endStar) {
+    if (this.endStar || this.victoryStarSpawning) {
       return;
     }
+    this.victoryStarSpawning = true;
     this.clearVictoryRays({ immediate: true });
     getSoundEngine().stopMusic({ fadeOutMs: 400 });
     this.audio?.playSfx('item-estrela-surge');
 
-    const starX = Math.max(
-      BOSS_LACO_CONFIG.arenaLeftX + 24,
-      Math.min(BOSS_LACO_CONFIG.arenaRightX - 24, Number.isFinite(x) ? x : BOSS_LACO_CONFIG.centerX)
-    );
-    const groundY = FLOOR_TOP_Y + 1;
-    const targetStarY = FLOOR_TOP_Y - 38;
-    const comfort = Boolean(this.prefs?.confortoVisual);
-    const rays = [];
+    const revealStar = () => {
+      if (!this.scene?.isActive?.() || this.endStar) {
+        return;
+      }
+      const starX = Math.max(
+        BOSS_LACO_CONFIG.arenaLeftX + 24,
+        Math.min(BOSS_LACO_CONFIG.arenaRightX - 24, Number.isFinite(x) ? x : BOSS_LACO_CONFIG.centerX)
+      );
+      const groundY = FLOOR_TOP_Y + 1;
+      const targetStarY = FLOOR_TOP_Y - 38;
+      const comfort = Boolean(this.prefs?.confortoVisual);
+      const rays = [];
 
-    // Base luminosa surgindo suavemente no chão no ponto exato onde o chefão morreu
-    const baseGlow = this.add
-      .ellipse(starX, groundY, 38, 9, 0xf6d06b, 1)
-      .setAlpha(comfort ? 0.42 : 0)
-      .setScale(comfort ? 1 : 0.2, 1)
-      .setDepth(15);
-    rays.push(baseGlow);
-    if (!comfort) {
-      this.tweens.add({
-        targets: baseGlow,
-        scaleX: 1,
-        alpha: 0.42,
-        duration: 420,
-        ease: 'Cubic.easeOut',
-        onComplete: () => {
-          if (!baseGlow.active) {
-            return;
-          }
-          this.tweens.add({
-            targets: baseGlow,
-            scaleX: 1.35,
-            alpha: 0.68,
-            duration: 750,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut'
-          });
-        }
-      });
-    }
-
-    // 5 raios dourados subindo do chão atrás da estrela (igual às fases de chefão)
-    const rayConfigs = [
-      { dx: -10, w: 6, h: 86, angle: -0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 920, delay: 90 },
-      { dx: -5, w: 8, h: 102, angle: -0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 760, delay: 45 },
-      { dx: 0, w: 12, h: 118, angle: 0, color: 0xfff4c2, baseAlpha: 0.46, dur: 680, delay: 0 },
-      { dx: 5, w: 8, h: 102, angle: 0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 820, delay: 45 },
-      { dx: 10, w: 6, h: 86, angle: 0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 980, delay: 90 }
-    ];
-    for (const cfg of rayConfigs) {
-      const ray = this.add
-        .rectangle(starX + cfg.dx, groundY + 1, cfg.w, cfg.h, cfg.color, 1)
-        .setOrigin(0.5, 1)
-        .setRotation(cfg.angle)
-        .setAlpha(comfort ? cfg.baseAlpha : 0)
-        .setScale(1, comfort ? 1 : 0.05)
+      // Base luminosa surgindo suavemente no chão no ponto exato onde o chefão morreu
+      const baseGlow = this.add
+        .ellipse(starX, groundY, 38, 9, 0xf6d06b, 1)
+        .setAlpha(comfort ? 0.42 : 0)
+        .setScale(comfort ? 1 : 0.2, 1)
         .setDepth(15);
-      rays.push(ray);
+      rays.push(baseGlow);
       if (!comfort) {
         this.tweens.add({
-          targets: ray,
-          alpha: cfg.baseAlpha,
-          scaleY: 1,
-          delay: cfg.delay,
-          duration: 480,
+          targets: baseGlow,
+          scaleX: 1,
+          alpha: 0.42,
+          duration: 420,
           ease: 'Cubic.easeOut',
           onComplete: () => {
-            if (!ray.active) {
+            if (!baseGlow.active) {
               return;
             }
             this.tweens.add({
-              targets: ray,
-              alpha: cfg.baseAlpha * 1.45,
-              scaleY: 1.08,
-              duration: cfg.dur,
+              targets: baseGlow,
+              scaleX: 1.35,
+              alpha: 0.68,
+              duration: 750,
               yoyo: true,
               repeat: -1,
               ease: 'Sine.easeInOut'
@@ -1268,34 +1233,83 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
           }
         });
       }
-    }
-    this.victoryRays = rays;
 
-    // Estrela sobe a partir do chão até a altura de coleta
-    this.endStar = this.add
-      .sprite(starX, groundY - 4, 'item-estrela', 0)
-      .setDepth(16)
-      .setScale(0.25)
-      .setAlpha(0.2);
-    this.endStar.setData('baseY', targetStarY);
-    this.endStar.setData('emerging', true);
-    if (this.anims.exists('item-estrela-spin')) {
-      this.endStar.play('item-estrela-spin');
-    }
-    this.tweens.add({
-      targets: this.endStar,
-      y: targetStarY,
-      scale: 1,
-      alpha: 1,
-      duration: 680,
-      ease: 'Cubic.easeOut',
-      onComplete: () => {
-        if (this.endStar?.active) {
-          this.endStar.setData('emerging', false);
+      // 5 raios dourados subindo do chão atrás da estrela (igual às fases de chefão)
+      const rayConfigs = [
+        { dx: -10, w: 6, h: 86, angle: -0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 920, delay: 90 },
+        { dx: -5, w: 8, h: 102, angle: -0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 760, delay: 45 },
+        { dx: 0, w: 12, h: 118, angle: 0, color: 0xfff4c2, baseAlpha: 0.46, dur: 680, delay: 0 },
+        { dx: 5, w: 8, h: 102, angle: 0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 820, delay: 45 },
+        { dx: 10, w: 6, h: 86, angle: 0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 980, delay: 90 }
+      ];
+      for (const cfg of rayConfigs) {
+        const ray = this.add
+          .rectangle(starX + cfg.dx, groundY + 1, cfg.w, cfg.h, cfg.color, 1)
+          .setOrigin(0.5, 1)
+          .setRotation(cfg.angle)
+          .setAlpha(comfort ? cfg.baseAlpha : 0)
+          .setScale(1, comfort ? 1 : 0.05)
+          .setDepth(15);
+        rays.push(ray);
+        if (!comfort) {
+          this.tweens.add({
+            targets: ray,
+            alpha: cfg.baseAlpha,
+            scaleY: 1,
+            delay: cfg.delay,
+            duration: 480,
+            ease: 'Cubic.easeOut',
+            onComplete: () => {
+              if (!ray.active) {
+                return;
+              }
+              this.tweens.add({
+                targets: ray,
+                alpha: cfg.baseAlpha * 1.45,
+                scaleY: 1.08,
+                duration: cfg.dur,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut'
+              });
+            }
+          });
         }
       }
-    });
-    this.spawnBubblePop(starX, groundY - 8, 12);
+      this.victoryRays = rays;
+
+      // Estrela sobe a partir do chão até a altura de coleta
+      this.endStar = this.add
+        .sprite(starX, groundY - 4, 'item-estrela', 0)
+        .setDepth(16)
+        .setScale(0.25)
+        .setAlpha(0.2);
+      this.endStar.setData('baseY', targetStarY);
+      this.endStar.setData('emerging', true);
+      if (this.anims.exists('item-estrela-spin')) {
+        this.endStar.play('item-estrela-spin');
+      }
+      this.tweens.add({
+        targets: this.endStar,
+        y: targetStarY,
+        scale: 1,
+        alpha: 1,
+        duration: 680,
+        ease: 'Cubic.easeOut',
+        onComplete: () => {
+          if (this.endStar?.active) {
+            this.endStar.setData('emerging', false);
+          }
+        }
+      });
+      this.spawnBubblePop(starX, groundY - 8, 12);
+    };
+
+    if (this.time?.delayedCall) {
+      this.time.delayedCall(180, revealStar);
+    } else {
+      revealStar();
+    }
   }
 
   updateBossLaco(dt, input) {

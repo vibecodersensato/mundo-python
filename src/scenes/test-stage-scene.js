@@ -2183,78 +2183,37 @@ export class TestStageScene extends Phaser.Scene {
     getSoundEngine().stopMusic({ fadeOutMs: 400 });
     this.retroAudio?.playSfx('item-estrela-surge');
 
-    const groundY = this.findGroundSurfaceY(x, y);
-    const rays = [];
-    const comfort = Boolean(this.prefs?.confortoVisual);
+    const revealStar = () => {
+      if (!this.scene?.isActive?.() || this.isTransitioningToMap || !this.collectiblesGroup) {
+        return;
+      }
+      const groundY = this.findGroundSurfaceY(x, y);
+      const rays = [];
+      const comfort = Boolean(this.prefs?.confortoVisual);
 
-    // Base luminosa atrás da camada do chão (depth 5.5 < terreno 6), ligeiramente abaixo da borda superior da terra
-    const baseGlow = this.add
-      .ellipse(x, groundY + 4, 38, 9, 0xf6d06b, 1)
-      .setAlpha(comfort ? 0.42 : 0)
-      .setScale(comfort ? 1 : 0.2, 1)
-      .setDepth(5.5);
-    rays.push(baseGlow);
-    if (!comfort && this.tweens) {
-      this.tweens.add({
-        targets: baseGlow,
-        scaleX: 1,
-        alpha: 0.42,
-        duration: 420,
-        ease: 'Cubic.easeOut',
-        onComplete: () => {
-          if (!baseGlow.active) {
-            return;
-          }
-          this.tweens.add({
-            targets: baseGlow,
-            scaleX: 1.35,
-            alpha: 0.68,
-            duration: 750,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut'
-          });
-        }
-      });
-    }
-
-    // Conjunto de 5 raios de brilho saindo fluidamente do chão atrás da estrela
-    const rayConfigs = [
-      { dx: -10, w: 6, h: 86, angle: -0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 920, delay: 90 },
-      { dx: -5, w: 8, h: 102, angle: -0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 760, delay: 45 },
-      { dx: 0, w: 12, h: 118, angle: 0, color: 0xfff4c2, baseAlpha: 0.46, dur: 680, delay: 0 },
-      { dx: 5, w: 8, h: 102, angle: 0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 820, delay: 45 },
-      { dx: 10, w: 6, h: 86, angle: 0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 980, delay: 90 }
-    ];
-
-    for (const cfg of rayConfigs) {
-      const ray = this.add
-        .rectangle(x + cfg.dx, groundY + 4, cfg.w, cfg.h, cfg.color, 1)
-        .setOrigin(0.5, 1)
-        .setRotation(cfg.angle)
-        .setAlpha(comfort ? cfg.baseAlpha : 0)
-        .setScale(1, comfort ? 1 : 0.05)
+      // Base luminosa atrás da camada do chão (depth 5.5 < terreno 6), ligeiramente abaixo da borda superior da terra
+      const baseGlow = this.add
+        .ellipse(x, groundY + 4, 38, 9, 0xf6d06b, 1)
+        .setAlpha(comfort ? 0.42 : 0)
+        .setScale(comfort ? 1 : 0.2, 1)
         .setDepth(5.5);
-      rays.push(ray);
-
+      rays.push(baseGlow);
       if (!comfort && this.tweens) {
         this.tweens.add({
-          targets: ray,
-          alpha: cfg.baseAlpha,
-          scaleY: 1,
-          delay: cfg.delay,
-          duration: 480,
+          targets: baseGlow,
+          scaleX: 1,
+          alpha: 0.42,
+          duration: 420,
           ease: 'Cubic.easeOut',
           onComplete: () => {
-            if (!ray.active) {
+            if (!baseGlow.active) {
               return;
             }
             this.tweens.add({
-              targets: ray,
-              alpha: cfg.baseAlpha + 0.24,
-              scaleY: 1.16,
-              scaleX: 1.22,
-              duration: cfg.dur,
+              targets: baseGlow,
+              scaleX: 1.35,
+              alpha: 0.68,
+              duration: 750,
               yoyo: true,
               repeat: -1,
               ease: 'Sine.easeInOut'
@@ -2262,48 +2221,100 @@ export class TestStageScene extends Phaser.Scene {
           }
         });
       }
-    }
 
-    this.victoryRays = rays;
+      // Conjunto de 5 raios de brilho saindo fluidamente do chão atrás da estrela
+      const rayConfigs = [
+        { dx: -10, w: 6, h: 86, angle: -0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 920, delay: 90 },
+        { dx: -5, w: 8, h: 102, angle: -0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 760, delay: 45 },
+        { dx: 0, w: 12, h: 118, angle: 0, color: 0xfff4c2, baseAlpha: 0.46, dur: 680, delay: 0 },
+        { dx: 5, w: 8, h: 102, angle: 0.13, color: 0xf6d06b, baseAlpha: 0.38, dur: 820, delay: 45 },
+        { dx: 10, w: 6, h: 86, angle: 0.26, color: 0xfff4c2, baseAlpha: 0.3, dur: 980, delay: 90 }
+      ];
 
-    const starRestY =
-      this.stageId === '2-1'
-        ? groundY - 32
-        : Math.min(y, groundY - 14);
-    const star = this.collectiblesGroup.create(x, starRestY, 'item-estrela', 0);
-    star.setData('kind', 'fim-fase');
-    star.setDepth(5.8);
-    star.body.setSize(18, 18);
-    star.body.setOffset(3, 3);
+      for (const cfg of rayConfigs) {
+        const ray = this.add
+          .rectangle(x + cfg.dx, groundY + 4, cfg.w, cfg.h, cfg.color, 1)
+          .setOrigin(0.5, 1)
+          .setRotation(cfg.angle)
+          .setAlpha(comfort ? cfg.baseAlpha : 0)
+          .setScale(1, comfort ? 1 : 0.05)
+          .setDepth(5.5);
+        rays.push(ray);
 
-    if (this.anims.exists('item-estrela-spin')) {
-      star.play('item-estrela-spin');
-    }
-
-    if (!comfort && this.tweens) {
-      star.y = groundY + 4;
-      this.tweens.add({
-        targets: star,
-        y: starRestY,
-        duration: 460,
-        ease: 'Cubic.easeOut',
-        onComplete: () => {
-          if (!star.active) {
-            return;
-          }
-          star.setDepth(18);
+        if (!comfort && this.tweens) {
           this.tweens.add({
-            targets: star,
-            y: starRestY - 10,
-            duration: 500,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut'
+            targets: ray,
+            alpha: cfg.baseAlpha,
+            scaleY: 1,
+            delay: cfg.delay,
+            duration: 480,
+            ease: 'Cubic.easeOut',
+            onComplete: () => {
+              if (!ray.active) {
+                return;
+              }
+              this.tweens.add({
+                targets: ray,
+                alpha: cfg.baseAlpha + 0.24,
+                scaleY: 1.16,
+                scaleX: 1.22,
+                duration: cfg.dur,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut'
+              });
+            }
           });
         }
-      });
+      }
+
+      this.victoryRays = rays;
+
+      const starRestY =
+        this.stageId === '2-1'
+          ? groundY - 32
+          : Math.min(y, groundY - 14);
+      const star = this.collectiblesGroup.create(x, starRestY, 'item-estrela', 0);
+      star.setData('kind', 'fim-fase');
+      star.setDepth(5.8);
+      star.body.setSize(18, 18);
+      star.body.setOffset(3, 3);
+
+      if (this.anims.exists('item-estrela-spin')) {
+        star.play('item-estrela-spin');
+      }
+
+      if (!comfort && this.tweens) {
+        star.y = groundY + 4;
+        this.tweens.add({
+          targets: star,
+          y: starRestY,
+          duration: 460,
+          ease: 'Cubic.easeOut',
+          onComplete: () => {
+            if (!star.active) {
+              return;
+            }
+            star.setDepth(18);
+            this.tweens.add({
+              targets: star,
+              y: starRestY - 10,
+              duration: 500,
+              yoyo: true,
+              repeat: -1,
+              ease: 'Sine.easeInOut'
+            });
+          }
+        });
+      } else {
+        star.setDepth(18);
+      }
+    };
+
+    if (this.time?.delayedCall) {
+      this.time.delayedCall(180, revealStar);
     } else {
-      star.setDepth(18);
+      revealStar();
     }
   }
 
