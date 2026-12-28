@@ -1,4 +1,4 @@
-const CACHE_VERSION = '1.10.0';
+const CACHE_VERSION = '1.11.0';
 const CACHE_PREFIX = 'mundo-python-cache-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
