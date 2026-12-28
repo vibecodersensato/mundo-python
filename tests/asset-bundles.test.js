@@ -201,7 +201,8 @@ describe('asset-bundles', () => {
       'assets/audio/guanabara-morrer.mp3',
       'assets/audio/guanabara-pulo.mp3',
       'assets/audio/guanabara-surpresa.mp3',
-      'assets/audio/guanabara-tiro.mp3'
+      'assets/audio/guanabara-tiro.mp3',
+      'assets/audio/item-codigo.mp3'
     ]) {
       expect(criticalAllPaths).toContain(audioPath);
     }

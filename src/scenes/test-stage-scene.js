@@ -3470,6 +3470,7 @@ export class TestStageScene extends Phaser.Scene {
 
     if (kind === 'linha-codigo') {
       this.addCollectedCodeLines(1);
+      this.retroAudio?.playSfx('item-codigo');
       this.particles.emit(
         'item-collect',
         { x: itemSprite.x, y: itemSprite.y },

@@ -906,10 +906,12 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
   }
 
   collectDroppedItem(content) {
-    this.audio?.playSfx('collect');
+    const isSpecialPowerup =
+      content === 'cafe' || content === 'cracha' || content === 'teclado';
+    this.audio?.playSfx(isSpecialPowerup ? 'collect' : 'item-codigo');
     this.spawnPlayerBubbles(5, 10);
 
-    if (content === 'cafe' || content === 'cracha' || content === 'teclado') {
+    if (isSpecialPowerup) {
       const res = collectItem(
         { itemState: this.itemState, movementState: this.player.movementState },
         content
