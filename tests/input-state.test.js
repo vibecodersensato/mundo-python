@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   createInputState,
@@ -85,5 +88,17 @@ describe('unified input state logic', () => {
     });
     expect(standard.warning).toBeNull();
     expect(standard.state.nonStandardWarning).toBeNull();
+  });
+
+  it('usa Z e X para correr e atirar no teclado sem usar Shift (evita Teclas de aderência no Windows)', () => {
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const kbCode = fs.readFileSync(path.join(appRoot, 'src/input/keyboard-input.js'), 'utf8');
+    expect(kbCode).toContain('KeyCodes.X');
+    expect(kbCode).toContain('KeyCodes.Z');
+    expect(kbCode).toContain("event.code === 'KeyX'");
+    expect(kbCode).toContain("event.code === 'KeyZ'");
+    expect(kbCode).not.toContain('KeyCodes.SHIFT');
+    expect(kbCode).not.toContain('ShiftLeft');
+    expect(kbCode).not.toContain('ShiftRight');
   });
 });

@@ -635,7 +635,7 @@ export class PauseOverlay {
       [
         'keyboard',
         'Teclado',
-        'Setas ou A/D mover · Shift correr · Espaço pular · X tecla · Esc pausar.'
+        'Setas ou A/D mover · Z ou X correr/tecla · Espaço pular · Esc pausar.'
       ],
       [
         'gamepad',

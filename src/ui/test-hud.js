@@ -71,7 +71,7 @@ export class TestHud {
 
     this.hintEl = document.createElement('span');
     this.hintEl.className = 'hud-bar__hint';
-    this.hintEl.textContent = 'AD/Setas · Shift correr · Espaço pular · X tecla · V conforto';
+    this.hintEl.textContent = 'AD/Setas · Z/X correr/tecla · Espaço pular · V conforto';
 
     this.el.append(
       this.livesEl,

@@ -9,12 +9,12 @@ export class KeyboardInput {
       right: KeyCodes.RIGHT,
       a: KeyCodes.A,
       d: KeyCodes.D,
-      shift: KeyCodes.SHIFT,
       space: KeyCodes.SPACE,
       up: KeyCodes.UP,
       w: KeyCodes.W,
       c: KeyCodes.C,
       x: KeyCodes.X,
+      z: KeyCodes.Z,
       v: KeyCodes.V,
       esc: KeyCodes.ESC
     });
@@ -37,11 +37,7 @@ export class KeyboardInput {
         this.queuedJumpPress = true;
       } else if (event.code === 'KeyC') {
         this.queuedCoffeeToggle = true;
-      } else if (
-        event.code === 'KeyX' ||
-        event.code === 'ShiftLeft' ||
-        event.code === 'ShiftRight'
-      ) {
+      } else if (event.code === 'KeyX' || event.code === 'KeyZ') {
         this.queuedFirePress = true;
       } else if (event.code === 'KeyV') {
         this.queuedComfortToggle = true;
@@ -64,7 +60,7 @@ export class KeyboardInput {
   sample() {
     const left = Boolean(this.keys.left.isDown || this.keys.a.isDown);
     const right = Boolean(this.keys.right.isDown || this.keys.d.isDown);
-    const run = Boolean(this.keys.shift.isDown);
+    const run = Boolean(this.keys.x.isDown || this.keys.z.isDown);
     const jumpHeld = Boolean(
       this.keys.space.isDown || this.keys.up.isDown || this.keys.w.isDown
     );
