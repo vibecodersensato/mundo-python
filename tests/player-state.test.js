@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { MAX_HP } from '../src/logic/combat.js';
 import { MAX_KEYBOARD_AMMO } from '../src/logic/items.js';
@@ -44,6 +47,7 @@ describe('global player state', () => {
       collectedSpecialItems: [],
       houseTrailRevealed: false,
       revealedTrails: [],
+      mapFirstExitDialogueSeen: false,
       devMode: false,
       computerInternetDown: false,
       computerStillDownIndex: 0
@@ -77,6 +81,7 @@ describe('global player state', () => {
       collectedSpecialItems: ['1-1:framboesa'],
       houseTrailRevealed: true,
       revealedTrails: ['0-1'],
+      mapFirstExitDialogueSeen: false,
       devMode: false,
       computerInternetDown: false,
       computerStillDownIndex: 0
@@ -115,6 +120,7 @@ describe('global player state', () => {
       collectedSpecialItems: ['1-1:framboesa'],
       houseTrailRevealed: true,
       revealedTrails: ['0-1'],
+      mapFirstExitDialogueSeen: false,
       devMode: false,
       computerInternetDown: false,
       computerStillDownIndex: 0
@@ -157,5 +163,37 @@ describe('global player state', () => {
     const disabled = setGlobalDevMode(storage, afterReset, false);
     expect(disabled.state.devMode).toBe(false);
     expect(loadGlobalPlayerState(storage).devMode).toBe(false);
+  });
+
+  it('persiste e reseta mapFirstExitDialogueSeen e define as 4 falas da primeira saída da casa', () => {
+    const storage = createMemoryStorage();
+    const initial = loadGlobalPlayerState(storage);
+    expect(initial.mapFirstExitDialogueSeen).toBe(false);
+
+    const saved = saveGlobalPlayerState(storage, {
+      ...initial,
+      mapFirstExitDialogueSeen: true
+    });
+    expect(saved.state.mapFirstExitDialogueSeen).toBe(true);
+    expect(loadGlobalPlayerState(storage).mapFirstExitDialogueSeen).toBe(true);
+
+    const afterReset = resetGlobalPlayerState(storage);
+    expect(afterReset.mapFirstExitDialogueSeen).toBe(false);
+
+    const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const worldMapCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/world-map-scene.js'),
+      'utf8'
+    );
+    expect(worldMapCode).toContain('Esse não é meu bairro! Onde estou?');
+    expect(worldMapCode).toContain('Parecem quatro mundos diferentes...');
+    expect(worldMapCode).toContain('Campo... Cachoeira... Neve... Floresta...');
+    expect(worldMapCode).toContain('Onde eu já vi essas coisas?');
+
+    const roomZeroCode = fs.readFileSync(
+      path.join(appRoot, 'src/scenes/room-zero-scene.js'),
+      'utf8'
+    );
+    expect(roomZeroCode).toContain('fromRoomZero: true');
   });
 });

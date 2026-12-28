@@ -19,6 +19,7 @@ export function createDefaultPlayerState() {
     collectedSpecialItems: [],
     houseTrailRevealed: false,
     revealedTrails: [],
+    mapFirstExitDialogueSeen: false,
     devMode: false,
     computerInternetDown: false,
     computerStillDownIndex: 0
@@ -205,6 +206,7 @@ export function sanitizePlayerState(raw) {
   const collectedSpecialItems = sanitizeSpecialItems(raw.collectedSpecialItems);
   const houseTrailRevealed = Boolean(raw.houseTrailRevealed);
   const revealedTrails = sanitizeRevealedTrails(raw.revealedTrails, houseTrailRevealed);
+  const mapFirstExitDialogueSeen = Boolean(raw.mapFirstExitDialogueSeen);
   const devMode = Boolean(raw.devMode);
   const computerInternetDown = Boolean(raw.computerInternetDown);
   const computerStillDownIndex =
@@ -225,6 +227,7 @@ export function sanitizePlayerState(raw) {
     collectedSpecialItems,
     houseTrailRevealed: houseTrailRevealed || revealedTrails.includes('0-1'),
     revealedTrails,
+    mapFirstExitDialogueSeen,
     devMode,
     computerInternetDown,
     computerStillDownIndex

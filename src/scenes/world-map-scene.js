@@ -29,7 +29,9 @@ import {
 } from '../ui/iris-transition.js';
 import { PauseOverlay } from '../ui/pause-overlay.js';
 import { HealthHud } from '../ui/health-hud.js';
+import { SpeechBubble } from '../ui/speech-bubble.js';
 import { TouchInput } from '../input/touch-input.js';
+import { advanceDialogueState, createDialogueState } from '../logic/room-zero.js';
 import {
   computePolylineLength,
   getNextUnlockedNodeIndex,
@@ -55,6 +57,13 @@ const SPRITE_FRAME_COUNT = 6;
 const SPRITE_FPS = 10;
 const IDLE_FRAME = 1;
 const BREATH_SPEED_RAD_PER_SEC = 3.2;
+
+export const FIRST_HOUSE_EXIT_DIALOGUE_LINES = Object.freeze([
+  'Esse não é meu bairro! Onde estou?',
+  'Parecem quatro mundos diferentes...',
+  'Campo... Cachoeira... Neve... Floresta...',
+  'Onde eu já vi essas coisas?'
+]);
 
 // Mantém a imagem já decodificada em memória para retorno instantâneo ao mapa
 let cachedMapImageEl = null;
@@ -122,9 +131,14 @@ export class WorldMapScene extends Phaser.Scene {
     this.prevPadPause = false;
     this.initialNode = 0;
     this.shouldOpenIris = false;
+    this.fromRoomZero = false;
     this.autoWalkTarget = null;
     this.isTransitioning = false;
     this.menuOpen = false;
+    this.speechBubble = null;
+    this.dialogueState = null;
+    this.dialogueOnComplete = null;
+    this.dialogueGuardUntilMs = 0;
     this.animElapsed = 0;
     this.idleElapsed = 0;
     this.facingRight = true;
@@ -137,6 +151,7 @@ export class WorldMapScene extends Phaser.Scene {
   init(data) {
     this.initialNode = Number.isInteger(data?.node) ? data.node : 0;
     this.shouldOpenIris = Boolean(data?.irisOpen);
+    this.fromRoomZero = Boolean(data?.fromRoomZero);
     this.autoWalkTarget = Number.isInteger(data?.walkToNode) ? data.walkToNode : null;
   }
 
@@ -171,6 +186,12 @@ export class WorldMapScene extends Phaser.Scene {
     this.setupKeyboard();
     this.createOverlayHud();
     this.createMenuOverlays();
+    this.speechBubble = new SpeechBubble({
+      onAdvance: () => this.handleDialogueAdvance()
+    });
+    this.dialogueState = null;
+    this.dialogueOnComplete = null;
+    this.dialogueGuardUntilMs = 0;
     this.placeMarker(getTrailNodePosition(this.currentNode));
     this.updateMarkerSprite({ frame: IDLE_FRAME, inWater: false, facingRight: this.facingRight });
     this.updateNodeLabel();
@@ -201,17 +222,38 @@ export class WorldMapScene extends Phaser.Scene {
       }
     }
 
-    const startAfterOpen = () => {
+    const shouldPlayFirstExitDialogue =
+      this.fromRoomZero &&
+      this.currentNode === 0 &&
+      !this.globalPlayerState?.mapFirstExitDialogueSeen;
+
+    const runPendingTrailReveal = () => {
       if (this.pendingTrailReveal) {
         const { fromNode, toNode } = this.pendingTrailReveal;
         this.pendingTrailReveal = null;
         this.isTransitioning = true;
         this.revealTrailSegment(fromNode, toNode, () => {
           this.isTransitioning = false;
+          this.updateNodeLabel();
         });
         return;
       }
       this.isTransitioning = false;
+      this.updateNodeLabel();
+    };
+
+    const startAfterOpen = () => {
+      if (shouldPlayFirstExitDialogue) {
+        const saved = saveGlobalPlayerState(storage, {
+          ...this.globalPlayerState,
+          mapFirstExitDialogueSeen: true
+        });
+        this.globalPlayerState = saved.state;
+        this.isTransitioning = false;
+        this.startFirstExitDialogue(runPendingTrailReveal);
+        return;
+      }
+      runPendingTrailReveal();
     };
 
     if (this.shouldOpenIris) {
@@ -225,7 +267,7 @@ export class WorldMapScene extends Phaser.Scene {
           onComplete: startAfterOpen
         });
       });
-    } else if (this.pendingTrailReveal) {
+    } else if (shouldPlayFirstExitDialogue || this.pendingTrailReveal) {
       startAfterOpen();
     }
 
@@ -388,17 +430,85 @@ export class WorldMapScene extends Phaser.Scene {
     }
     this.menuOpen = true;
     this.touchDir = 0;
+    this.speechBubble?.setPaused(true);
     this.syncPauseMenuUi();
   }
 
   closePauseMenu() {
     this.menuOpen = false;
+    this.speechBubble?.setPaused(false);
     if (this.creditsOverlay) {
       this.creditsOverlay.hide();
     }
     if (this.pauseOverlay) {
       this.pauseOverlay.update({ visible: false });
     }
+  }
+
+  getSpeechBubbleAnchor() {
+    if (this.markerEl && typeof this.markerEl.getBoundingClientRect === 'function') {
+      const rect = this.markerEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        return {
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height * 0.12
+        };
+      }
+    }
+    return getElementViewportCenter(this.markerEl);
+  }
+
+  startFirstExitDialogue(onComplete = null) {
+    this.dialogueState = createDialogueState(FIRST_HOUSE_EXIT_DIALOGUE_LINES);
+    this.dialogueOnComplete = onComplete;
+    this.updateNodeLabel();
+    if (!this.dialogueState.active || !this.speechBubble) {
+      this.dialogueState = null;
+      if (typeof onComplete === 'function') {
+        onComplete();
+      }
+      return;
+    }
+    this.dialogueGuardUntilMs = (this.time?.now ?? 0) + 220;
+    const anchor = this.getSpeechBubbleAnchor();
+    this.speechBubble.showLine(this.dialogueState.lines[0], {
+      ...anchor,
+      comfortMode: Boolean(this.prefs?.confortoVisual),
+      isContinuation: false
+    });
+  }
+
+  handleDialogueAdvance() {
+    if (!this.dialogueState?.active || !this.speechBubble || this.menuOpen) {
+      return;
+    }
+    if ((this.time?.now ?? 0) < this.dialogueGuardUntilMs) {
+      return;
+    }
+    if (this.speechBubble.isTyping) {
+      this.speechBubble.completeTyping();
+      this.dialogueGuardUntilMs = (this.time?.now ?? 0) + 120;
+      return;
+    }
+    const next = advanceDialogueState(this.dialogueState);
+    this.dialogueState = next.state;
+    if (next.finished) {
+      this.speechBubble.hide();
+      const cb = this.dialogueOnComplete;
+      this.dialogueOnComplete = null;
+      this.updateNodeLabel();
+      if (typeof cb === 'function') {
+        cb();
+      }
+      return;
+    }
+    this.dialogueGuardUntilMs = (this.time?.now ?? 0) + 140;
+    const anchor = this.getSpeechBubbleAnchor();
+    this.speechBubble.showLine(this.dialogueState.lines[this.dialogueState.index], {
+      ...anchor,
+      comfortMode: Boolean(this.prefs?.confortoVisual),
+      isContinuation: true
+    });
   }
 
   togglePauseMenu() {
@@ -841,6 +951,12 @@ export class WorldMapScene extends Phaser.Scene {
   destroyOverlayHud() {
     this.clearTrailDots();
     this.destroyMenuOverlays();
+    if (this.speechBubble) {
+      this.speechBubble.destroy();
+      this.speechBubble = null;
+    }
+    this.dialogueState = null;
+    this.dialogueOnComplete = null;
     if (this.touchInput) {
       this.touchInput.destroy();
       this.touchInput = null;
@@ -910,7 +1026,10 @@ export class WorldMapScene extends Phaser.Scene {
 
   updateNodeLabel() {
     if (this.actionBtnEl) {
-      const playable = !this.isMoving ? this.getPlayableConfigForNode(this.currentNode) : null;
+      const playable =
+        !this.isMoving && !this.dialogueState?.active
+          ? this.getPlayableConfigForNode(this.currentNode)
+          : null;
       this.actionBtnEl.hidden = !playable;
       if (playable) {
         this.actionBtnEl.textContent = playable.label;
@@ -923,7 +1042,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (!this.nodeArrowsEl || !this.prevArrowEl || !this.nextArrowEl) {
       return;
     }
-    if (this.isMoving || this.isTransitioning || this.menuOpen) {
+    if (this.isMoving || this.isTransitioning || this.menuOpen || this.dialogueState?.active) {
       this.nodeArrowsEl.hidden = true;
       return;
     }
@@ -1140,6 +1259,16 @@ export class WorldMapScene extends Phaser.Scene {
     }
     if (this.menuOpen) {
       this.readActionJustPressed();
+      return;
+    }
+    if (this.dialogueState?.active) {
+      if (this.speechBubble) {
+        const anchor = this.getSpeechBubbleAnchor();
+        this.speechBubble.setPosition(anchor.x, anchor.y);
+      }
+      if (this.readActionJustPressed()) {
+        this.handleDialogueAdvance();
+      }
       return;
     }
     if (!this.isMoving) {

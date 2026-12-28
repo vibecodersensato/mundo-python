@@ -539,7 +539,8 @@ export class RoomZeroScene extends Phaser.Scene {
         this.scene.start('WorldMapScene', {
           node: 0,
           irisOpen: true,
-          walkToNode
+          walkToNode,
+          fromRoomZero: true
         });
       }
     });
