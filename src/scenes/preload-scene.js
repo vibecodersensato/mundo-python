@@ -15,11 +15,20 @@ export class PreloadScene extends Phaser.Scene {
     this.hasLoadError = false;
     this.enterOverlayEl = null;
     this.enterKeyHandler = null;
+    this.urdumeLogoSprite = null;
+    this.urdumeCaptionTop = null;
+    this.urdumeCaptionBottom = null;
     this.hasEntered = false;
   }
 
   preload() {
+    this.cameras.main.setBackgroundColor('#000000');
+    this.createUrdumeCaption();
     this.createLoadingBar();
+
+    this.load.on('filecomplete-spritesheet-logo-urdume', () => {
+      this.ensureUrdumeLogo();
+    });
 
     this.load.on('progress', (value) => {
       this.updateLoadingBar(value);
@@ -35,36 +44,78 @@ export class PreloadScene extends Phaser.Scene {
     enqueueBundleAssets(this, 'critical');
   }
 
+  createUrdumeCaption() {
+    this.urdumeCaptionTop = this.add
+      .text(160, 96, 'FEITO COM', {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: '6px',
+        color: '#8ce0c0'
+      })
+      .setOrigin(0.5)
+      .setDepth(10);
+
+    this.urdumeCaptionBottom = this.add
+      .text(160, 108, 'URDUME', {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: '9px',
+        color: '#8ce0c0'
+      })
+      .setOrigin(0.5)
+      .setDepth(10);
+  }
+
+  ensureUrdumeLogo() {
+    if (this.urdumeLogoSprite || !this.textures.exists('logo-urdume')) {
+      return;
+    }
+
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    const prefs = loadPrefs(storage);
+    const comfortMode = Boolean(prefs?.confortoVisual);
+
+    if (!this.anims.exists('logo-urdume-spin')) {
+      this.anims.create({
+        key: 'logo-urdume-spin',
+        frames: this.anims.generateFrameNumbers('logo-urdume', { start: 0, end: 23 }),
+        frameRate: 24,
+        repeat: -1
+      });
+    }
+
+    this.urdumeLogoSprite = this.add
+      .sprite(160, 62, 'logo-urdume', 0)
+      .setOrigin(0.5)
+      .setScale(0.42)
+      .setDepth(10);
+
+    if (!comfortMode) {
+      this.urdumeLogoSprite.play('logo-urdume-spin');
+    }
+  }
+
   createLoadingBar() {
     const cx = 160;
-    const cy = 92;
+    const barY = 140;
     const barW = 168;
-    const barH = 12;
-
-    this.loadTitle = this.add
-      .text(cx, cy - 26, 'MUNDO PYTHON', {
-        fontFamily: '"Press Start 2P", monospace',
-        fontSize: '10px',
-        color: '#f6b94e'
-      })
-      .setOrigin(0.5);
+    const barH = 10;
 
     this.loadLabel = this.add
-      .text(cx, cy - 11, 'Carregando... 0%', {
+      .text(cx, barY - 11, 'Carregando... 0%', {
         fontFamily: '"Varela Round", sans-serif',
         fontSize: '8px',
         color: '#c4c5d6'
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(10);
 
-    this.loadTrack = this.add.graphics();
+    this.loadTrack = this.add.graphics().setDepth(10);
     this.loadTrack.fillStyle(0x202331, 1);
-    this.loadTrack.fillRect(cx - barW / 2, cy, barW, barH);
+    this.loadTrack.fillRect(cx - barW / 2, barY, barW, barH);
     this.loadTrack.lineStyle(2, 0xf6b94e, 1);
-    this.loadTrack.strokeRect(cx - barW / 2, cy, barW, barH);
+    this.loadTrack.strokeRect(cx - barW / 2, barY, barW, barH);
 
-    this.loadFill = this.add.graphics();
-    this.loadBarRect = { x: cx - barW / 2 + 2, y: cy + 2, w: barW - 4, h: barH - 4 };
+    this.loadFill = this.add.graphics().setDepth(10);
+    this.loadBarRect = { x: cx - barW / 2 + 2, y: barY + 2, w: barW - 4, h: barH - 4 };
   }
 
   updateLoadingBar(value) {
@@ -101,10 +152,33 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   destroyLoadingBar() {
-    if (this.loadTitle) this.loadTitle.destroy();
-    if (this.loadLabel) this.loadLabel.destroy();
-    if (this.loadTrack) this.loadTrack.destroy();
-    if (this.loadFill) this.loadFill.destroy();
+    if (this.loadLabel) {
+      this.loadLabel.destroy();
+      this.loadLabel = null;
+    }
+    if (this.loadTrack) {
+      this.loadTrack.destroy();
+      this.loadTrack = null;
+    }
+    if (this.loadFill) {
+      this.loadFill.destroy();
+      this.loadFill = null;
+    }
+  }
+
+  destroyBranding() {
+    if (this.urdumeLogoSprite) {
+      this.urdumeLogoSprite.destroy();
+      this.urdumeLogoSprite = null;
+    }
+    if (this.urdumeCaptionTop) {
+      this.urdumeCaptionTop.destroy();
+      this.urdumeCaptionTop = null;
+    }
+    if (this.urdumeCaptionBottom) {
+      this.urdumeCaptionBottom.destroy();
+      this.urdumeCaptionBottom = null;
+    }
   }
 
   cleanupEnterPrompt() {
@@ -122,11 +196,9 @@ export class PreloadScene extends Phaser.Scene {
     if (this.hasLoadError || !this.scene.isActive('PreloadScene') || this.enterOverlayEl) {
       return;
     }
-    if (this.loadLabel) {
-      this.loadLabel.setText('Pronto para começar!');
-    }
-    if (this.loadTrack) this.loadTrack.setVisible(false);
-    if (this.loadFill) this.loadFill.setVisible(false);
+
+    this.ensureUrdumeLogo();
+    this.destroyLoadingBar();
 
     const enterGame = () => {
       if (this.hasEntered || this.hasLoadError || !this.scene.isActive('PreloadScene')) {
@@ -146,7 +218,7 @@ export class PreloadScene extends Phaser.Scene {
       sound.preloadSfx();
       sound.playMusic('abertura', { loop: true });
 
-      this.destroyLoadingBar();
+      this.destroyBranding();
       this.scene.start('StartScreenScene');
     };
 
@@ -159,13 +231,14 @@ export class PreloadScene extends Phaser.Scene {
     overlay.className = 'preload-enter-overlay';
     overlay.style.cssText = [
       'position:fixed',
-      'inset:0',
+      'left:0',
+      'right:0',
+      'bottom:clamp(22px, 11vh, 84px)',
       'z-index:70',
       'display:flex',
       'align-items:center',
       'justify-content:center',
-      'padding-top:72px',
-      'pointer-events:auto'
+      'pointer-events:none'
     ].join(';');
 
     const btn = document.createElement('button');
@@ -174,6 +247,7 @@ export class PreloadScene extends Phaser.Scene {
     btn.textContent = '▶ JOGAR';
     btn.setAttribute('aria-label', 'Entrar no jogo com som');
     btn.style.cssText = [
+      'pointer-events:auto',
       'padding:14px 28px',
       'border:3px solid #f6b94e',
       'border-radius:8px',
@@ -221,9 +295,10 @@ export class PreloadScene extends Phaser.Scene {
       return;
     }
 
+    this.ensureUrdumeLogo();
     this.updateLoadingBar(1);
     if (this.loadLabel) {
-      this.loadLabel.setText('Preparando abertura...');
+      this.loadLabel.setText('Pronto!');
     }
 
     registerBundleAnimations(this.anims, 'critical');

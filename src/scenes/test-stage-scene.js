@@ -3442,7 +3442,7 @@ export class TestStageScene extends Phaser.Scene {
       this.stageFlow = cp.state;
       if (cp.activated) {
         if (this.retroAudio) {
-          this.retroAudio.playSfx('collect');
+          this.retroAudio.playSfx('item-bandeira-fase');
         }
         this.particles.emit(
           'item-collect',
@@ -3480,6 +3480,7 @@ export class TestStageScene extends Phaser.Scene {
       const pdRes = recordPendriveCollected(this.stageFlow);
       this.stageFlow = pdRes.state;
       this.points += pdRes.pointsAdded;
+      this.retroAudio?.playSfx('item-pendrive');
       this.persistVitalsIfChanged();
       this.particles.emit(
         'item-collect',

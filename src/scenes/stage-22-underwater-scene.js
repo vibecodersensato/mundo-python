@@ -1490,7 +1490,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
     // Ativação do checkpoint
     if (!this.checkpointReached && this.player.sprite.x >= CHECKPOINT_X - 10) {
       this.checkpointReached = true;
-      this.audio?.playSfx('collect');
+      this.audio?.playSfx('item-bandeira-fase');
       this.spawnPlayerBubbles(8, 14);
       playCheckpointLightBurst(this, CHECKPOINT_X, FLOOR_TOP_Y, {
         comfortMode: Boolean(this.prefs?.confortoVisual)
@@ -1519,7 +1519,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
       if (hit) {
         this.collectedPendriveSlots.add(pd.slot);
         this.points += 500;
-        this.audio?.playSfx('collect');
+        this.audio?.playSfx('item-pendrive');
         this.spawnBubblePop(pd.sprite.x, pd.sprite.y, 7);
         pd.sprite.destroy();
         this.pendrives.splice(i, 1);

@@ -77,6 +77,12 @@ export const ASSET_BUNDLES = Object.freeze({
     label: 'Abertura e Mapa',
     assets: Object.freeze([
       { type: 'image', key: 'logo-portrait', path: 'assets/logo.png' },
+      {
+        type: 'spritesheet',
+        key: 'logo-urdume',
+        path: 'assets/images/logo-urdume.png',
+        frameConfig: { frameWidth: 128, frameHeight: 128 }
+      },
       { type: 'image', key: 'titulo-mundo-python', path: 'assets/images/titulo-mundo-python.png' },
       { type: 'image', key: 'mapa-mundo', path: 'assets/images/mapa/mapa-mundo.webp' },
       {
@@ -128,12 +134,14 @@ export const ASSET_BUNDLES = Object.freeze({
       'assets/audio/guanabara-pulo.mp3',
       'assets/audio/guanabara-surpresa.mp3',
       'assets/audio/guanabara-tiro.mp3',
+      'assets/audio/item-bandeira-fase.mp3',
       'assets/audio/item-cafe.mp3',
       'assets/audio/item-codigo.mp3',
       'assets/audio/item-cracha.mp3',
       'assets/audio/item-estrela-surge.mp3',
       'assets/audio/item-impacto-bloco1.mp3',
       'assets/audio/item-impacto-bloco2.mp3',
+      'assets/audio/item-pendrive.mp3',
       'assets/audio/item-teclado.mp3',
       'assets/audio/inimigo-morte.mp3',
       'assets/audio/chorus-fim-fase.mp3'
