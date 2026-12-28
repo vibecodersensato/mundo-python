@@ -1999,7 +1999,7 @@ export class TestStageScene extends Phaser.Scene {
       this.stageFlow = broken.state;
       this.points += broken.pointsAdded;
       if (this.retroAudio) {
-        this.retroAudio.playSfx('block');
+        this.retroAudio.playSfx('item-impacto-bloco2');
       }
       this.particles.emitBlockShatter(
         chosenEntry.sprite.texture?.key || 'bloco-comum',
@@ -2009,9 +2009,11 @@ export class TestStageScene extends Phaser.Scene {
       chosenEntry.sprite.destroy();
     } else if (result.action === 'spawn') {
       chosenEntry.sprite.setTexture('bloco-fixo');
+      this.retroAudio?.playSfx('item-impacto-bloco1');
       this.bumpBlock(chosenEntry.sprite);
       this.spawnBlockContent(chosenEntry.sprite, result.content);
     } else {
+      this.retroAudio?.playSfx('item-impacto-bloco1');
       this.bumpBlock(chosenEntry.sprite);
     }
   }
@@ -2507,7 +2509,7 @@ export class TestStageScene extends Phaser.Scene {
     const by = blockSprite.y;
 
     if (this.retroAudio) {
-      this.retroAudio.playSfx('block');
+      this.retroAudio.playSfx('item-impacto-bloco2');
     }
     this.particles.emitBlockShatter(
       blockSprite.texture?.key || 'bloco-comum',

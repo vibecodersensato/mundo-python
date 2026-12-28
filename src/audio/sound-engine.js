@@ -32,6 +32,8 @@ export const SOUND_EFFECTS = Object.freeze({
   'guanabara-surpresa': 'assets/audio/guanabara-surpresa.mp3',
   'guanabara-tiro': 'assets/audio/guanabara-tiro.mp3',
   'item-codigo': 'assets/audio/item-codigo.mp3',
+  'item-impacto-bloco1': 'assets/audio/item-impacto-bloco1.mp3',
+  'item-impacto-bloco2': 'assets/audio/item-impacto-bloco2.mp3',
   jump: 'assets/audio/guanabara-pulo.mp3',
   hurt: 'assets/audio/guanabara-dano.mp3'
 });

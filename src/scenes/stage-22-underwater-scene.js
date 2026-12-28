@@ -770,7 +770,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
       if (actor.hiddenContent && !actor.used) {
         actor.used = true;
         blockSprite.setTexture('bloco-fixo');
-        this.audio?.playSfx('block');
+        this.audio?.playSfx('item-impacto-bloco1');
         const baseY = blockSprite.y;
         this.tweens.add({
           targets: blockSprite,
@@ -787,7 +787,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
       }
       actor.broken = true;
       this.points += 10;
-      this.audio?.playSfx('block');
+      this.audio?.playSfx('item-impacto-bloco2');
       this.spawnBlockDebris(blockSprite.x, blockSprite.y);
       this.spawnPlayerBubbles(4, 10);
       blockSprite.destroy();
@@ -799,7 +799,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
     if (actor.type === 'prompt' && !actor.used) {
       actor.used = true;
       blockSprite.setTexture('bloco-fixo');
-      this.audio?.playSfx('block');
+      this.audio?.playSfx('item-impacto-bloco1');
 
       const baseY = blockSprite.y;
       this.tweens.add({

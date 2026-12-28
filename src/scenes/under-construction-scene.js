@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getSoundEngine } from '../audio/sound-engine.js';
 import { InputManager } from '../input/input-manager.js';
 import {
   loadGlobalPlayerState,
@@ -220,6 +221,7 @@ export class UnderConstructionScene extends Phaser.Scene {
         (this.player.body.blocked.up || this.player.body.touching.up)
       ) {
         this.miniBlockHitCooldown = 0.45;
+        getSoundEngine().playSfx('item-impacto-bloco1');
         this.startRunnerMinigame();
       }
     });
