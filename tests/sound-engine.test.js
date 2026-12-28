@@ -305,6 +305,7 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
       'item-cafe',
       'item-codigo',
       'item-cracha',
+      'item-estrela-surge',
       'item-impacto-bloco1',
       'item-impacto-bloco2',
       'item-teclado',
@@ -316,6 +317,11 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
       expect(relPath).toBe(`assets/audio/${id}.mp3`);
       expect(fs.existsSync(path.join(appRoot, 'public', relPath))).toBe(true);
     }
+
+    expect(SOUND_TRACKS['chorus-fim-fase']).toBe('assets/audio/chorus-fim-fase.mp3');
+    expect(
+      fs.existsSync(path.join(appRoot, 'public', SOUND_TRACKS['chorus-fim-fase']))
+    ).toBe(true);
 
     expect(SOUND_EFFECTS.jump).toBe('assets/audio/guanabara-pulo.mp3');
     expect(SOUND_EFFECTS.hurt).toBe('assets/audio/guanabara-dano.mp3');
@@ -345,6 +351,8 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(testStageCode).toContain("playSfx('item-impacto-bloco1')");
     expect(testStageCode).toContain("playSfx('item-impacto-bloco2')");
     expect(testStageCode).toContain("playSfx('inimigo-morte')");
+    expect(testStageCode).toContain("playSfx('item-estrela-surge')");
+    expect(testStageCode).toContain("playMusic('chorus-fim-fase'");
 
     const stage22IntroCode = fs.readFileSync(
       path.join(appRoot, 'src/scenes/stage-22-intro-scene.js'),
@@ -360,5 +368,7 @@ describe('SoundEngine unificada (BGM em streaming + SFX em Web Audio)', () => {
     expect(stage22UnderwaterCode).toContain("playSfx('item-impacto-bloco1')");
     expect(stage22UnderwaterCode).toContain("playSfx('item-impacto-bloco2')");
     expect(stage22UnderwaterCode).toContain("playSfx('inimigo-morte')");
+    expect(stage22UnderwaterCode).toContain("playSfx('item-estrela-surge')");
+    expect(stage22UnderwaterCode).toContain("playMusic('chorus-fim-fase'");
   });
 });

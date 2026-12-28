@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { RetroAudio } from '../audio/retro-audio.js';
+import { getSoundEngine } from '../audio/sound-engine.js';
 import { InputManager } from '../input/input-manager.js';
 import {
   activateBossLacoArena,
@@ -1183,6 +1184,8 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
       return;
     }
     this.clearVictoryRays({ immediate: true });
+    getSoundEngine().stopMusic({ fadeOutMs: 400 });
+    this.audio?.playSfx('item-estrela-surge');
 
     const starX = Math.max(
       BOSS_LACO_CONFIG.arenaLeftX + 24,
@@ -1532,7 +1535,7 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
     }
     this.stageCompleted = true;
     this.clearVictoryRays();
-    this.audio?.playSfx('victory');
+    getSoundEngine().playMusic('chorus-fim-fase', { loop: false, fadeInMs: 0 });
     const timeBonus = Math.max(0, Math.floor(this.remainingSeconds)) * 10;
     this.points += timeBonus;
 
@@ -2474,6 +2477,9 @@ export class Stage22UnderwaterScene extends Phaser.Scene {
     if (this.healthHud) {
       this.healthHud.destroy();
       this.healthHud = null;
+    }
+    if (getSoundEngine().currentTrackId === 'chorus-fim-fase') {
+      getSoundEngine().stopMusic({ fadeOutMs: 250 });
     }
     if (this.audio) {
       this.audio.destroy();

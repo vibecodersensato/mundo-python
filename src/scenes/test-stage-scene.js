@@ -2180,6 +2180,8 @@ export class TestStageScene extends Phaser.Scene {
 
   spawnVictoryStar(x, y) {
     this.clearVictoryRays({ immediate: true });
+    getSoundEngine().stopMusic({ fadeOutMs: 400 });
+    this.retroAudio?.playSfx('item-estrela-surge');
 
     const groundY = this.findGroundSurfaceY(x, y);
     const rays = [];
@@ -2311,9 +2313,7 @@ export class TestStageScene extends Phaser.Scene {
     }
     this.celebrating = true;
 
-    if (this.retroAudio) {
-      this.retroAudio.playSfx('collect');
-    }
+    getSoundEngine().playMusic('chorus-fim-fase', { loop: false, fadeInMs: 0 });
     this.particles.emit(
       'item-collect',
       { x, y },
@@ -3653,7 +3653,11 @@ export class TestStageScene extends Phaser.Scene {
     if (this.creditsOverlay) {
       this.creditsOverlay.destroy();
     }
-    if (this.stageMusicTrackId && getSoundEngine().currentTrackId === this.stageMusicTrackId) {
+    const activeTrack = getSoundEngine().currentTrackId;
+    if (
+      (this.stageMusicTrackId && activeTrack === this.stageMusicTrackId) ||
+      activeTrack === 'chorus-fim-fase'
+    ) {
       getSoundEngine().stopMusic({ fadeOutMs: 250 });
     }
     if (this.retroAudio) {

@@ -10,7 +10,8 @@ export const SOUND_TRACKS = Object.freeze({
   'fase0-casa': 'assets/audio/fase0-casa.mp3',
   mapa: 'assets/audio/mapa.mp3',
   'fase1-1': 'assets/audio/fase1-1.mp3',
-  'fase1-2': 'assets/audio/fase1-2.mp3'
+  'fase1-2': 'assets/audio/fase1-2.mp3',
+  'chorus-fim-fase': 'assets/audio/chorus-fim-fase.mp3'
 });
 
 export const STAGE_MUSIC_TRACKS = Object.freeze({
@@ -34,6 +35,7 @@ export const SOUND_EFFECTS = Object.freeze({
   'item-cafe': 'assets/audio/item-cafe.mp3',
   'item-codigo': 'assets/audio/item-codigo.mp3',
   'item-cracha': 'assets/audio/item-cracha.mp3',
+  'item-estrela-surge': 'assets/audio/item-estrela-surge.mp3',
   'item-impacto-bloco1': 'assets/audio/item-impacto-bloco1.mp3',
   'item-impacto-bloco2': 'assets/audio/item-impacto-bloco2.mp3',
   'item-teclado': 'assets/audio/item-teclado.mp3',
