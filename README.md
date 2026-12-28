@@ -22,7 +22,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.10.0** (2026-12-27) — Engine sonora unificada híbrida com trilhas sonoras na Tela de Start (com botão `▶ JOGAR`), Fase 0, Mapa dos mundos e Mundo 1 (`1-1` e `1-2`), 7 efeitos sonoros oficiais do Professor Guanabara (queda de abertura, tropeço, dano, vida cheia no sofá, morte, pulo e disparo de tecla), som 8 bits de digitação nos diálogos, atalhos rápidos de volume por presets (**Mudo**, **Baixo**, **Médio** e **Alto**) no menu principal de pausa e atualização automática do cache offline (`1.10.0`).
+**v1.11.0** (2026-12-28) — Suíte completa de efeitos sonoros (surpresa do professor, coleta de `</>`/café/crachá/teclado, impactos em blocos comuns e quebráveis, acerto em inimigos, surgimento sincronizado da estrela com fade-out da música e música de vitória `chorus-fim-fase`), nivelamento automático de volume por RMS ativo para todos os efeitos sonoros, controles de teclado atualizados para `Z`/`X` (removendo `Shift` para evitar Teclas de aderência no Windows) e cache offline atualizado para `1.11.0`.
 
 ## O que já funciona
 

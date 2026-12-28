@@ -2,6 +2,19 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
+## [1.11.0] - 2026-12-28
+
+### Adicionado
+
+- **Novos efeitos sonoros de reação, itens, blocos e inimigos:** adicionados `guanabara-surpresa.mp3` (exclamação `!` de susto do professor na queda da framboesa e na ponte quebrando), `item-codigo.mp3` (coleta de trechos `</>`), `item-cafe.mp3`, `item-cracha.mp3`, `item-teclado.mp3`, `item-impacto-bloco1.mp3` (blocos de itens/fixos), `item-impacto-bloco2.mp3` (blocos quebráveis) e `inimigo-morte.mp3` (acertos em inimigos e chefes por pulo, tiro ou bloco).
+- **Áudio completo de fim de fase:** adicionado `item-estrela-surge.mp3` sincronizado (`180 ms` antes da animação visual) com fade-out suave da música da fase ao surgir a estrela, e a música de vitória `chorus-fim-fase.mp3` tocando imediatamente ao coletar a estrela em todas as fases.
+- **Nivelamento automático de volume dos efeitos sonoros:** implementada normalização automática por RMS ativo com proteção anti-clipping (`SoundEngine`) aplicada a todos os efeitos atuais e futuros, com pré-decodificação global ao entrar no jogo.
+
+### Alterado
+
+- **Controles de teclado sem `Shift`:** `Z` e `X` passam a controlar corrida e disparo de tecla `;` (com `Shift` removido), evitando a ativação acidental das "Teclas de aderência" no Windows, com ajuda de controles atualizada na pausa e na HUD.
+- **Otimização e cache offline `1.11.0`:** removidos metadados ID3 de todos os efeitos sonoros e atualizada a versão do cache offline (`1.11.0`) para baixar automaticamente os novos áudios.
+
 ## [1.10.0] - 2026-12-27
 
 ### Adicionado
