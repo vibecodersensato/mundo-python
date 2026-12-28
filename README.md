@@ -22,7 +22,7 @@ Um jogo gratuito de plataforma 2D em estilo 8 bits no navegador, estrelado pelo 
 
 ## Versão atual
 
-**v1.12.0** (2026-12-28) — Tela de entrada com logo animada do Urdume (**FEITO COM / URDUME**) integrada à barra de carregamento e ao botão **▶ JOGAR**, novos efeitos sonoros nivelados de bandeira de checkpoint (`item-bandeira-fase`) e pendrive/framboesa (`item-pendrive`), enquadramento cinematográfico da estrela final em fases sem chefão, padrão global de balões de diálogo dinâmicos, acúmulo de até 30 teclas de teclado, correções no sofá e zoom-out do computador da Fase 0 e cache offline atualizado para `1.12.0`.
+**v1.12.1** (2026-12-28) — Compatibilidade ponta a ponta com joystick desde a pré-tela **▶ JOGAR**, Tela de Start, Mapa dos mundos e janela de **Créditos e Licenças** (com rolagem e fechamento), além da correção do abre-e-fecha duplo ao pressionar **Start** no controle para abrir o menu de pausa.
 
 ## O que já funciona
 

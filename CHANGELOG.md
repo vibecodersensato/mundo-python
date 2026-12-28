@@ -4,6 +4,13 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
 ## [Não lançado]
 
+## [1.12.1] - 2026-12-28
+
+### Corrigido
+
+- **Joystick no Mapa dos mundos e ponta a ponta:** corrigida a leitura do controle no Mapa dos mundos (passando a usar a Web Gamepad API diretamente como nas fases) e adicionada compatibilidade completa com joystick desde a primeira pré-tela (**▶ JOGAR**), na Tela de Start (evitando pular a abertura ao manter o botão pressionado) e na janela de **Créditos e Licenças** (rolagem pelo D-pad/analógico e fechamento por `A`/`B`/`Start`).
+- **Botão Start na pausa:** corrigido o abre-e-fecha duplo ao pressionar **Start** no controle para abrir o menu de pausa, preservando o estado físico dos botões pressionados ao limpar a fila de entrada.
+
 ## [1.12.0] - 2026-12-28
 
 ### Adicionado
