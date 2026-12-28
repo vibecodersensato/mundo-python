@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
 import { RetroAudio } from '../audio/retro-audio.js';
 import { getSoundEngine, getTrackIdForStage } from '../audio/sound-engine.js';
+import {
+  createDialogueInputTracker,
+  hasDialogueAdvanceInput
+} from '../logic/dialogue-standard.js';
 import { InputManager } from '../input/input-manager.js';
 import {
   diffLoadedChunks,
@@ -603,10 +607,7 @@ export class TestStageScene extends Phaser.Scene {
           );
           this.speechBubble.setPosition(anchor.x, anchor.y);
         }
-        const dirHeld = Boolean(input.left || input.right);
-        const dirJustPressed = dirHeld && !this.prevStageDialogueDirHeld;
-        this.prevStageDialogueDirHeld = dirHeld;
-        if (input.jumpJustPressed || input.fireJustPressed || dirJustPressed) {
+        if (hasDialogueAdvanceInput(input, this.stageDialogueInputTracker)) {
           this.handleStageIntroDialogueAdvance();
         }
         this.parallaxElapsedS += dt;
@@ -3253,7 +3254,7 @@ export class TestStageScene extends Phaser.Scene {
 
   startStage11IntroDialogue() {
     this.stageIntroDialogue = createDialogueState(STAGE_11_INTRO_DIALOGUE_LINES);
-    this.prevStageDialogueDirHeld = true;
+    this.stageDialogueInputTracker = createDialogueInputTracker();
     if (!this.stageIntroDialogue.active || !this.speechBubble) {
       return;
     }
@@ -3424,7 +3425,7 @@ export class TestStageScene extends Phaser.Scene {
       this.points += 1000;
       this.persistVitalsIfChanged();
       if (this.retroAudio) {
-        this.retroAudio.playSfx('collect');
+        this.retroAudio.playSfx('item-pendrive');
       }
       this.particles.emit(
         'item-collect',

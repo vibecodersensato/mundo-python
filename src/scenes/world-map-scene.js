@@ -31,6 +31,10 @@ import { PauseOverlay } from '../ui/pause-overlay.js';
 import { HealthHud } from '../ui/health-hud.js';
 import { SpeechBubble } from '../ui/speech-bubble.js';
 import { TouchInput } from '../input/touch-input.js';
+import {
+  createDialogueInputTracker,
+  hasDialogueAdvanceInput
+} from '../logic/dialogue-standard.js';
 import { advanceDialogueState, createDialogueState } from '../logic/room-zero.js';
 import {
   computePolylineLength,
@@ -187,11 +191,12 @@ export class WorldMapScene extends Phaser.Scene {
     this.createOverlayHud();
     this.createMenuOverlays();
     this.speechBubble = new SpeechBubble({
-      onAdvance: () => this.handleDialogueAdvance()
+      onAdvanceRequest: () => this.handleDialogueAdvance()
     });
     this.dialogueState = null;
     this.dialogueOnComplete = null;
     this.dialogueGuardUntilMs = 0;
+    this.dialogueInputTracker = createDialogueInputTracker();
     this.placeMarker(getTrailNodePosition(this.currentNode));
     this.updateMarkerSprite({ frame: IDLE_FRAME, inWater: false, facingRight: this.facingRight });
     this.updateNodeLabel();
@@ -461,6 +466,7 @@ export class WorldMapScene extends Phaser.Scene {
   startFirstExitDialogue(onComplete = null) {
     this.dialogueState = createDialogueState(FIRST_HOUSE_EXIT_DIALOGUE_LINES);
     this.dialogueOnComplete = onComplete;
+    this.dialogueInputTracker = createDialogueInputTracker();
     this.updateNodeLabel();
     if (!this.dialogueState.active || !this.speechBubble) {
       this.dialogueState = null;
@@ -1266,7 +1272,17 @@ export class WorldMapScene extends Phaser.Scene {
         const anchor = this.getSpeechBubbleAnchor();
         this.speechBubble.setPosition(anchor.x, anchor.y);
       }
-      if (this.readActionJustPressed()) {
+      const dir = this.readDirectionInput();
+      const actionJust = this.readActionJustPressed();
+      const dialogueSample = {
+        left: dir < 0 || Boolean(this.touchSample?.left),
+        right: dir > 0 || Boolean(this.touchSample?.right),
+        run: Boolean(this.touchSample?.run),
+        jumpHeld: Boolean(this.touchSample?.jumpHeld),
+        jumpJustPressed: actionJust || Boolean(this.touchSample?.jumpJustPressed),
+        fireJustPressed: Boolean(this.touchSample?.fireJustPressed)
+      };
+      if (hasDialogueAdvanceInput(dialogueSample, this.dialogueInputTracker)) {
         this.handleDialogueAdvance();
       }
       return;

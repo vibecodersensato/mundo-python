@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
 import { getSoundEngine } from '../audio/sound-engine.js';
+import {
+  createDialogueInputTracker,
+  hasDialogueAdvanceInput
+} from '../logic/dialogue-standard.js';
 import { InputManager } from '../input/input-manager.js';
 import { MAX_HP } from '../logic/combat.js';
 import {
@@ -691,7 +695,7 @@ export class RoomZeroScene extends Phaser.Scene {
     this.dialogueShowHintAfter = Boolean(showHintAfter);
     this.dialogueMode = mode;
     this.dialogueOnComplete = onComplete;
-    this.prevDialogueDirHeld = true;
+    this.dialogueInputTracker = createDialogueInputTracker();
     if (!this.dialogueState.active || !this.speechBubble) {
       return;
     }
@@ -751,26 +755,7 @@ export class RoomZeroScene extends Phaser.Scene {
       return;
     }
     this.dialogueKeyHandler = (event) => {
-      if (this.paused || this.isTransitioning) {
-        return;
-      }
-      if (this.dialogueState?.active) {
-        if (
-          event.code === 'Enter' ||
-          event.code === 'KeyX' ||
-          event.code === 'KeyZ' ||
-          event.code === 'ArrowLeft' ||
-          event.code === 'ArrowRight' ||
-          event.code === 'ArrowUp' ||
-          event.code === 'ArrowDown' ||
-          event.code === 'KeyA' ||
-          event.code === 'KeyD' ||
-          event.code === 'KeyW' ||
-          event.code === 'KeyS'
-        ) {
-          event.preventDefault();
-          this.handleDialogueAdvance();
-        }
+      if (this.paused || this.isTransitioning || this.dialogueState?.active) {
         return;
       }
       if (
@@ -1115,13 +1100,14 @@ export class RoomZeroScene extends Phaser.Scene {
         this.player.sprite.play('professor-idle', true);
       }
       if (this.speechBubble) {
-        const anchor = this.getSpeechBubbleAnchor();
-        this.speechBubble.setPosition(anchor.x, anchor.y);
+        if (this.dialogueMode === 'bottom') {
+          this.speechBubble.syncPosition();
+        } else {
+          const anchor = this.getSpeechBubbleAnchor();
+          this.speechBubble.setPosition(anchor.x, anchor.y);
+        }
       }
-      const dirHeld = Boolean(input.left || input.right);
-      const dirJustPressed = dirHeld && !this.prevDialogueDirHeld;
-      this.prevDialogueDirHeld = dirHeld;
-      if (input.jumpJustPressed || input.fireJustPressed || dirJustPressed) {
+      if (hasDialogueAdvanceInput(input, this.dialogueInputTracker)) {
         this.handleDialogueAdvance();
       }
       return;

@@ -2,6 +2,12 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 
+## [Não lançado]
+
+### Adicionado
+
+- **Padrão global dos balões de diálogo:** todo balão de fala agora cresce dinamicamente em largura e altura conforme as letras surgem com o som 8-bits, mantém a pontinha apontando para a cabeça do personagem falante em cenas em 3ª pessoa, aparece sem pontinha no quarto inferior da tela do jogo em cenas em 1ª pessoa (como o zoom do computador na Fase 0) e avança com qualquer tecla ou botão do jogo — incluindo direcionais, botão de ação, botão secundário, clique ou toque (exceto pausa).
+
 ## [1.11.0] - 2026-12-28
 
 ### Adicionado
