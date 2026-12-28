@@ -7,6 +7,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 ### Adicionado
 
 - **Padrão global dos balões de diálogo:** todo balão de fala agora cresce dinamicamente em largura e altura conforme as letras surgem com o som 8-bits, mantém a pontinha apontando para a cabeça do personagem falante em cenas em 3ª pessoa, aparece sem pontinha no quarto inferior da tela do jogo em cenas em 1ª pessoa (como o zoom do computador na Fase 0) e avança com qualquer tecla ou botão do jogo — incluindo direcionais, botão de ação, botão secundário, clique ou toque (exceto pausa).
+- **Acúmulo de até 30 teclas de teclado:** cada teclado capturado agora soma `+10` teclas à munição atual (acumulando até o máximo de `30` teclas entre fases, continuando a ser zerado ao perder vida).
 
 ## [1.11.0] - 2026-12-28
 

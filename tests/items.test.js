@@ -5,6 +5,7 @@ import {
   createEnemyState,
   createItemState,
   DUPLICATE_BADGE_BONUS,
+  KEYBOARD_AMMO_PER_PICKUP,
   MAX_KEYBOARD_AMMO,
   resolveKeyProjectileHit,
   stepItemTimers,
@@ -59,10 +60,11 @@ describe('special items logic', () => {
     expect(second.healAmount).toBe(BADGE_HEAL_AMOUNT);
   });
 
-  it('lança até 10 teclas uma por vez respeitando resistências de cada inimigo', () => {
+  it('soma 10 teclas por teclado capturado acumulando até 30 e respeita resistências de cada inimigo', () => {
     const movementState = createMovementState();
     let itemState = collectItem({ itemState: createItemState(), movementState }, 'teclado').itemState;
-    expect(itemState.keyboardAmmo).toBe(MAX_KEYBOARD_AMMO);
+    expect(itemState.keyboardAmmo).toBe(KEYBOARD_AMMO_PER_PICKUP);
+    expect(itemState.keyboardAmmo).toBe(10);
 
     // Dispara 1ª tecla
     const fire1 = tryFireKey(itemState, 0);
@@ -73,9 +75,14 @@ describe('special items logic', () => {
     const blocked = tryFireKey(stepItemTimers(fire1.itemState, 1), 1);
     expect(blocked.fired).toBe(false);
 
-    // Recarrega para 10 ao coletar outro teclado
-    const reloaded = collectItem({ itemState: fire1.itemState, movementState }, 'teclado');
-    expect(reloaded.itemState.keyboardAmmo).toBe(MAX_KEYBOARD_AMMO);
+    // Acumula +10 teclas a cada novo teclado capturado até o teto de 30
+    const pickup2 = collectItem({ itemState: fire1.itemState, movementState }, 'teclado');
+    expect(pickup2.itemState.keyboardAmmo).toBe(19);
+    const pickup3 = collectItem({ itemState: pickup2.itemState, movementState }, 'teclado');
+    expect(pickup3.itemState.keyboardAmmo).toBe(29);
+    const pickup4 = collectItem({ itemState: pickup3.itemState, movementState }, 'teclado');
+    expect(pickup4.itemState.keyboardAmmo).toBe(MAX_KEYBOARD_AMMO);
+    expect(pickup4.itemState.keyboardAmmo).toBe(30);
 
     // Resistências de inimigos:
     const commonHit = resolveKeyProjectileHit(createEnemyState({ id: 1, type: 'comum' }));

@@ -1,7 +1,8 @@
 import { MAX_HP } from './combat.js';
 import { activateCoffee, COFFEE_DURATION_S, FIXED_STEP_S } from './physics.js';
 
-export const MAX_KEYBOARD_AMMO = 10;
+export const KEYBOARD_AMMO_PER_PICKUP = 10;
+export const MAX_KEYBOARD_AMMO = 30;
 export const DUPLICATE_BADGE_BONUS = 100;
 export const BADGE_HEAL_PERCENT = 15;
 export const BADGE_HEAL_AMOUNT = Math.round(MAX_HP * (BADGE_HEAL_PERCENT / 100));
@@ -67,10 +68,14 @@ export function collectItem({ itemState, movementState }, itemType) {
   }
 
   if (itemType === 'teclado') {
+    const currentAmmo =
+      Number.isInteger(itemState.keyboardAmmo) && itemState.keyboardAmmo > 0
+        ? itemState.keyboardAmmo
+        : 0;
     return {
       itemState: {
         ...itemState,
-        keyboardAmmo: MAX_KEYBOARD_AMMO
+        keyboardAmmo: Math.min(MAX_KEYBOARD_AMMO, currentAmmo + KEYBOARD_AMMO_PER_PICKUP)
       },
       movementState,
       bonusPoints: 0,
